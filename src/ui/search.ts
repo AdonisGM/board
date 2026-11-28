@@ -1,4 +1,5 @@
 import { createElement, Search, X } from 'lucide'
+import { registerCommand } from './commands'
 import { t } from './i18n'
 import { createIconButton } from './widgets'
 
@@ -33,9 +34,10 @@ export function createSearch(): HTMLElement {
     toggle.setAttribute('aria-expanded', String(open))
   }
 
-  toggle.addEventListener('click', () => {
+  registerCommand('find', () => {
     setOpen(true)
     input.focus()
+    input.select()
   })
 
   clear.addEventListener('click', () => {

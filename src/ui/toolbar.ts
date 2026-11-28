@@ -15,10 +15,11 @@ import {
   Type,
   type IconNode,
 } from 'lucide'
-import { t, type CommandId } from './i18n'
+import { tools, type ToolId } from '../model/tools'
+import { t } from './i18n'
 import { createDivider, createIconButton } from './widgets'
 
-type ToolDef = { command: CommandId; icon: IconNode }
+type ToolDef = { command: ToolId; icon: IconNode }
 
 const TOOLS: (ToolDef | 'divider')[] = [
   { command: 'toolSelect', icon: MousePointer2 },
@@ -41,16 +42,15 @@ const TOOLS: (ToolDef | 'divider')[] = [
   { command: 'toolComment', icon: MessageCircle },
 ]
 
-// Only the pressed state works for now; tools do nothing on the board yet.
 export function createToolbar(): HTMLElement {
   const bar = document.createElement('div')
   bar.className = 'ui-toolbar'
   bar.setAttribute('role', 'toolbar')
   bar.setAttribute('aria-label', t.tools)
 
-  const buttons: HTMLButtonElement[] = []
-  const select = (button: HTMLButtonElement) => {
-    for (const b of buttons) b.setAttribute('aria-pressed', String(b === button))
+  const buttons = new Map<ToolId, HTMLButtonElement>()
+  const sync = (active: ToolId) => {
+    for (const [id, button] of buttons) button.setAttribute('aria-pressed', String(id === active))
   }
 
   for (const entry of TOOLS) {
@@ -59,10 +59,10 @@ export function createToolbar(): HTMLElement {
       continue
     }
     const button = createIconButton(entry.icon, entry.command)
-    button.setAttribute('aria-pressed', String(entry.command === 'toolSelect'))
-    button.addEventListener('click', () => select(button))
-    buttons.push(button)
+    buttons.set(entry.command, button)
     bar.append(button)
   }
+  sync(tools.get())
+  tools.subscribe(sync)
   return bar
 }

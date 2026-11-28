@@ -1,6 +1,6 @@
 export type Shortcut = string | { mac: string; other: string }
 
-const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent)
+export const IS_MAC = /Mac|iPhone|iPad/.test(navigator.userAgent)
 
 const MAC_ORDER = ['ctrl', 'alt', 'shift', 'mod'] as const
 const MAC_SYMBOLS: Record<(typeof MAC_ORDER)[number], string> = {

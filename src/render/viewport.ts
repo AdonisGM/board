@@ -1,0 +1,187 @@
+import { camera, type Point } from '../model/camera'
+import { tools } from '../model/tools'
+import { drawGrid, type GridColors } from './grid'
+
+const WHEEL_ZOOM = 0.002
+const PINCH_ZOOM = 0.01
+
+type GestureEvent = UIEvent & { scale: number; clientX: number; clientY: number }
+
+export function mountViewport(root: HTMLElement): HTMLElement {
+  const board = document.createElement('div')
+  board.className = 'board'
+  board.dataset.tool = tools.get()
+
+  const canvas = document.createElement('canvas')
+  canvas.className = 'board-grid'
+  canvas.setAttribute('aria-hidden', 'true')
+
+  const world = document.createElement('div')
+  world.className = 'board-world'
+
+  board.append(canvas, world)
+  root.prepend(board)
+
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('Canvas 2D is not available')
+
+  let width = 0
+  let height = 0
+  let colors = readColors()
+  let frame = 0
+
+  const render = () => {
+    frame = 0
+    const cam = camera.get()
+    world.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.z})`
+    drawGrid(ctx, cam, width, height, colors)
+  }
+  const schedule = () => {
+    if (!frame) frame = requestAnimationFrame(render)
+  }
+
+  const resize = () => {
+    const dpr = window.devicePixelRatio || 1
+    width = board.clientWidth
+    height = board.clientHeight
+    canvas.width = Math.round(width * dpr)
+    canvas.height = Math.round(height * dpr)
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+    camera.resize(width, height)
+    render()
+  }
+
+  new ResizeObserver(resize).observe(board)
+  window.addEventListener('resize', resize)
+  camera.subscribe(schedule)
+  tools.subscribe((tool) => (board.dataset.tool = tool))
+  new MutationObserver(() => {
+    colors = readColors()
+    schedule()
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+
+  installGestures(board)
+  return board
+}
+
+function readColors(): GridColors {
+  const style = getComputedStyle(document.documentElement)
+  return { minor: style.getPropertyValue('--dot').trim(), major: style.getPropertyValue('--dot-major').trim() }
+}
+
+function isEditable(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && (target.isContentEditable || !!target.closest('input, textarea, select'))
+}
+
+// Chrome and Safari report a trackpad scroll with wheelDeltaY = -3 × deltaY; a
+// mouse wheel reports notches of 120. Firefox mice scroll in lines.
+function isMouseWheel(e: WheelEvent): boolean {
+  if (e.deltaMode !== WheelEvent.DOM_DELTA_PIXEL) return true
+  const legacy = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY
+  if (legacy) return Math.abs(legacy + 3 * e.deltaY) > 1
+  return e.deltaX === 0 && Number.isInteger(e.deltaY) && Math.abs(e.deltaY) >= 50
+}
+
+function installGestures(board: HTMLElement): void {
+  const pointers = new Map<number, Point>()
+  let pinch: { mid: Point; dist: number } | null = null
+  let spaceHeld = false
+  let safariGesture: number | null = null
+
+  const pinchState = () => {
+    const [a, b] = [...pointers.values()]
+    return { mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) }
+  }
+
+  // Middle or right drag pans anywhere; left drag pans with the Hand tool or while
+  // Space is held; touch always pans, and two fingers pinch.
+  board.addEventListener('pointerdown', (e) => {
+    const pan =
+      e.pointerType === 'touch' ||
+      e.button === 1 ||
+      e.button === 2 ||
+      (e.button === 0 && (tools.get() === 'toolHand' || spaceHeld))
+    if (!pan) return
+    e.preventDefault()
+    board.setPointerCapture(e.pointerId)
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    pinch = pointers.size >= 2 ? pinchState() : null
+    board.classList.add('is-panning')
+  })
+
+  board.addEventListener('pointermove', (e) => {
+    const previous = pointers.get(e.pointerId)
+    if (!previous) return
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (pointers.size >= 2 && pinch) {
+      const next = pinchState()
+      camera.panBy(next.mid.x - pinch.mid.x, next.mid.y - pinch.mid.y)
+      camera.zoomAt(next.mid, next.dist / pinch.dist)
+      pinch = next
+      return
+    }
+    camera.panBy(e.clientX - previous.x, e.clientY - previous.y)
+  })
+
+  const release = (e: PointerEvent) => {
+    if (!pointers.delete(e.pointerId)) return
+    pinch = pointers.size >= 2 ? pinchState() : null
+    if (pointers.size === 0) board.classList.remove('is-panning')
+  }
+  board.addEventListener('pointerup', release)
+  board.addEventListener('pointercancel', release)
+
+  // On the window so a pinch over a panel still zooms the board, never the page.
+  window.addEventListener(
+    'wheel',
+    (e) => {
+      const overUi = e.target instanceof Element && e.target.closest('.ui-panel, .ui-menu')
+      if (overUi && !e.ctrlKey) return
+      e.preventDefault()
+      if (safariGesture !== null) return
+      const scale = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? board.clientHeight : 1
+      const dx = e.deltaX * scale
+      const dy = e.deltaY * scale
+      const at = { x: e.clientX, y: e.clientY }
+      if (e.ctrlKey || e.metaKey) camera.zoomAt(at, Math.exp(-dy * (isMouseWheel(e) ? WHEEL_ZOOM : PINCH_ZOOM)))
+      else if (isMouseWheel(e)) camera.zoomAt(at, Math.exp(-dy * WHEEL_ZOOM))
+      else camera.panBy(-dx, -dy)
+    },
+    { passive: false },
+  )
+
+  // Safari sends its own gesture events for a trackpad pinch.
+  window.addEventListener('gesturestart', (e) => {
+    e.preventDefault()
+    safariGesture = 1
+  })
+  window.addEventListener('gesturechange', (e) => {
+    e.preventDefault()
+    const g = e as GestureEvent
+    if (safariGesture === null) return
+    camera.zoomAt({ x: g.clientX, y: g.clientY }, g.scale / safariGesture)
+    safariGesture = g.scale
+  })
+  window.addEventListener('gestureend', (e) => {
+    e.preventDefault()
+    safariGesture = null
+  })
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code !== 'Space' || isEditable(e.target)) return
+    e.preventDefault()
+    if (e.repeat) return
+    spaceHeld = true
+    board.classList.add('is-space')
+  })
+  window.addEventListener('keyup', (e) => {
+    if (e.code !== 'Space' || !spaceHeld) return
+    e.preventDefault()
+    spaceHeld = false
+    board.classList.remove('is-space')
+  })
+  window.addEventListener('blur', () => {
+    spaceHeld = false
+    board.classList.remove('is-space')
+  })
+}

@@ -1,6 +1,7 @@
 /* Sits above the grain like Home's content. Only panels take pointer events,
    so empty space still belongs to the board below. */
 .ui {
+  user-select: none;
   --ui-control: calc(var(--ui-bar) - 2px - 2 * var(--ui-panel-pad));
   --ui-control-radius: calc(var(--ui-radius) - var(--ui-panel-pad));
   position: fixed;
@@ -276,6 +277,14 @@
 .ui-icon-btn:hover,
 .ui-zoom-level:hover {
   background: var(--ui-hover);
+}
+
+.ui-icon-btn[aria-disabled='true'] {
+  opacity: 0.35;
+}
+
+.ui-icon-btn[aria-disabled='true']:hover {
+  background: none;
 }
 
 /* Like Home: the selected control stands out by a solid fill, not by a hue. */

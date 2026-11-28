@@ -50,3 +50,19 @@ export const SHORTCUTS: Partial<Record<CommandId, Shortcut>> = {
   toolSticker: 's',
   toolComment: 'c',
 }
+
+const handlers = new Map<CommandId, () => void>()
+
+export function registerCommand(id: CommandId, run: () => void): void {
+  handlers.set(id, run)
+}
+
+export function hasCommand(id: CommandId): boolean {
+  return handlers.has(id)
+}
+
+export function runCommand(id: CommandId): boolean {
+  const run = handlers.get(id)
+  run?.()
+  return !!run
+}

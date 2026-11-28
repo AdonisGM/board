@@ -1,4 +1,6 @@
 import { ArrowLeft, LocateFixed, Minus, Plus, Scan } from 'lucide'
+import { camera } from '../model/camera'
+import { runCommand } from './commands'
 import { t } from './i18n'
 import { createDivider, createIconButton, setTooltip } from './widgets'
 
@@ -12,12 +14,22 @@ export function createNavbar(): HTMLElement {
   zoomLevel.type = 'button'
   zoomLevel.className = 'ui-zoom-level'
   zoomLevel.dataset.command = 'zoomActual'
-  zoomLevel.textContent = '100'
+  zoomLevel.addEventListener('click', () => runCommand('zoomActual'))
   setTooltip(zoomLevel, 'zoomActual')
+
+  const back = createIconButton(ArrowLeft, 'goBack')
+
+  // aria-disabled rather than disabled, so the tooltip still explains the button.
+  const sync = () => {
+    zoomLevel.textContent = String(Math.round(camera.get().z * 100))
+    back.setAttribute('aria-disabled', String(!camera.canGoBack))
+  }
+  sync()
+  camera.subscribe(sync)
 
   bar.setAttribute('aria-orientation', 'vertical')
   bar.append(
-    createIconButton(ArrowLeft, 'goBack'),
+    back,
     createDivider(),
     createIconButton(LocateFixed, 'centerView'),
     createIconButton(Scan, 'zoomFit'),

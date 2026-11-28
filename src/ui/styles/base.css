@@ -27,26 +27,3 @@ body::before {
   opacity: var(--grain);
   background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22%3E%3Cfilter id=%22g%22%3E%3CfeTurbulence type=%22fractalNoise%22 baseFrequency=%220.8%22 numOctaves=%224%22 stitchTiles=%22stitch%22/%3E%3C/filter%3E%3Crect width=%22100%25%22 height=%22100%25%22 filter=%22url(%23g)%22/%3E%3C/svg%3E");
 }
-
-/* Offset and spacing are variables so the camera only has to override them.
-   The major layer is shifted by half a major cell minus half a minor cell so
-   both layers' dots always line up. */
-.grid {
-  --grid-gap: 24px;
-  --grid-major: 8;
-  --grid-x: 0px;
-  --grid-y: 0px;
-  --major-shift: calc((var(--grid-major) - 1) * var(--grid-gap) / -2);
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    radial-gradient(circle, var(--dot-major) 1px, transparent 1.5px),
-    radial-gradient(circle, var(--dot) 1px, transparent 1.5px);
-  background-size:
-    calc(var(--grid-gap) * var(--grid-major)) calc(var(--grid-gap) * var(--grid-major)),
-    var(--grid-gap) var(--grid-gap);
-  background-position:
-    calc(var(--grid-x) + var(--major-shift)) calc(var(--grid-y) + var(--major-shift)),
-    var(--grid-x) var(--grid-y);
-}

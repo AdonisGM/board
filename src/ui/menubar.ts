@@ -1,5 +1,5 @@
 import { t } from './i18n'
-import { SHORTCUTS } from './commands'
+import { runCommand, SHORTCUTS } from './commands'
 import { MENUS, type MenuDef } from './menus'
 import { formatShortcut } from './shortcut'
 import { createDivider } from './widgets'
@@ -202,7 +202,10 @@ export function createMenubar(onOpenChange: (open: boolean) => void): HTMLElemen
       item.addEventListener('pointermove', () => {
         if (document.activeElement !== item) item.focus({ preventScroll: true })
       })
-      item.addEventListener('click', () => close())
+      item.addEventListener('click', () => {
+        close()
+        runCommand(entry.command)
+      })
       el.append(item)
     }
 

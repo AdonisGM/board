@@ -1,5 +1,5 @@
 import { createElement, type IconNode } from 'lucide'
-import { SHORTCUTS } from './commands'
+import { runCommand, SHORTCUTS } from './commands'
 import { t, type CommandId } from './i18n'
 import { formatShortcut } from './shortcut'
 
@@ -24,6 +24,7 @@ export function createIconButton(icon: IconNode, command: CommandId): HTMLButton
   button.className = 'ui-icon-btn'
   button.dataset.command = command
   button.append(createElement(icon, { 'aria-hidden': 'true' }))
+  button.addEventListener('click', () => runCommand(command))
   setTooltip(button, command)
   return button
 }
