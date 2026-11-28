@@ -182,7 +182,12 @@ function applyResize(tx: Transaction, frame: Frame, originals: Map<string, Eleme
   }
 }
 
-export function installSelectTool(board: HTMLElement, overlay: Overlay, onEditText: (id: string) => void): void {
+export function installSelectTool(
+  board: HTMLElement,
+  overlay: Overlay,
+  onEditText: (id: string) => void,
+  measure: (id: string) => { w: number; h: number } | null,
+): void {
   let drag: Drag | null = null
 
   const active = (e: PointerEvent) =>
@@ -193,10 +198,10 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, onEditTe
     const doc = documentStore.get().doc!
     const p = toWorld(e.clientX, e.clientY)
     const handle = (e.target as globalThis.Element).closest?.('[data-handle]')?.getAttribute('data-handle') as Handle | null
-    board.setPointerCapture(e.pointerId)
     e.preventDefault()
 
     if (handle && canEdit()) {
+      board.setPointerCapture(e.pointerId)
       const frame = overlay.frame()
       if (!frame) return
       const ids = frame.single ? [frame.single.id] : [...withDependents(doc.board, selection.ids())]
@@ -234,6 +239,8 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, onEditTe
 
     if (drag.kind === 'pending') {
       if (Math.hypot(e.clientX - drag.screen.x, e.clientY - drag.screen.y) < DRAG_START) return
+      // Capture only once a drag starts, so a plain click still lands on what was clicked (a link, say).
+      board.setPointerCapture(e.pointerId)
       overlay.setHover(null)
       if (drag.hit && selection.has(drag.hit) && canEdit() && !selection.ids().some((id) => doc.board.elements[id]?.locked)) {
         const moving = withDependents(doc.board, selection.ids())
@@ -303,6 +310,14 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, onEditTe
         return
       }
       if (current.kind === 'move' && pageId) reparent(current.tx, selection.ids(), pageId)
+      if (current.kind === 'resize') {
+        // Text wraps to its new width; its height follows the lines.
+        for (const id of current.originals.keys()) {
+          if (current.tx.element(id)?.type !== 'text') continue
+          const size = measure(id)
+          if (size) current.tx.set(id, { h: size.h })
+        }
+      }
       current.tx.commit()
     }
     void e
@@ -319,7 +334,8 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, onEditTe
   board.addEventListener('dblclick', (e) => {
     const doc = documentStore.get().doc
     if (!doc || tools.get() !== 'toolSelect' || !canEdit()) return
-    const id = hitTest(doc.board, pageOrder(), toWorld(e.clientX, e.clientY), 4 / camera.get().z)
+    // Locked embeds can still be used, so the double-click looks at locked elements too.
+    const id = hitTest(doc.board, pageOrder(), toWorld(e.clientX, e.clientY), 4 / camera.get().z, true)
     if (id) onEditText(id)
   })
 

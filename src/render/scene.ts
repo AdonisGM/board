@@ -14,6 +14,8 @@ export type Scene = {
   node(id: string): HTMLElement | null
   // Elements whose label is hidden while the inline editor covers them.
   setEditing(id: string | null): void
+  // The drawn size of an element's content, in world units, for elements that size to their text.
+  measure(id: string): { w: number; h: number } | null
 }
 
 // Only elements near the viewport are in the DOM. Bounds are kept per element
@@ -162,6 +164,16 @@ export function mountScene(world: HTMLElement, onEmbedSave: (el: HtmlElement, st
       if (editing) nodes.get(editing)?.classList.remove('is-editing')
       editing = id
       if (id) nodes.get(id)?.classList.add('is-editing')
+    },
+    measure(id) {
+      const node = nodes.get(id)
+      if (!node) return null
+      // Layout sizes ignore the world's scale and the element's rotation.
+      const min = node.style.minHeight
+      node.style.minHeight = '0'
+      const size = { w: Math.ceil(node.offsetWidth), h: Math.ceil(node.offsetHeight) }
+      node.style.minHeight = min
+      return size
     },
   }
 }

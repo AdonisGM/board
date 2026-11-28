@@ -23,7 +23,8 @@ function gridded(p: Point, free: boolean): Point {
   return { x: snap(p.x), y: snap(p.y) }
 }
 
-export type CreateHooks = { editText(id: string): void }
+// editText takes over the open transaction and returns true, or returns false and leaves it to the caller.
+export type CreateHooks = { editText(id: string, tx: Transaction): boolean }
 
 export function installCreateTools(board: HTMLElement, hooks: CreateHooks): void {
   let drag: { tool: ToolId; start: Point; tx: Transaction; id: string | null; points?: number[]; pressure?: number[]; moved: boolean } | null = null
@@ -160,12 +161,12 @@ export function installCreateTools(board: HTMLElement, hooks: CreateHooks): void
     } else if (current.tool !== 'toolArrow') {
       reparent(current.tx, [current.id], pageId)
     }
+    if (current.tool !== 'toolPen') tools.set('toolSelect')
+    const withText = current.tool === 'toolNote' || current.tool === 'toolShape' || current.tool === 'toolText' || current.tool === 'toolSection'
+    // The new element and its first text become one undo step.
+    if (withText && hooks.editText(current.id, current.tx)) return
     current.tx.commit()
     selection.set([current.id])
-    if (current.tool !== 'toolPen') tools.set('toolSelect')
-    if (current.tool === 'toolNote' || current.tool === 'toolShape' || current.tool === 'toolText' || current.tool === 'toolSection') {
-      hooks.editText(current.id)
-    }
   }
   board.addEventListener('pointerup', () => finish(false))
   board.addEventListener('pointercancel', () => finish(true))

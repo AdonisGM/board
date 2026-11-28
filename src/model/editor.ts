@@ -20,6 +20,8 @@ export type Change = {
   pages: Set<string>
   // True when the change came from undo or redo.
   replay: boolean
+  // True when the board itself changed, as opposed to only the undo history.
+  content: boolean
 }
 
 type Entry = { label: string; pageId: string | null; before: Snapshot; after: Snapshot; merge?: string; at: number }
@@ -141,7 +143,7 @@ export class Transaction {
     if (this.done) return
     this.done = true
     if (!this.touched) return
-    this.editor.restore(this.before, { ids: new Set(this.ids), pages: new Set(this.pages), replay: true })
+    this.editor.restore(this.before, { ids: new Set(this.ids), pages: new Set(this.pages), replay: true, content: true })
   }
 }
 
@@ -209,7 +211,7 @@ export class Editor {
 
   emitLive(tx: Transaction, force = false): void {
     if (!tx.live && !force) return
-    this.emit({ ids: new Set(tx.ids), pages: new Set(tx.pages), replay: false })
+    this.emit({ ids: new Set(tx.ids), pages: new Set(tx.pages), replay: false, content: tx.touched })
   }
 
   record(entry: Entry): void {
@@ -228,12 +230,12 @@ export class Editor {
       for (const [k, v] of entry.after.assets) last.after.assets.set(k, v)
       if (entry.after.meta) last.after.meta = entry.after.meta
       last.at = entry.at
-      this.emit({ ids: new Set(), pages: new Set(), replay: false })
+      this.emit({ ids: new Set(), pages: new Set(), replay: false, content: false })
       return
     }
     this.undoStack.push(entry)
     if (this.undoStack.length > 200) this.undoStack.shift()
-    this.emit({ ids: new Set(), pages: new Set(), replay: false })
+    this.emit({ ids: new Set(), pages: new Set(), replay: false, content: false })
   }
 
   private replay(entry: Entry, snapshot: Snapshot): void {
@@ -241,7 +243,7 @@ export class Editor {
     if (entry.pageId && entry.pageId !== this.pageOf()) this.onPage(entry.pageId)
     const ids = new Set([...entry.before.elements.keys(), ...entry.after.elements.keys()])
     const pages = new Set([...entry.before.orders.keys(), ...entry.after.orders.keys()])
-    this.restore(snapshot, { ids, pages, replay: true })
+    this.restore(snapshot, { ids, pages, replay: true, content: true })
   }
 
   restore(snapshot: Snapshot, change: Change): void {

@@ -2,6 +2,7 @@ import type { Board, Element } from '../format/types'
 import { SECTION_TITLE_BAND, rotatedBounds, union, type Rect } from '../geometry/bounds'
 import { routeArrow } from '../geometry/arrow-route'
 import { camera, type Camera } from './camera'
+import { editor } from './editor'
 
 export type OpenDocument = {
   board: Board
@@ -12,6 +13,10 @@ export type OpenDocument = {
   // Size of the file in bytes as opened, or of the serialized board when it has never been saved.
   size: number
   saved: boolean
+  // Where the board is saved; only browsers with File System Access give one.
+  handle?: FileSystemFileHandle | null
+  // How many damaged entries were left out on load; the first save over the original asks first.
+  dropped?: number
 }
 
 type State = { doc: OpenDocument | null; pageId: string | null }
@@ -91,13 +96,37 @@ export function newBoardDocument(title: string, pageTitle: string): OpenDocument
   return { board, name: 'untitled.board', files: {}, readOnly: false, size, saved: false }
 }
 
-// Renames the open board. A blank title keeps the old one.
+// Every change to the board bumps the revision, so a save that finishes after
+// further edits does not mark those edits as saved.
+let revision = 0
+export const currentRevision = () => revision
+
+export function markDirty(): void {
+  revision++
+  const { doc } = state
+  if (!doc || !doc.saved) return
+  doc.saved = false
+  emit()
+}
+
+// Unsaved changes worth a warning: an empty board that was never saved has nothing to lose.
+export function hasUnsavedWork(doc: OpenDocument | null): boolean {
+  if (!doc || doc.saved || doc.readOnly) return false
+  return !!doc.handle || Object.keys(doc.board.elements).length > 0 || doc.board.pages.length > 1
+}
+
+export function markSaved(doc: OpenDocument, patch: Partial<OpenDocument>, atRevision: number): void {
+  Object.assign(doc, patch)
+  if (revision === atRevision) doc.saved = true
+  emit()
+}
+
+// Renames the open board, as one undo step. A blank title keeps the old one.
 export function renameBoard(title: string): void {
   const { doc } = state
   const next = title.trim()
-  if (!doc || !next || next === doc.board.meta.title) return
-  doc.board.meta.title = next
-  doc.board.meta.updated = new Date().toISOString()
+  if (!doc || doc.readOnly || !next || next === doc.board.meta.title) return
+  editor.transact('Rename board', (tx) => tx.setMeta({ title: next }))
   emit()
 }
 

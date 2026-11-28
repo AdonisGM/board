@@ -25,6 +25,8 @@ import type { TextEditor } from './text-editor'
 
 const PASTE_OFFSET = 24
 let clipboard: Fragment | null = null
+// Pasting the same content again steps a little further each time, so copies never stack.
+let lastPaste: { key: string; count: number } | null = null
 
 const current = () => {
   const { doc, pageId } = documentStore.get()
@@ -42,22 +44,25 @@ function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || !!target.closest('input, textarea, select'))
 }
 
-// Pastes a fragment at the same place when it came from this page and that spot is still in view,
+// Pastes a fragment just below and right of where it was copied when that spot is in view,
 // otherwise in the middle of the screen.
 function paste(fragment: Fragment): void {
   const c = current()
   if (!c || !canEdit()) return
+  const key = JSON.stringify(fragment.elements)
+  const count = lastPaste?.key === key ? lastPaste.count + 1 : 1
+  lastPaste = { key, count }
   const box = fragmentBounds(c.board, fragment)
-  let dx = PASTE_OFFSET
-  let dy = PASTE_OFFSET
+  let dx = PASTE_OFFSET * count
+  let dy = PASTE_OFFSET * count
   if (box) {
     const cam = camera.get()
     const { w, h } = camera.viewport()
     const view = { x: -cam.x / cam.z, y: -cam.y / cam.z, w: w / cam.z, h: h / cam.z }
     const visible = box.x < view.x + view.w && box.y < view.y + view.h && box.x + box.w > view.x && box.y + box.h > view.y
     if (!visible) {
-      dx = snap(view.x + view.w / 2 - box.w / 2) - box.x
-      dy = snap(view.y + view.h / 2 - box.h / 2) - box.y
+      dx = snap(view.x + view.w / 2 - box.w / 2) - box.x + PASTE_OFFSET * (count - 1)
+      dy = snap(view.y + view.h / 2 - box.h / 2) - box.y + PASTE_OFFSET * (count - 1)
     }
   }
   let added: string[] = []
@@ -66,12 +71,6 @@ function paste(fragment: Fragment): void {
     // Pasted elements join whatever section they land in.
     reparent(tx, added.filter((id) => { const el = tx.element(id); return el && el.type !== 'sticker' && !(el.parent && added.includes(el.parent)) }), c.pageId)
   })
-  // The next paste of the same fragment lands a step further along.
-  fragment.elements = fragment.elements.map((el) =>
-    el.type === 'arrow'
-      ? { ...el, from: typeof el.from === 'string' ? el.from : [el.from[0] + dx, el.from[1] + dy], to: typeof el.to === 'string' ? el.to : [el.to[0] + dx, el.to[1] + dy] }
-      : { ...el, x: el.x + dx, y: el.y + dy },
-  )
   // Select the pasted top-level elements; their contents and stickers come along when moved.
   selection.set(
     added.filter((id) => {
@@ -87,6 +86,7 @@ function copy(): Fragment | null {
   const c = current()
   if (!c || !selection.get().size) return null
   clipboard = copyFragment(c.board, selection.ids())
+  lastPaste = null
   return clipboard
 }
 
@@ -108,9 +108,11 @@ export function registerEditCommands(text: TextEditor): void {
     // Select All also reaches locked elements, which is the way back to unlocking them.
     if (c) selection.set(pageOrder(c.board, c.pageId))
   })
+  // Duplicate leaves the clipboard alone.
   registerCommand('duplicate', () => {
-    const fragment = copy()
-    if (fragment) paste(structuredClone(fragment))
+    const c = current()
+    const fragment = c && selection.get().size ? copyFragment(c.board, selection.ids()) : null
+    if (fragment) paste(fragment)
   })
   registerCommand('copy', () => {
     const fragment = copy()

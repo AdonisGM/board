@@ -25,12 +25,14 @@ export function followHref(href: string): void {
   window.setTimeout(() => flash(id), ms)
 }
 
-// With the Select tool a click selects, so links follow on ⌘/Ctrl+click; with the Hand tool a plain click follows them.
+// While editing with the Select tool a click selects, so links follow on ⌘/Ctrl+click.
+// With the Hand tool, or on a read-only board, a plain click follows them.
 export function installLinks(world: HTMLElement): void {
   world.addEventListener('click', (e) => {
     const target = (e.target as Element).closest<HTMLElement>('[data-href]')
     if (!target || target.closest('iframe')) return
-    if (tools.get() === 'toolSelect' && !e.metaKey && !e.ctrlKey) return
+    const editable = !!documentStore.get().doc && !documentStore.get().doc!.readOnly
+    if (editable && tools.get() === 'toolSelect' && !e.metaKey && !e.ctrlKey) return
     e.preventDefault()
     followHref(target.dataset.href!)
   })

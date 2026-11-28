@@ -33,6 +33,25 @@ const en = {
     problemsTitle: (name: string) => `Problems in ${name}`,
     problemsNote: 'These parts of the file were fixed or left out so the rest could open.',
   },
+  save: {
+    saved: (name: string) => `Saved ${name}`,
+    failed: (name: string) => `Couldn't save ${name}`,
+    downloaded: (name: string) => `Downloaded ${name}`,
+    readOnlyCopy: 'This board is read-only, so it was saved as a copy.',
+    droppedTitle: 'Save over the original file?',
+    droppedBody: (n: number) =>
+      n === 1
+        ? 'One damaged part of this file could not be opened. Saving over the original removes it for good.'
+        : `${n} damaged parts of this file could not be opened. Saving over the original removes them for good.`,
+    saveOver: 'Save anyway',
+    saveCopy: 'Save a copy',
+    cancel: 'Cancel',
+    unsavedTitle: (name: string) => `Save changes to ${name}?`,
+    unsavedBody: "Your changes will be lost if you don't save them.",
+    discard: "Don't save",
+    save: 'Save',
+    restored: (name: string) => `Restored unsaved changes to ${name}`,
+  },
   issues: {
     'not-json': 'The file is not valid JSON.',
     'not-board': 'The file is not a Board file.',
@@ -215,6 +234,22 @@ const vi: Strings = {
     couldNotOpen: (name: string) => `Không mở được ${name}`,
     problemsTitle: (name: string) => `Các chỗ hỏng trong ${name}`,
     problemsNote: 'Những phần này đã được sửa hoặc bỏ ra để phần còn lại mở được.',
+  },
+  save: {
+    saved: (name: string) => `Đã lưu ${name}`,
+    failed: (name: string) => `Không lưu được ${name}`,
+    downloaded: (name: string) => `Đã tải xuống ${name}`,
+    readOnlyCopy: 'Board này chỉ để xem nên đã được lưu thành bản sao.',
+    droppedTitle: 'Lưu đè lên file gốc?',
+    droppedBody: (n: number) => `Có ${n} phần bị hỏng trong file này không mở được. Lưu đè lên file gốc sẽ xoá hẳn chúng.`,
+    saveOver: 'Vẫn lưu',
+    saveCopy: 'Lưu bản sao',
+    cancel: 'Huỷ',
+    unsavedTitle: (name: string) => `Lưu thay đổi của ${name}?`,
+    unsavedBody: 'Nếu không lưu, các thay đổi sẽ mất.',
+    discard: 'Không lưu',
+    save: 'Lưu',
+    restored: (name: string) => `Đã khôi phục thay đổi chưa lưu của ${name}`,
   },
   issues: {
     'not-json': 'File không phải JSON hợp lệ.',

@@ -11,7 +11,7 @@ import './ui/styles/card.css'
 import './ui/styles/dialog.css'
 import './ui/styles/viewer.css'
 import { camera } from './model/camera'
-import { currentBounds, documentStore, newBoardDocument, openDocument, showPage } from './model/document'
+import { currentBounds, documentStore, markDirty, newBoardDocument, openDocument, showPage } from './model/document'
 import { TOOL_IDS, tools } from './model/tools'
 import { registerEditCommands } from './edit/commands'
 import { installCreateTools } from './edit/create-tool'
@@ -21,7 +21,9 @@ import { mountTextEditor } from './edit/text-editor'
 import { editor } from './model/editor'
 import { mountScene } from './render/scene'
 import { mountViewport } from './render/viewport'
+import { installDrafts, restoreDraft, scheduleDraft } from './storage/drafts'
 import { installDrop, openExample, pickAndOpen } from './storage/open'
+import { confirmDiscard, save, saveAs } from './storage/save'
 import { registerAbout } from './ui/about'
 import { registerClaudeSkill } from './ui/claude-skill'
 import { registerCommand, runCommand } from './ui/commands'
@@ -43,8 +45,11 @@ registerCommand('centerView', () => camera.centerOn(currentBounds()))
 registerCommand('goBack', () => camera.back())
 registerCommand('open', () => void pickAndOpen())
 registerCommand('openExample', () => void openExample())
+registerCommand('save', () => void save())
+registerCommand('saveAs', () => void saveAs())
 // A new board opens straight into renaming, so its first act is to get a name.
-registerCommand('newBoard', () => {
+registerCommand('newBoard', async () => {
+  if (!(await confirmDiscard())) return
   openDocument(newBoardDocument(t.viewer.untitled, t.viewer.firstPage))
   runCommand('rename')
 })
@@ -56,23 +61,29 @@ registerClaudeSkill()
 
 disableNativeContextMenu()
 const viewport = mountViewport(document.body)
-// Embeds can save their state; the board is only held in memory until saving lands.
+// An embed's saved state is part of the board but not an undo step, and it must
+// not re-render the embed, so it is written straight onto the element.
 const scene = mountScene(viewport.world, (el, state) => {
-  el.state = state
+  const live = documentStore.get().doc?.board.elements[el.id]
+  if (live?.type !== 'html') return
+  live.state = state
+  markDirty()
+  scheduleDraft()
 })
 view.subscribe((s) => viewport.setGridVisible(s.grid))
 viewport.setGridVisible(view.get().grid)
 setFlash(scene.flash)
 const overlay = mountOverlay(viewport.board)
 const textEditor = mountTextEditor(viewport.board, scene)
-installSelectTool(viewport.board, overlay, (id) => textEditor.start(id))
-installCreateTools(viewport.board, { editText: (id) => textEditor.start(id) })
+installSelectTool(viewport.board, overlay, (id) => textEditor.start(id), scene.measure)
+installCreateTools(viewport.board, { editText: (id, tx) => textEditor.start(id, tx) })
 registerEditCommands(textEditor)
 
 // The editor works on the open board; undo returns to the page a change was made on.
 let editing: unknown = null
 documentStore.subscribe(() => {
   const doc = documentStore.get().doc
+  viewport.board.dataset.editable = String(!!doc && !doc.readOnly)
   if (doc === editing) return
   editing = doc
   editor.setBoard(doc?.board ?? null)
@@ -80,8 +91,7 @@ documentStore.subscribe(() => {
 editor.pageOf = () => documentStore.get().pageId
 editor.onPage = (pageId) => showPage(pageId)
 editor.subscribe((change) => {
-  const doc = documentStore.get().doc
-  if (doc && (change.ids.size || change.pages.size)) doc.saved = false
+  if (change.content) markDirty()
 })
 installLinks(viewport.world)
 mountLayout(document.body, { onSearchMatches: scene.setMatches })
@@ -91,6 +101,8 @@ documentStore.subscribe(() => {
   document.title = title ? `${title} · AdonisGM | Board` : 'AdonisGM | Board'
 })
 installKeyboard()
+installDrafts()
+void restoreDraft()
 
 if (import.meta.env.DEV) {
   void import('./dev').then((dev) => dev.install(scene))

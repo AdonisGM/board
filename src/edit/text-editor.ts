@@ -4,9 +4,10 @@ import { SECTION_TITLE_BAND } from '../geometry/bounds'
 import { labelInsets } from '../geometry/shapes'
 import { camera } from '../model/camera'
 import { documentStore } from '../model/document'
-import { editor } from '../model/editor'
+import { editor, type Transaction } from '../model/editor'
 import { arrowRoute } from '../render/elements'
 import type { Scene } from '../render/scene'
+import { runCommand } from '../ui/commands'
 import { deleteElements } from './ops'
 import { selection } from './selection'
 
@@ -33,10 +34,12 @@ const fieldOf = (el: Element): Field | null => {
 
 const fontSize = (size: unknown) => (typeof size === 'number' ? size : (TEXT_SIZES[size as keyof typeof TEXT_SIZES] ?? 16))
 
-export type TextEditor = { start(id: string): boolean; active(): string | null }
+// `created` is the still-open transaction that made the element: the element and
+// its first text become one undo step, and an empty new text box leaves no trace.
+export type TextEditor = { start(id: string, created?: Transaction): boolean; active(): string | null }
 
 export function mountTextEditor(board: HTMLElement, scene: Scene): TextEditor {
-  let current: { id: string; box: HTMLDivElement; field: Field; dispose: () => void } | null = null
+  let current: { id: string; box: HTMLDivElement; field: Field; created?: Transaction; dispose: () => void } | null = null
 
   const place = (el: Element, box: HTMLDivElement) => {
     const c = camera.get()
@@ -106,7 +109,7 @@ export function mountTextEditor(board: HTMLElement, scene: Scene): TextEditor {
 
   const commit = () => {
     if (!current) return
-    const { id, box, field, dispose } = current
+    const { id, box, field, created, dispose } = current
     current = null
     dispose()
     box.remove()
@@ -114,41 +117,45 @@ export function mountTextEditor(board: HTMLElement, scene: Scene): TextEditor {
     const doc = documentStore.get().doc
     const el = doc?.board.elements[id]
     const pageId = documentStore.get().pageId
-    if (!doc || !el || !pageId) return
+    if (!doc || !el || !pageId) {
+      created?.cancel()
+      return
+    }
     const text = (box.innerText ?? '').replace(/\n$/, '')
-    const tx = editor.begin('Edit text')
+    const before = ((el as Record<string, unknown>)[field] as string | undefined) ?? ''
     if (el.type === 'text' && !text.trim()) {
       // An empty text box disappears, like in any drawing app.
-      deleteElements(tx, [id], pageId)
-      tx.commit()
+      if (created) created.cancel()
+      else editor.transact('Delete', (tx) => deleteElements(tx, [id], pageId))
       return
     }
-    if (field === 'title' && !text.trim()) {
-      tx.cancel()
+    // A blank title keeps the old one; unchanged text is not an undo step.
+    if ((field === 'title' && !text.trim()) || text === before) {
+      created?.commit()
       return
     }
+    const tx = created ?? editor.begin('Edit text')
     tx.set(id, { [field]: text || undefined, updatedAt: new Date().toISOString() })
     if (el.type === 'text') {
       // Keep the stored size in step with what is drawn, for search, culling and fit.
-      const node = scene.node(id)
-      if (node) {
-        node.style.minHeight = '0'
-        tx.set(id, { w: Math.ceil(node.offsetWidth), h: Math.ceil(node.offsetHeight) })
-      }
+      const size = scene.measure(id)
+      if (size) tx.set(id, size)
     }
     tx.commit()
   }
 
-  const start = (id: string): boolean => {
+  const start = (id: string, created?: Transaction): boolean => {
     commit()
     const doc = documentStore.get().doc
     const el = doc?.board.elements[id]
-    if (!doc || !el || doc.readOnly || el.locked) return false
-    if (el.type === 'html') {
-      // An embed becomes interactive until it is deselected.
+    if (!doc || !el) return false
+    if (el.type === 'html' && !created) {
+      // An embed becomes interactive until it is deselected, locked or not.
+      selection.set([id])
       scene.node(id)?.classList.add('is-live')
       return true
     }
+    if (doc.readOnly || el.locked) return false
     const field = fieldOf(el)
     if (!field) return false
     selection.set([id])
@@ -165,6 +172,13 @@ export function mountTextEditor(board: HTMLElement, scene: Scene): TextEditor {
     const onKey = (e: KeyboardEvent) => {
       if (e.isComposing) return
       e.stopPropagation()
+      // Saving from inside the editor keeps what was typed.
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        commit()
+        runCommand(e.shiftKey ? 'saveAs' : 'save')
+        return
+      }
       if (e.key === 'Escape' || (e.key === 'Enter' && (e.metaKey || e.ctrlKey || !multiline))) {
         e.preventDefault()
         commit()
@@ -182,6 +196,7 @@ export function mountTextEditor(board: HTMLElement, scene: Scene): TextEditor {
       id,
       box,
       field,
+      created,
       dispose: () => {
         offCamera()
         box.removeEventListener('blur', commit)

@@ -137,7 +137,8 @@ polyline.ov-hover {
   visibility: hidden;
 }
 
-/* Embeds take clicks only after a double-click makes them live. */
-.el--html:not(.is-live) {
+/* While editing, embeds take clicks only after a double-click makes them live.
+   With the Hand tool or on a read-only board they work as in the viewer. */
+.board[data-editable='true']:not([data-tool='toolHand']) .el--html:not(.is-live) {
   pointer-events: none;
 }

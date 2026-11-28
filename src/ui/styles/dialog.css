@@ -382,3 +382,57 @@
   font-size: 12.5px;
   color: var(--ui-ink-muted);
 }
+
+/* Questions: a title, a sentence and the answers, right-aligned. */
+.ui-confirm {
+  width: min(400px, calc(100vw - 32px));
+}
+
+.ui-confirm .ui-card-body {
+  padding-top: 22px;
+}
+
+.ui-confirm-body {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--ui-ink-muted);
+}
+
+.ui-confirm .ui-card-footer {
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ui-button {
+  height: 32px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ui-ink);
+  background: transparent;
+  border: 1px solid var(--ui-line);
+  border-radius: 9px;
+}
+
+.ui-button:hover {
+  background: var(--ui-hover);
+}
+
+.ui-button:focus-visible {
+  outline: 2px solid var(--ui-ink-muted);
+  outline-offset: 2px;
+}
+
+.ui-button--primary {
+  font-weight: 600;
+  color: var(--ui-surface);
+  background: var(--ui-ink);
+  border-color: var(--ui-ink);
+}
+
+.ui-button--primary:hover {
+  background: var(--ui-ink);
+  opacity: 0.9;
+}

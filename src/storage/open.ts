@@ -3,13 +3,16 @@ import type { Issue } from '../format/validate'
 import { documentStore, openDocument } from '../model/document'
 import { showIssues, toast } from '../ui/notices'
 import { t } from '../ui/i18n'
+import { confirmDiscard } from './save'
 
 type PickerWindow = Window & {
-  showOpenFilePicker?: (options: unknown) => Promise<{ getFile(): Promise<File> }[]>
+  showOpenFilePicker?: (options: unknown) => Promise<FileSystemFileHandle[]>
 }
 
-// A failed open leaves the current board untouched.
-export async function openBytes(bytes: Uint8Array, name: string): Promise<boolean> {
+type HandleItem = DataTransferItem & { getAsFileSystemHandle?(): Promise<FileSystemHandle | null> }
+
+// A failed open leaves the current board untouched. With a handle, Save writes back to the same file.
+export async function openBytes(bytes: Uint8Array, name: string, handle: FileSystemFileHandle | null = null): Promise<boolean> {
   const decoded = await decodeBoardFile(bytes)
   if (!decoded.ok) {
     showIssues(t.notices.couldNotOpen(name), '', [{ level: 'error', code: 'not-board', path: '', detail: decoded.reason }])
@@ -28,7 +31,16 @@ export async function openBytes(bytes: Uint8Array, name: string): Promise<boolea
       (id): Issue => ({ level: 'warning', code: 'missing-asset', path: `/assets/${id}` }),
     ),
   ]
-  openDocument({ board: result.board, name, files: decoded.files, readOnly: result.readOnly, size: bytes.length, saved: true })
+  openDocument({
+    board: result.board,
+    name,
+    files: decoded.files,
+    readOnly: result.readOnly,
+    size: bytes.length,
+    saved: true,
+    handle,
+    dropped: result.dropped.length,
+  })
 
   const problems = issues.filter((i) => i.code !== 'newer-version')
   const parts = [t.notices.opened(name)]
@@ -43,12 +55,13 @@ export async function openBytes(bytes: Uint8Array, name: string): Promise<boolea
   return true
 }
 
-export async function openFile(file: File): Promise<boolean> {
-  return openBytes(new Uint8Array(await file.arrayBuffer()), file.name)
+export async function openFile(file: File, handle: FileSystemFileHandle | null = null): Promise<boolean> {
+  return openBytes(new Uint8Array(await file.arrayBuffer()), file.name, handle)
 }
 
 // File System Access where the browser has it (Chrome, Edge); a file input elsewhere.
 export async function pickAndOpen(): Promise<void> {
+  if (!(await confirmDiscard())) return
   const picker = (window as PickerWindow).showOpenFilePicker
   if (picker) {
     try {
@@ -56,7 +69,7 @@ export async function pickAndOpen(): Promise<void> {
         types: [{ description: 'Board', accept: { 'application/json': ['.board', '.json'], 'application/zip': ['.board', '.zip'] } }],
         multiple: false,
       })
-      await openFile(await handle.getFile())
+      await openFile(await handle.getFile(), handle)
     } catch (e) {
       if ((e as DOMException).name !== 'AbortError') throw e
     }
@@ -73,6 +86,7 @@ export async function pickAndOpen(): Promise<void> {
 }
 
 export async function openExample(): Promise<void> {
+  if (!(await confirmDiscard())) return
   const { default: text } = await import('../../examples/showcase.board?raw')
   await openBytes(new TextEncoder().encode(text), 'showcase.board')
 }
@@ -98,7 +112,15 @@ export function installDrop(target: HTMLElement): void {
     depth = 0
     target.classList.remove('is-dropping')
     const file = e.dataTransfer?.files[0]
-    if (file) void openFile(file)
+    if (!file) return
+    // The handle has to be asked for while the drop event is still running.
+    const item = [...(e.dataTransfer?.items ?? [])].find((i) => i.kind === 'file') as HandleItem | undefined
+    const handle = item?.getAsFileSystemHandle?.().catch(() => null) ?? Promise.resolve(null)
+    void (async () => {
+      if (!(await confirmDiscard())) return
+      const h = await handle
+      await openFile(file, h?.kind === 'file' ? (h as FileSystemFileHandle) : null)
+    })()
   })
 }
 

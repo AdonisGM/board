@@ -1,6 +1,7 @@
 import { camera } from './model/camera'
 import { documentStore } from './model/document'
 import { selection } from './edit/selection'
+import { editor } from './model/editor'
 import type { Scene } from './render/scene'
 import { openBytes } from './storage/open'
 
@@ -41,6 +42,7 @@ export function install(scene: Scene): void {
       camera,
       document: documentStore,
       selection,
+      editor,
     },
   })
 }
