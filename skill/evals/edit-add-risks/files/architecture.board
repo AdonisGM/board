@@ -1,0 +1,136 @@
+{
+ "format": "board",
+ "version": 1,
+ "meta": {
+  "title": "Shop architecture",
+  "created": "2026-11-28T10:13:09.000Z",
+  "updated": "2026-11-28T10:13:09.000Z"
+ },
+ "pages": [
+  {
+   "id": "p-main",
+   "title": "Main",
+   "order": [
+    "t-shop-architecture",
+    "s-web-app",
+    "s-api-gateway",
+    "c-services",
+    "s-auth-service",
+    "s-orders-service",
+    "s-postgres",
+    "a-s-web-app-s-api-gateway",
+    "a-s-api-gateway-s-auth-ser",
+    "a-s-api-gateway-s-orders-s",
+    "a-s-auth-service-s-postgre",
+    "a-s-orders-service-s-postg"
+   ]
+  }
+ ],
+ "elements": {
+  "t-shop-architecture": {
+   "type": "text",
+   "x": 0,
+   "y": 0,
+   "w": 261,
+   "h": 39,
+   "text": "Shop architecture",
+   "size": "large",
+   "id": "t-shop-architecture"
+  },
+  "s-web-app": {
+   "type": "shape",
+   "kind": "rounded",
+   "x": 0,
+   "y": 96,
+   "w": 192,
+   "h": 96,
+   "text": "Web app",
+   "color": "blue",
+   "id": "s-web-app"
+  },
+  "s-api-gateway": {
+   "type": "shape",
+   "kind": "hexagon",
+   "x": 264,
+   "y": 96,
+   "w": 192,
+   "h": 96,
+   "text": "API Gateway",
+   "color": "purple",
+   "id": "s-api-gateway"
+  },
+  "c-services": {
+   "type": "container",
+   "x": 528,
+   "y": 72,
+   "w": 264,
+   "h": 288,
+   "title": "Services",
+   "color": "green",
+   "id": "c-services"
+  },
+  "s-auth-service": {
+   "type": "shape",
+   "kind": "rounded",
+   "x": 552,
+   "y": 96,
+   "w": 216,
+   "h": 72,
+   "text": "Auth service",
+   "parent": "c-services",
+   "id": "s-auth-service"
+  },
+  "s-orders-service": {
+   "type": "shape",
+   "kind": "rounded",
+   "x": 552,
+   "y": 264,
+   "w": 216,
+   "h": 72,
+   "text": "Orders service",
+   "parent": "c-services",
+   "id": "s-orders-service"
+  },
+  "s-postgres": {
+   "type": "shape",
+   "kind": "database",
+   "x": 864,
+   "y": 168,
+   "w": 168,
+   "h": 120,
+   "text": "Postgres",
+   "color": "grey",
+   "id": "s-postgres"
+  },
+  "a-s-web-app-s-api-gateway": {
+   "type": "arrow",
+   "from": "s-web-app",
+   "to": "s-api-gateway",
+   "id": "a-s-web-app-s-api-gateway"
+  },
+  "a-s-api-gateway-s-auth-ser": {
+   "type": "arrow",
+   "from": "s-api-gateway",
+   "to": "s-auth-service",
+   "id": "a-s-api-gateway-s-auth-ser"
+  },
+  "a-s-api-gateway-s-orders-s": {
+   "type": "arrow",
+   "from": "s-api-gateway",
+   "to": "s-orders-service",
+   "id": "a-s-api-gateway-s-orders-s"
+  },
+  "a-s-auth-service-s-postgre": {
+   "type": "arrow",
+   "from": "s-auth-service",
+   "to": "s-postgres",
+   "id": "a-s-auth-service-s-postgre"
+  },
+  "a-s-orders-service-s-postg": {
+   "type": "arrow",
+   "from": "s-orders-service",
+   "to": "s-postgres",
+   "id": "a-s-orders-service-s-postg"
+  }
+ }
+}

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: retro-three-columns
+expected_outcome: |
+  A .board retro board that passes the validator: a title, three sections (went well,
+  to improve, action items) side by side, with the notes as sticky notes whose parent is
+  the right section (2, 3 and 3 notes), and no overlapping boxes.

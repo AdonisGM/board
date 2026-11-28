@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: signup-flowchart
+expected_outcome: |
+  A .board flowchart that passes the skill's validator, with steps for phone number,
+  OTP, OTP check, eKYC (ID card and face), password and completion, a decision for the
+  OTP check with a retry loop and a lock-out branch after three failures, arrows joined
+  by element id, and no overlapping boxes.

@@ -1,0 +1,482 @@
+#!/usr/bin/env python3
+"""Check a .board file before handing it to the user.
+
+Usage:
+    python3 validate.py path/to/file.board [--json]
+
+Exit code 0 means the file is valid (warnings may still be printed),
+1 means it has errors the Board app would repair or drop.
+
+Standard library only. The schema is read from ../references/board.schema.json,
+so this script and the format never drift apart.
+"""
+
+import base64
+import json
+import math
+import re
+import sys
+from datetime import datetime
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+SCHEMA_PATH = HERE.parent / "references" / "board.schema.json"
+
+SECTION_TITLE_BAND = 28
+GRID = 24
+TEXT_SIZES = {"small": 14, "body": 16, "large": 28, "title": 48, "huge": 96}
+SAFE_HREF = re.compile(r"^(https?://|mailto:)", re.I)
+
+
+# --- A small JSON Schema (draft-07) validator for the keywords the board schema uses.
+
+
+class SchemaValidator:
+    def __init__(self, root):
+        self.root = root
+
+    def resolve(self, ref):
+        if not ref.startswith("#/"):
+            raise ValueError("only local $ref is supported: " + ref)
+        node = self.root
+        for part in ref[2:].split("/"):
+            node = node[part]
+        return node
+
+    def errors(self, schema, value, path=""):
+        out = []
+        self._check(schema, value, path, out)
+        return out
+
+    def _type_ok(self, expected, value):
+        if expected == "object":
+            return isinstance(value, dict)
+        if expected == "array":
+            return isinstance(value, list)
+        if expected == "string":
+            return isinstance(value, str)
+        if expected == "integer":
+            return isinstance(value, int) and not isinstance(value, bool) or (
+                isinstance(value, float) and value.is_integer()
+            )
+        if expected == "number":
+            return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+        if expected == "boolean":
+            return isinstance(value, bool)
+        if expected == "null":
+            return value is None
+        return True
+
+    def _check(self, schema, value, path, out):
+        if schema is True or schema == {}:
+            return
+        if schema is False:
+            out.append((path or "/", "is not allowed here"))
+            return
+        if "$ref" in schema:
+            self._check(self.resolve(schema["$ref"]), value, path, out)
+            return
+        where = path or "/"
+
+        if "anyOf" in schema:
+            if not any(not self.errors(s, value, path) for s in schema["anyOf"]):
+                out.append((where, "does not match any allowed form" + _hint(schema["anyOf"])))
+            return
+        if "oneOf" in schema:
+            matches = sum(1 for s in schema["oneOf"] if not self.errors(s, value, path))
+            if matches != 1:
+                out.append((where, "must match exactly one allowed form"))
+            return
+
+        expected = schema.get("type")
+        if expected and not self._type_ok(expected, value):
+            out.append((where, "must be %s, got %s" % (expected, _kind(value))))
+            return
+        if "const" in schema and value != schema["const"]:
+            out.append((where, "must be %s" % json.dumps(schema["const"])))
+        if "enum" in schema and value not in schema["enum"]:
+            out.append((where, "must be one of %s" % ", ".join(json.dumps(v) for v in schema["enum"])))
+
+        if isinstance(value, str):
+            if "minLength" in schema and len(value) < schema["minLength"]:
+                out.append((where, "must not be shorter than %d characters" % schema["minLength"]))
+            if "maxLength" in schema and len(value) > schema["maxLength"]:
+                out.append((where, "must not be longer than %d characters" % schema["maxLength"]))
+            if "pattern" in schema and not re.search(schema["pattern"], value):
+                out.append((where, "must match %s" % schema["pattern"]))
+            if schema.get("format") == "date-time" and not _is_datetime(value):
+                out.append((where, "must be an ISO 8601 date-time such as 2026-11-28T09:30:00.000Z"))
+
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            if "minimum" in schema and value < schema["minimum"]:
+                out.append((where, "must be >= %s" % schema["minimum"]))
+            if "maximum" in schema and value > schema["maximum"]:
+                out.append((where, "must be <= %s" % schema["maximum"]))
+            if "exclusiveMinimum" in schema and value <= schema["exclusiveMinimum"]:
+                out.append((where, "must be > %s" % schema["exclusiveMinimum"]))
+
+        if isinstance(value, list):
+            if "minItems" in schema and len(value) < schema["minItems"]:
+                out.append((where, "must have at least %d items" % schema["minItems"]))
+            items = schema.get("items")
+            if isinstance(items, list):
+                for i, (s, v) in enumerate(zip(items, value)):
+                    self._check(s, v, "%s/%d" % (path, i), out)
+                if schema.get("additionalItems") is False and len(value) > len(items):
+                    out.append((where, "must have at most %d items" % len(items)))
+            elif isinstance(items, dict):
+                for i, v in enumerate(value):
+                    self._check(items, v, "%s/%d" % (path, i), out)
+
+        if isinstance(value, dict):
+            for key in schema.get("required", []):
+                if key not in value:
+                    out.append((where, "is missing required field '%s'" % key))
+            props = schema.get("properties", {})
+            patterns = schema.get("patternProperties", {})
+            for key, v in value.items():
+                child = "%s/%s" % (path, key)
+                if key in props:
+                    self._check(props[key], v, child, out)
+                    continue
+                matched = False
+                for pattern, s in patterns.items():
+                    if re.search(pattern, key):
+                        matched = True
+                        self._check(s, v, child, out)
+                if not matched and schema.get("additionalProperties") is False:
+                    allowed = ", ".join(sorted(props)) if props else "ids matching " + ", ".join(patterns)
+                    out.append((child, "is not a known field here (allowed: %s)" % allowed))
+
+
+def _kind(value):
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, (int, float)):
+        return "number"
+    if value is None:
+        return "null"
+    return {dict: "object", list: "array", str: "string"}.get(type(value), type(value).__name__)
+
+
+def _hint(options):
+    enums = [o["enum"] for o in options if "enum" in o]
+    if not enums:
+        return ""
+    values = ", ".join(str(v) for v in enums[0])
+    if any("pattern" in o for o in options):
+        return " (use one of %s, or a hex colour such as #3a5f86)" % values
+    return " (use one of %s, or a number)" % values
+
+
+def _is_datetime(value):
+    try:
+        datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return "T" in value
+    except ValueError:
+        return False
+
+
+# --- Board rules that JSON Schema cannot express, mirroring the app's loader.
+
+
+def check_board(doc, schema):
+    errors = []
+    warnings = []
+    err = lambda path, msg: errors.append((path, msg))
+    warn = lambda path, msg: warnings.append((path, msg))
+    validator = SchemaValidator(schema)
+
+    if not isinstance(doc, dict):
+        err("/", "the file must be a JSON object")
+        return errors, warnings
+
+    # Check the envelope without descending into elements, so element problems are reported one by one.
+    envelope = dict(schema)
+    envelope["properties"] = dict(schema["properties"])
+    envelope["properties"]["elements"] = {"type": "object"}
+    for path, msg in validator.errors(envelope, doc):
+        err(path, msg)
+    if errors:
+        return errors, warnings
+
+    elements = doc.get("elements", {})
+    assets = doc.get("assets", {}) or {}
+    comments = doc.get("comments", {}) or {}
+    definitions = schema["definitions"]
+    valid = {}
+    for key, el in elements.items():
+        path = "/elements/" + key
+        if not re.match(r"^[A-Za-z0-9_-]{1,64}$", key):
+            err(path, "id may only use letters, digits, '-' and '_' (max 64)")
+            continue
+        kind = el.get("type") if isinstance(el, dict) else None
+        definition = definitions.get(str(kind).capitalize()) if kind else None
+        if definition is None:
+            err(path + "/type", "unknown element type %s (use one of %s)" % (json.dumps(kind), ", ".join(d.lower() for d in definitions)))
+            continue
+        problems = validator.errors(definition, el, path)
+        for p, msg in problems:
+            err(p, msg)
+        if problems:
+            continue
+        if el["id"] != key:
+            err(path + "/id", "must equal its key %s" % json.dumps(key))
+        valid[key] = el
+
+    page_of = {}
+    for p, page in enumerate(doc["pages"]):
+        seen = set()
+        for i, id_ in enumerate(page["order"]):
+            where = "/pages/%d/order/%d" % (p, i)
+            if id_ not in elements:
+                err(where, "%s is not in elements" % json.dumps(id_))
+            elif id_ in page_of or id_ in seen:
+                err(where, "%s is listed more than once; every element belongs to exactly one page" % json.dumps(id_))
+            seen.add(id_)
+            page_of.setdefault(id_, page["id"])
+    for id_ in elements:
+        if id_ not in page_of:
+            err("/elements/" + id_, "is not listed in any page's order")
+    page_ids = [p["id"] for p in doc["pages"]]
+    if len(set(page_ids)) != len(page_ids):
+        err("/pages", "page ids must be unique")
+
+    for id_, a in assets.items():
+        if isinstance(a, dict) and ("data" in a) == ("path" in a):
+            err("/assets/" + id_, "needs exactly one of 'data' (base64) or 'path' (zip)")
+        elif isinstance(a, dict) and "data" in a:
+            try:
+                base64.b64decode(a["data"], validate=True)
+            except Exception:
+                err("/assets/%s/data" % id_, "is not valid base64")
+
+    index = {}
+    for page in doc["pages"]:
+        for i, id_ in enumerate(page["order"]):
+            index.setdefault(id_, i)
+
+    for id_, el in valid.items():
+        path = "/elements/" + id_
+        href = el.get("href")
+        if href is not None:
+            if href.startswith("#"):
+                if href[1:] not in elements:
+                    err(path + "/href", "links to %s, which is not an element" % href)
+            elif not SAFE_HREF.match(href):
+                err(path + "/href", "only http(s)://, mailto: or #element-id links are allowed")
+
+        parent_id = el.get("parent")
+        if parent_id is not None:
+            parent = elements.get(parent_id)
+            if not isinstance(parent, dict) or parent.get("type") != "container":
+                err(path + "/parent", "%s is not a container (section)" % json.dumps(parent_id))
+            elif page_of.get(parent_id) != page_of.get(id_):
+                err(path + "/parent", "the section is on another page")
+            elif index.get(parent_id, -1) > index.get(id_, -1):
+                err(path, "comes before its section %s in the page order; children must come after their section" % json.dumps(parent_id))
+
+        kind = el["type"]
+        if kind == "arrow":
+            for end in ("from", "to"):
+                target = el[end]
+                if isinstance(target, str):
+                    if target not in elements:
+                        err("%s/%s" % (path, end), "%s is not an element" % json.dumps(target))
+                    elif page_of.get(target) != page_of.get(id_):
+                        err("%s/%s" % (path, end), "%s is on another page" % json.dumps(target))
+                    elif elements[target].get("type") == "arrow":
+                        warn("%s/%s" % (path, end), "arrows should connect boxes, not other arrows")
+        elif kind == "sticker" and el.get("on") is not None and el["on"] not in elements:
+            err(path + "/on", "%s is not an element" % json.dumps(el["on"]))
+        elif kind == "image" and el["src"] not in assets:
+            err(path + "/src", "%s is not in assets" % json.dumps(el["src"]))
+        elif kind == "stroke":
+            if len(el["points"]) % 2:
+                err(path + "/points", "needs an even number of values: x0, y0, x1, y1, ...")
+            elif "pressure" in el and len(el["pressure"]) != len(el["points"]) // 2:
+                err(path + "/pressure", "needs one value per point (%d)" % (len(el["points"]) // 2))
+        elif kind == "table":
+            rows, cols = el["rows"], el["cols"]
+            for rid, row in rows.items():
+                for cid in row["cells"]:
+                    if cid not in cols:
+                        err("%s/rows/%s/cells/%s" % (path, rid, cid), "is not a column id")
+            for rid, fills in (el.get("fills") or {}).items():
+                for cid in fills:
+                    if rid not in rows or cid not in cols:
+                        err("%s/fills/%s/%s" % (path, rid, cid), "names a row or column that does not exist")
+            heat = el.get("heat")
+            if heat and heat["id"] not in (rows if heat["axis"] == "row" else cols):
+                err(path + "/heat/id", "is not a %s id" % heat["axis"])
+            for i, span in enumerate(el.get("spans") or []):
+                if span["row"] not in rows or span["col"] not in cols:
+                    err("%s/spans/%d" % (path, i), "names a row or column that does not exist")
+
+    for id_, el in valid.items():
+        seen = {id_}
+        current = el
+        while current.get("parent") in valid:
+            parent_id = current["parent"]
+            if parent_id in seen:
+                err("/elements/%s/parent" % id_, "sections contain each other in a loop")
+                break
+            seen.add(parent_id)
+            current = valid[parent_id]
+
+    for cid, c in comments.items():
+        at = c.get("at", {})
+        if "element" in at and at["element"] not in elements:
+            err("/comments/%s/at" % cid, "%s is not an element" % json.dumps(at["element"]))
+        if "page" in at and at["page"] not in page_ids:
+            err("/comments/%s/at" % cid, "%s is not a page" % json.dumps(at["page"]))
+
+    lint(valid, page_of, warn)
+    return errors, warnings
+
+
+# --- Layout hints: not errors, but things that make a board look broken.
+
+
+def box(el):
+    if el["type"] == "arrow":
+        return None
+    x, y, w, h = el["x"], el["y"], el["w"], el["h"]
+    if el["type"] == "container":
+        return (x, y - SECTION_TITLE_BAND, w, h + SECTION_TITLE_BAND)
+    return (x, y, w, h)
+
+
+def overlap(a, b):
+    return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
+
+
+def ancestors(el, valid):
+    out = set()
+    while el.get("parent") in valid and el["parent"] not in out:
+        out.add(el["parent"])
+        el = valid[el["parent"]]
+    return out
+
+
+def text_size(el):
+    size = el.get("size", "body")
+    return size if isinstance(size, (int, float)) else TEXT_SIZES.get(size, 16)
+
+
+def plain(text):
+    text = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", text)
+    return re.sub(r"[*`]", "", text)
+
+
+def label_area(kind, w, h):
+    # Same insets as labelInsets() in src/geometry/shapes.ts, which places shape labels in the app.
+    if kind == "diamond":
+        return w * 0.56, h * 0.56
+    if kind == "hexagon":
+        return w * 0.64, h - 16
+    if kind == "parallelogram":
+        return w * 0.76, h - 16
+    if kind in ("ellipse", "cloud"):
+        return w * 0.72, h * 0.68
+    if kind == "database":
+        return w - 20, h - min(h * 0.28, w * 0.36) - 8
+    if kind == "document":
+        return w - 24, h - 8 - min(h * 0.18, 20)
+    if kind == "person":
+        r = min(w, h) * 0.2
+        body = min(h - (2 * r + 8), h * 0.55)
+        side = max(6, w / 2 - min(w * 0.42, body * 0.9) + 6)
+        return w - 2 * side, body * 0.72 - 4
+    if kind == "note":
+        return w - 28, h - 28
+    return w - 24, h - 20
+
+
+def estimated_lines(text, size, width):
+    # Inter averages about half an em per character.
+    char_w = size * 0.5
+    lines = 0
+    for line in plain(text).split("\n"):
+        line = re.sub(r"^(- |\d+\. )", "  ", line)
+        lines += max(1, math.ceil(len(line) * char_w / max(width, 1)))
+    return lines
+
+
+def lint(valid, page_of, warn):
+    solid = ("shape", "text", "table", "image", "html", "link", "container")
+    by_page = {}
+    for id_, el in valid.items():
+        if el["type"] in solid:
+            by_page.setdefault(page_of.get(id_), []).append(id_)
+
+    for ids in by_page.values():
+        for i, a in enumerate(ids):
+            for b in ids[i + 1 :]:
+                ea, eb = valid[a], valid[b]
+                if a in ancestors(eb, valid) or b in ancestors(ea, valid):
+                    continue
+                if overlap(box(ea), box(eb)):
+                    warn("/elements/" + a, "overlaps %s; leave at least 24 units between boxes" % b)
+
+    for id_, el in valid.items():
+        path = "/elements/" + id_
+        parent = valid.get(el.get("parent"))
+        if parent and el["type"] != "arrow":
+            px, py, pw, ph = parent["x"], parent["y"], parent["w"], parent["h"]
+            x, y, w, h = box(el)
+            if x < px or y < py or x + w > px + pw or y + h > py + ph:
+                warn(path, "sticks out of its section %s; grow the section or move the element inside" % el["parent"])
+
+        if el["type"] == "shape" and el.get("text"):
+            size = text_size(el)
+            avail_w, avail_h = label_area(el["kind"], el["w"], el["h"])
+            need = estimated_lines(el["text"], size, avail_w) * size * 1.4
+            if need > avail_h + 2:
+                warn(path, "text probably does not fit (about %d units tall in a %d unit space); enlarge the shape or shorten the text" % (need, avail_h))
+        if el["type"] == "text" and el.get("text"):
+            longest = max(len(plain(l)) for l in el["text"].split("\n"))
+            if "wrap" not in el and longest * text_size(el) * 0.55 > 640:
+                warn(path, "has long lines but no 'wrap'; set wrap to a width so the text wraps")
+
+        if el["type"] in solid and (el["x"] % 12 or el["y"] % 12):
+            warn(path, "is off the 24-unit grid (x=%s, y=%s); snapping to multiples of 24 keeps layouts tidy" % (el["x"], el["y"]))
+
+
+def main(argv):
+    if len(argv) < 2 or argv[1] in ("-h", "--help"):
+        print(__doc__.strip())
+        return 2
+    file = Path(argv[1])
+    as_json = "--json" in argv
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    raw = file.read_bytes()
+    if raw[:4] == b"PK\x03\x04":
+        import io
+        import zipfile
+
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            raw = z.read("board.json")
+    try:
+        doc = json.loads(raw.decode("utf-8-sig"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as e:
+        errors, warnings = [("/", "not valid JSON: %s" % e)], []
+    else:
+        errors, warnings = check_board(doc, schema)
+
+    if as_json:
+        print(json.dumps({"ok": not errors, "errors": errors, "warnings": warnings}, indent=2))
+    else:
+        for path, msg in errors:
+            print("error   %s: %s" % (path, msg))
+        for path, msg in warnings:
+            print("warning %s: %s" % (path, msg))
+        if not errors:
+            count = len(doc.get("elements", {}))
+            pages = len(doc.get("pages", []))
+            print("OK: %d elements on %d page%s%s" % (count, pages, "" if pages == 1 else "s", ", %d warning%s" % (len(warnings), "" if len(warnings) == 1 else "s") if warnings else ""))
+    return 1 if errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

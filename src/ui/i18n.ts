@@ -53,6 +53,26 @@ const en = {
     'bad-table-ref': 'A table referred to a missing row or column; that part was removed.',
     'missing-comment-target': 'A comment was pinned to something missing and was left out.',
   },
+  skill: {
+    title: 'Use Board with Claude',
+    intro:
+      'Install the Board skill in Claude, then ask Claude for a whiteboard. Claude writes a .board file that you open here. Everything runs on your own Claude account; nothing passes through this site.',
+    download: 'Download the skill',
+    appTitle: 'In claude.ai or the Claude app',
+    appSteps: [
+      'Turn on code execution in Settings › Capabilities.',
+      'Open Customize › Skills, choose + › Create skill › Upload a skill, and pick the downloaded zip.',
+    ],
+    codeTitle: 'In Claude Code',
+    codeSteps: ['Unzip the file into ~/.claude/skills/ for every project, or into .claude/skills/ inside one project.'],
+    askTitle: 'Then ask, for example',
+    examples: [
+      'Make a .board flowchart of our signup process.',
+      'Turn these meeting notes into a retro board with three columns.',
+      'Add a section for risks to this board. (with a .board file attached)',
+    ],
+    open: 'Open the file Claude gives you with File › Open, or drop it onto this page.',
+  },
   shortcutsHelp: {
     title: 'Keyboard shortcuts',
     note: 'Single keys pick a tool. Shortcuts with ⌘ use Ctrl on Windows and Linux.',
@@ -134,6 +154,7 @@ const en = {
     fileFormat: 'File Format',
     about: 'About Board',
     openExample: 'Open Example Board',
+    claudeSkill: 'Use with Claude…',
     toolSelect: 'Select',
     toolHand: 'Hand',
     toolNote: 'Sticky Note',
@@ -209,6 +230,26 @@ const vi: Strings = {
     'bad-stroke': 'Một nét vẽ có điểm không hợp lệ; đã sửa hoặc bỏ ra.',
     'bad-table-ref': 'Một bảng trỏ tới hàng hoặc cột không tồn tại; đã gỡ phần đó.',
     'missing-comment-target': 'Một bình luận ghim vào thứ không tồn tại nên đã bỏ ra.',
+  },
+  skill: {
+    title: 'Dùng Board với Claude',
+    intro:
+      'Cài skill Board vào Claude, rồi nhờ Claude vẽ board. Claude tạo một file .board để bạn mở ở đây. Mọi thứ chạy bằng tài khoản Claude của bạn, không đi qua trang này.',
+    download: 'Tải skill',
+    appTitle: 'Trên claude.ai hoặc ứng dụng Claude',
+    appSteps: [
+      'Bật chạy code trong Settings › Capabilities.',
+      'Mở Customize › Skills, chọn + › Create skill › Upload a skill, rồi chọn file zip vừa tải.',
+    ],
+    codeTitle: 'Trong Claude Code',
+    codeSteps: ['Giải nén vào ~/.claude/skills/ để dùng cho mọi dự án, hoặc vào .claude/skills/ trong một dự án.'],
+    askTitle: 'Sau đó nhờ Claude, ví dụ',
+    examples: [
+      'Vẽ sơ đồ luồng đăng ký của bọn mình thành file .board.',
+      'Biến ghi chú buổi họp này thành board retro ba cột.',
+      'Thêm một khu vực về rủi ro vào board này. (kèm file .board)',
+    ],
+    open: 'Mở file Claude đưa bằng File › Open, hoặc thả file vào trang này.',
   },
   shortcutsHelp: {
     title: 'Phím tắt',
@@ -291,6 +332,7 @@ const vi: Strings = {
     fileFormat: 'Định dạng file',
     about: 'Giới thiệu',
     openExample: 'Mở board mẫu',
+    claudeSkill: 'Dùng với Claude…',
     toolSelect: 'Chọn',
     toolHand: 'Bàn tay',
     toolNote: 'Giấy nhớ',

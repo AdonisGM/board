@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc && tsc -p tsconfig.node.json && tsc -p test/tsconfig.json",
     "test": "vitest run",
-    "schema": "UPDATE_SCHEMA=1 vitest run test/format/schema.test.ts"
+    "schema": "UPDATE_SCHEMA=1 vitest run test/format/schema.test.ts",
+    "skill": "node tools/sync-skill.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

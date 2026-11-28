@@ -83,6 +83,14 @@ export const MENUS: MenuDef[] = [
   },
   {
     id: 'help',
-    items: [{ command: 'shortcuts' }, { command: 'fileFormat' }, { command: 'openExample' }, 'separator', { command: 'about' }],
+    items: [
+      { command: 'shortcuts' },
+      { command: 'fileFormat' },
+      'separator',
+      { command: 'claudeSkill' },
+      { command: 'openExample' },
+      'separator',
+      { command: 'about' },
+    ],
   },
 ]

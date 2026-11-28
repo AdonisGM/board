@@ -16,6 +16,7 @@ import { mountScene } from './render/scene'
 import { mountViewport } from './render/viewport'
 import { installDrop, openExample, pickAndOpen } from './storage/open'
 import { registerAbout } from './ui/about'
+import { registerClaudeSkill } from './ui/claude-skill'
 import { registerCommand } from './ui/commands'
 import { disableNativeContextMenu } from './ui/context-menu'
 import { registerFileFormat } from './ui/file-format'
@@ -38,6 +39,7 @@ for (const id of TOOL_IDS) registerCommand(id, () => tools.set(id))
 registerAbout()
 registerShortcutsHelp()
 registerFileFormat()
+registerClaudeSkill()
 
 disableNativeContextMenu()
 const viewport = mountViewport(document.body)
