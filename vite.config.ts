@@ -36,6 +36,8 @@ function claudeSkill(): Plugin {
 export default defineConfig({
   // Relative base so the build works from any subdirectory.
   base: './',
+  // The browser tests run their own dev server beside yours; it keeps its own cache.
+  cacheDir: process.env.BOARD_E2E ? 'node_modules/.vite-e2e' : undefined,
   plugins: [claudeSkill()],
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),

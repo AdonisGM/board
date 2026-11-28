@@ -1,0 +1,50 @@
+import { expect, test } from './app'
+
+test('File › Export opens on hover and works from the keyboard', async ({ app, page }) => {
+  await app.openExample()
+  await page.click('#ui-menu-trigger-file')
+  await page.hover('[data-submenu=export]')
+  const sub = page.locator('.ui-submenu')
+  await expect(sub.locator('.ui-menu-item')).toHaveText(['PNG Image…⇧⌘E', 'SVG Image…', 'PDF Document…', 'JSON Canvas…'].map((t) => new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('⇧⌘E', '.*'))))
+  await page.hover('.ui-menu [data-command=import]')
+  await expect(sub).toHaveCount(0)
+  await page.focus('[data-submenu=export]')
+  await page.keyboard.press('ArrowRight')
+  await expect(page.locator('.ui-submenu [data-command=exportPng]')).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(page.locator('.ui-submenu')).toHaveCount(0)
+  await expect(page.locator('[data-submenu=export]')).toBeFocused()
+})
+
+test('the logo waves with a floating hand, leaving the panels where they are', async ({ app, page }) => {
+  await app.newBoard()
+  const menu = page.locator('.ui-dock--top-left .ui-panel--bar')
+  const before = await menu.boundingBox()
+  await page.evaluate(() => (window as never as { boardDev: { buddy: { play(a: string): void } } }).boardDev.buddy.play('wave'))
+  await expect(page.locator('.ui-buddy-hand')).toBeVisible()
+  await expect(page.locator('.ui-buddy-bubble')).toBeVisible()
+  expect(await menu.boundingBox()).toEqual(before)
+})
+
+test('the logo explains a tool the first time it is picked', async ({ app, page }) => {
+  await app.newBoard()
+  await page.click('[data-command=toolArrow]')
+  // One of the Arrow tool's lines, picked at random, typed out word by word.
+  const lines = await page.evaluate(async () => {
+    const path = '/src/ui/i18n.ts'
+    const { t } = await import(path)
+    return t.buddy.tools.toolArrow as string[]
+  })
+  await expect(page.locator('.ui-buddy-bubble')).toBeVisible()
+  // The whole line sizes the bubble from the start (unseen while it types).
+  expect(lines).toContain(await page.locator('.ui-buddy-full').textContent())
+})
+
+test('View › Playful Logo turns the play off and remembers it', async ({ app, page }) => {
+  await app.newBoard()
+  await app.menu('view', 'playfulLogo')
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('board.view') ?? '{}').playful)).toBe(false)
+  await page.click('[data-command=toolArrow]')
+  await page.waitForTimeout(800)
+  await expect(page.locator('.ui-buddy-bubble')).toHaveCount(0)
+})

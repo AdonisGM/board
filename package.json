@@ -7,12 +7,14 @@
     "dev": "vite",
     "build": "pnpm typecheck && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc && tsc -p tsconfig.node.json && tsc -p test/tsconfig.json",
+    "typecheck": "tsc && tsc -p tsconfig.node.json && tsc -p test/tsconfig.json && tsc -p e2e/tsconfig.json",
     "test": "vitest run",
     "schema": "UPDATE_SCHEMA=1 vitest run test/format/schema.test.ts",
-    "skill": "node tools/sync-skill.ts"
+    "skill": "node tools/sync-skill.ts",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "1.64.1",
     "@types/node": "^26.6.11",
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1",

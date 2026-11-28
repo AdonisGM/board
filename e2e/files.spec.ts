@@ -1,0 +1,60 @@
+import { readFileSync } from 'node:fs'
+import { expect, shape, test } from './app'
+
+test('saves a compact .board that opens again the same', async ({ app, page }) => {
+  await app.board([shape('a', 200, 200, { text: 'Kế hoạch' })], 'Plan')
+  const download = page.waitForEvent('download')
+  await page.keyboard.press('ControlOrMeta+s')
+  const file = await download
+  expect(file.suggestedFilename()).toBe('Plan.board')
+  const text = readFileSync(await file.path(), 'utf8')
+  expect(text).not.toMatch(/\n\s/)
+  const saved = JSON.parse(text)
+  expect(saved.elements.a.text).toBe('Kế hoạch')
+  await app.open(saved, 'Plan.board')
+  expect((await app.el('a')).text).toBe('Kế hoạch')
+})
+
+test('imports an Excalidraw file dropped on the page', async ({ app, page }) => {
+  const scene = readFileSync('test/format/fixtures/sample.excalidraw', 'utf8')
+  await page.evaluate((text) => {
+    const data = new DataTransfer()
+    data.items.add(new File([text], 'flow.excalidraw', { type: 'application/json' }))
+    document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: data, clientX: 400, clientY: 400, bubbles: true, cancelable: true }))
+  }, scene)
+  await expect(page.locator('.ui-board-title-text')).toHaveText('flow')
+  await expect(page.locator('.ui-board-info')).toContainText('Not saved')
+  expect(Object.keys(await app.elements()).length).toBeGreaterThan(3)
+})
+
+test('brings an unsaved board back after a reload', async ({ app, page }) => {
+  await app.newBoard()
+  await page.dblclick('[data-command=toolNote]')
+  await page.mouse.click(400, 300)
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  // The draft is written shortly after the last change.
+  await page.waitForTimeout(1500)
+  page.on('dialog', (d) => d.accept())
+  await page.reload()
+  await page.waitForFunction(() => 'boardDev' in window)
+  await expect(page.locator('.ui-board-title-text')).toHaveText('Untitled board')
+  expect(Object.values(await app.elements()).filter((e) => e.kind === 'note')).toHaveLength(1)
+})
+
+test('closes the board: at once when nothing needs saving, asking otherwise', async ({ app, page }) => {
+  await app.newBoard()
+  await app.menu('file', 'closeBoard')
+  await expect(page.locator('.ui-empty')).toBeVisible()
+  await app.openExample()
+  await app.select('s-rect')
+  await page.keyboard.press('ArrowRight')
+  await app.menu('file', 'closeBoard')
+  const dialog = page.locator('dialog[open]')
+  await expect(dialog).toContainText('Save changes to Board showcase?')
+  await dialog.locator('button', { hasText: 'Cancel' }).click()
+  await expect(page.locator('.ui-empty')).toBeHidden()
+  await app.menu('file', 'closeBoard')
+  await page.locator('dialog[open] button', { hasText: "Don't save" }).click()
+  await expect(page.locator('.ui-empty')).toBeVisible()
+})
