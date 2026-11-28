@@ -35,6 +35,8 @@ const en = {
   },
   notices: {
     opened: (name: string) => `Opened ${name}`,
+    imported: (from: string) => `Imported from ${from}, as a new unsaved board`,
+    sources: { excalidraw: 'Excalidraw', canvas: 'JSON Canvas', claude: 'the Claude whiteboard' } as Record<string, string>,
     fixed: (n: number) => (n === 1 ? '1 problem was fixed' : `${n} problems were fixed`),
     readOnly: 'Made by a newer version of Board, so it opens read-only.',
     details: 'Details',
@@ -402,6 +404,8 @@ const vi: Strings = {
   },
   notices: {
     opened: (name: string) => `Đã mở ${name}`,
+    imported: (from: string) => `Đã nhập từ ${from}, thành board mới chưa lưu`,
+    sources: { excalidraw: 'Excalidraw', canvas: 'JSON Canvas', claude: 'Claude whiteboard' } as Record<string, string>,
     fixed: (n: number) => `Đã sửa ${n} chỗ hỏng`,
     readOnly: 'File được tạo bằng phiên bản Board mới hơn nên chỉ mở để xem.',
     details: 'Chi tiết',

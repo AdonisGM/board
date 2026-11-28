@@ -21,8 +21,15 @@ export async function openBytes(bytes: Uint8Array, name: string, handle: FileSys
     return false
   }
   // The schema and its validator only load when a file is opened.
-  const { parseBoard } = await import('../format/validate')
-  const result = parseBoard(decoded.text)
+  const { parseBoard, loadBoard } = await import('../format/validate')
+  // A file from another app (Excalidraw, JSON Canvas, the Claude whiteboard) becomes a new,
+  // unsaved board; its file is never written over.
+  const foreign = decoded.zipped ? null : await importedBoard(decoded.text, name)
+  if (foreign) {
+    handle = null
+    name = `${name.replace(/\.[^.]+$/, '')}.board`
+  }
+  const result = foreign ? loadBoard(foreign.board) : parseBoard(decoded.text)
   if (!result.ok) {
     showIssues(t.notices.couldNotOpen(name), '', result.issues)
     return false
@@ -39,13 +46,13 @@ export async function openBytes(bytes: Uint8Array, name: string, handle: FileSys
     files: decoded.files,
     readOnly: result.readOnly,
     size: bytes.length,
-    saved: true,
+    saved: !foreign,
     handle,
-    dropped: result.dropped.length,
+    dropped: foreign ? 0 : result.dropped.length,
   })
 
   const problems = issues.filter((i) => i.code !== 'newer-version')
-  const parts = [t.notices.opened(name)]
+  const parts = [foreign ? t.notices.imported(t.notices.sources[foreign.source]) : t.notices.opened(name)]
   if (result.readOnly) parts.push(t.notices.readOnly)
   if (problems.length) parts.push(t.notices.fixed(problems.length))
   toast(
@@ -57,18 +64,34 @@ export async function openBytes(bytes: Uint8Array, name: string, handle: FileSys
   return true
 }
 
+async function importedBoard(text: string, name: string) {
+  let value: unknown
+  try {
+    value = JSON.parse(text)
+  } catch {
+    return null
+  }
+  if (typeof value === 'object' && value !== null && (value as { format?: unknown }).format === 'board') return null
+  const { importForeign } = await import('../format/import')
+  return importForeign(value, name.replace(/\.[^.]+$/, ''))
+}
+
 export async function openFile(file: File, handle: FileSystemFileHandle | null = null): Promise<boolean> {
   return openBytes(new Uint8Array(await file.arrayBuffer()), file.name, handle)
 }
 
+const BOARD_TYPE = { description: 'Board', accept: { 'application/json': ['.board', '.json'], 'application/zip': ['.board', '.zip'] } }
+const FOREIGN_TYPE = { description: 'Excalidraw, JSON Canvas, Claude whiteboard', accept: { 'application/json': ['.excalidraw', '.canvas', '.json'] } }
+
 // File System Access where the browser has it (Chrome, Edge); a file input elsewhere.
-export async function pickAndOpen(): Promise<void> {
+// Import offers other apps' files first; both open anything this app can read.
+export async function pickAndOpen(kind: 'open' | 'import' = 'open'): Promise<void> {
   if (!(await confirmDiscard())) return
   const picker = (window as PickerWindow).showOpenFilePicker
   if (picker) {
     try {
       const [handle] = await picker({
-        types: [{ description: 'Board', accept: { 'application/json': ['.board', '.json'], 'application/zip': ['.board', '.zip'] } }],
+        types: kind === 'import' ? [FOREIGN_TYPE, BOARD_TYPE] : [BOARD_TYPE, FOREIGN_TYPE],
         multiple: false,
       })
       await openFile(await handle.getFile(), handle)
@@ -79,7 +102,7 @@ export async function pickAndOpen(): Promise<void> {
   }
   const input = document.createElement('input')
   input.type = 'file'
-  input.accept = '.board,.json,.zip'
+  input.accept = '.board,.json,.zip,.excalidraw,.canvas'
   input.addEventListener('change', () => {
     const file = input.files?.[0]
     if (file) void openFile(file)

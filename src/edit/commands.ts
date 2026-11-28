@@ -92,6 +92,18 @@ function paste(fragment: Fragment): void {
   )
 }
 
+// Another app's clipboard content as a fragment, through the same importer and loader as a file.
+async function foreignFragment(value: unknown): Promise<Fragment | null> {
+  const [{ importForeign }, { loadBoard }] = await Promise.all([import('../format/import'), import('../format/validate')])
+  const imported = importForeign(value, 'Pasted')
+  if (!imported) return null
+  const result = loadBoard(imported.board)
+  if (!result.ok) return null
+  const board = result.board
+  const elements = board.pages.flatMap((p) => p.order.map((id) => board.elements[id]))
+  return elements.length ? { format: 'board-fragment', version: 1, elements, assets: board.assets } : null
+}
+
 function copy(): Fragment | null {
   const c = current()
   if (!c || !selection.get().size) return null
@@ -218,6 +230,12 @@ export function registerEditCommands(text: TextEditor): void {
       if (isFragment(parsed)) {
         e.preventDefault()
         paste(parsed)
+        return
+      }
+      // Shapes copied in Excalidraw arrive as its own JSON.
+      if (parsed && typeof parsed === 'object' && String((parsed as { type?: unknown }).type).startsWith('excalidraw')) {
+        e.preventDefault()
+        void foreignFragment(parsed).then((fragment) => fragment && paste(fragment))
         return
       }
     } catch {
