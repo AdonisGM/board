@@ -1,4 +1,5 @@
 import '@fontsource-variable/inter'
+import './ui/styles/fonts.css'
 import './ui/styles/tokens.css'
 import './ui/styles/base.css'
 import './render/board.css'

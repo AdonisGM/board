@@ -6,10 +6,10 @@ const en = {
   clearSearch: 'Clear search',
   close: 'Close',
   about: {
-    tagline: 'A self-hosted whiteboard that lives in a file.',
-    madeBy: 'Made by',
-    role: 'Senior Backend Developer',
-    links: { website: 'Website', blog: 'Blog', github: 'GitHub', linkedin: 'LinkedIn' },
+    intro: [
+      'Board is a whiteboard application that runs entirely in the browser. It requires neither a server nor an account: each board is stored as a single .board file on the user’s own device, where it can be opened, edited and saved again at any time.',
+      'The .board format is an open, versioned JSON document described by a JSON Schema. Every release reads the files written by earlier versions, so a board created today remains usable in the future.',
+    ],
     build: 'Build',
     version: 'Version',
     commit: 'Commit',
@@ -100,10 +100,10 @@ const vi: Strings = {
   clearSearch: 'Xoá nội dung tìm',
   close: 'Đóng',
   about: {
-    tagline: 'Whiteboard tự host, lưu trong một file.',
-    madeBy: 'Tác giả',
-    role: 'Chuyên viên chính phát triển Back-end',
-    links: { website: 'Trang cá nhân', blog: 'Blog', github: 'GitHub', linkedin: 'LinkedIn' },
+    intro: [
+      'Board là ứng dụng whiteboard chạy hoàn toàn trên trình duyệt. Ứng dụng không cần máy chủ hay tài khoản: mỗi board được lưu thành một file .board trên thiết bị của người dùng và có thể mở ra, chỉnh sửa, lưu lại bất cứ lúc nào.',
+      'Định dạng .board là tài liệu JSON mở, có đánh số phiên bản và được mô tả bằng JSON Schema. Mỗi bản phát hành đều đọc được file do các phiên bản trước tạo ra, nhờ đó board tạo hôm nay vẫn dùng được về sau.',
+    ],
     build: 'Bản dựng',
     version: 'Phiên bản',
     commit: 'Commit',

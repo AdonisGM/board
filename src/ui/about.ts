@@ -1,7 +1,7 @@
-import { ArrowUpRight, Check, Copy, createElement, type IconNode } from 'lucide'
-import { APP, AUTHOR } from '../app-info'
+import { Check, Copy, createElement, type IconNode } from 'lucide'
+import { APP } from '../app-info'
 import { FORMAT_VERSION } from '../format/version'
-import { createBrandMark } from './brand/brand'
+import { createBrandLockup } from './brand/brand'
 import { registerCommand } from './commands'
 import { createDialog } from './dialog'
 import { DEFAULT_LOCALE, t } from './i18n'
@@ -21,33 +21,14 @@ function icon(node: IconNode): SVGElement {
 
 export function registerAbout(): void {
   const dialog = createDialog(t.commands.about, 'ui-about')
-  const builtAt = new Intl.DateTimeFormat(DEFAULT_LOCALE, { dateStyle: 'medium', timeStyle: 'short' }).format(
-    new Date(APP.builtAt),
-  )
+  const built = new Date(APP.builtAt)
+  const builtAt = new Intl.DateTimeFormat(DEFAULT_LOCALE, { dateStyle: 'medium', timeStyle: 'short' }).format(built)
 
   const head = el('header', 'ui-about-head')
-  const mark = createBrandMark()
-  mark.classList.add('ui-about-mark')
-  head.append(mark, el('h2', 'ui-about-title', APP.name), el('p', 'ui-about-tagline', t.about.tagline))
+  head.append(createBrandLockup(APP.name))
 
-  const author = el('section', 'ui-about-section')
-  author.append(
-    el('h3', 'ui-about-label', t.about.madeBy),
-    el('p', 'ui-about-name', AUTHOR.name),
-    el('p', 'ui-about-role', t.about.role),
-  )
-  const links = el('ul', 'ui-about-links')
-  for (const link of AUTHOR.links) {
-    const a = el('a', 'ui-about-link')
-    a.href = link.url
-    a.target = '_blank'
-    a.rel = 'noopener noreferrer'
-    a.append(el('span', 'ui-about-link-kind', t.about.links[link.kind]), el('span', 'ui-about-link-url', link.label), icon(ArrowUpRight))
-    const li = document.createElement('li')
-    li.append(a)
-    links.append(li)
-  }
-  author.append(links)
+  const intro = el('div', 'ui-about-intro')
+  for (const paragraph of t.about.intro) intro.append(el('p', '', paragraph))
 
   const rows: [string, string][] = [
     [t.about.version, APP.mode === 'production' ? APP.version : `${APP.version} (${APP.mode})`],
@@ -55,8 +36,8 @@ export function registerAbout(): void {
     [t.about.builtAt, builtAt],
     [t.about.format, `v${FORMAT_VERSION} (${t.about.draft})`],
   ]
-  const build = el('section', 'ui-about-section')
-  const table = el('dl', 'ui-about-build')
+  const build = el('section', 'ui-about-build')
+  const table = el('dl', 'ui-about-table')
   for (const [key, value] of rows) table.append(el('dt', '', key), el('dd', '', value))
 
   const copy = el('button', 'ui-about-copy')
@@ -66,9 +47,9 @@ export function registerAbout(): void {
   let timer = 0
   copy.addEventListener('click', async () => {
     // The user agent goes into the copied text only, for bug reports.
-    const text = [...rows.map(([k, v]) => `${k}: ${v}`), `Browser: ${navigator.userAgent}`].join('\n')
+    const text = [APP.name, ...rows.map(([k, v]) => `${k}: ${v}`), `Browser: ${navigator.userAgent}`].join('\n')
     try {
-      await navigator.clipboard.writeText(`${APP.name}\n${text}`)
+      await navigator.clipboard.writeText(text)
     } catch {
       return
     }
@@ -80,9 +61,13 @@ export function registerAbout(): void {
       copyLabel.textContent = t.about.copy
     }, COPIED_MS)
   })
-
   build.append(el('h3', 'ui-about-label', t.about.build), table, copy)
-  dialog.body.append(head, author, build)
 
+  const main = el('div', 'ui-about-main')
+  main.append(intro, build)
+
+  const foot = el('footer', 'ui-about-foot', `© ${built.getFullYear()} AdonisGM`)
+
+  dialog.body.append(head, main, foot)
   registerCommand('about', dialog.open)
 }
