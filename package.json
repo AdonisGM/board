@@ -5,16 +5,21 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && tsc -p tsconfig.node.json && vite build",
-    "preview": "vite preview"
+    "build": "pnpm typecheck && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc && tsc -p tsconfig.node.json && tsc -p test/tsconfig.json",
+    "test": "vitest run",
+    "schema": "UPDATE_SCHEMA=1 vitest run test/format/schema.test.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "typescript": "^7.0.2",
-    "vite": "^8.4.0"
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
-    "lucide": "^1.82.0"
+    "lucide": "^1.82.0",
+    "typebox": "^1.4.7"
   }
 }

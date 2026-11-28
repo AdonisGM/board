@@ -1,0 +1,695 @@
+{
+  "format": "board",
+  "version": 1,
+  "meta": {
+    "title": "Board showcase",
+    "created": "2026-11-28T08:00:00.000Z",
+    "updated": "2026-11-28T09:30:00.000Z",
+    "theme": "dark"
+  },
+  "pages": [
+    {
+      "id": "p-overview",
+      "title": "Overview",
+      "order": ["c-shapes", "c-ideas", "s-rect", "s-rounded", "s-ellipse", "s-diamond", "s-pill", "s-hexagon", "s-parallelogram", "s-database", "s-queue", "s-document", "s-cloud", "s-person", "n-viewer", "n-snap", "n-dark", "a-flow", "a-down", "t-title", "st-underline", "t-intro", "t-tagline", "t-question", "t-answer", "tbl-plan", "img-chart", "h-counter", "l-portfolio", "l-table", "l-page2", "a-hex-note", "a-curve", "a-free", "sk-vote-1", "sk-vote-2", "sk-vote-3", "sk-thumb", "sk-vote-4"]
+    },
+    {
+      "id": "p-second",
+      "title": "Second page",
+      "order": ["t-phase", "t-sub", "c-later", "n-later", "c-nested", "t-nested", "sk-party", "l-back"]
+    }
+  ],
+  "elements": {
+    "t-title": {
+      "id": "t-title",
+      "type": "text",
+      "x": 0,
+      "y": 0,
+      "w": 528,
+      "h": 60,
+      "text": "Board showcase",
+      "size": "title",
+      "color": "ink",
+      "by": "Tung",
+      "createdAt": "2026-11-28T08:00:00.000Z",
+      "updatedAt": "2026-11-28T09:30:00.000Z"
+    },
+    "st-underline": {
+      "id": "st-underline",
+      "type": "stroke",
+      "x": 0,
+      "y": 64,
+      "w": 312,
+      "h": 16,
+      "points": [0, 10, 52, 2, 104, 12, 156, 4, 208, 12, 260, 3, 312, 9],
+      "pressure": [0.3, 0.5, 0.7, 0.8, 0.7, 0.5, 0.3],
+      "color": "terracotta",
+      "width": 3
+    },
+    "t-intro": {
+      "id": "t-intro",
+      "type": "text",
+      "x": 0,
+      "y": 96,
+      "w": 456,
+      "h": 192,
+      "size": "body",
+      "wrap": 456,
+      "textAlign": "left",
+      "text": "This file uses **every element type** in format v1: *notes*, ***shapes***, `inline code` and [links](https://www.nmtung.dev).\n- Sections carry their children\n- Arrows stay attached to what they connect\n1. Open the file\n2. Edit the board\n3. Save it again"
+    },
+    "t-tagline": {
+      "id": "t-tagline",
+      "type": "text",
+      "x": 528,
+      "y": 24,
+      "w": 216,
+      "h": 20,
+      "text": "Format v1, draft",
+      "size": "small",
+      "textAlign": "right",
+      "color": "#8a6f8c"
+    },
+    "c-shapes": {
+      "id": "c-shapes",
+      "type": "container",
+      "x": 0,
+      "y": 360,
+      "w": 1104,
+      "h": 336,
+      "title": "Shapes",
+      "color": "blue"
+    },
+    "s-rect": {
+      "id": "s-rect",
+      "type": "shape",
+      "kind": "rect",
+      "x": 24,
+      "y": 384,
+      "w": 144,
+      "h": 96,
+      "text": "rect",
+      "parent": "c-shapes",
+      "color": "yellow",
+      "textAlign": "left"
+    },
+    "s-rounded": {
+      "id": "s-rounded",
+      "type": "shape",
+      "kind": "rounded",
+      "x": 204,
+      "y": 384,
+      "w": 144,
+      "h": 96,
+      "text": "rounded",
+      "parent": "c-shapes",
+      "color": "peach"
+    },
+    "s-ellipse": {
+      "id": "s-ellipse",
+      "type": "shape",
+      "kind": "ellipse",
+      "x": 384,
+      "y": 384,
+      "w": 144,
+      "h": 96,
+      "text": "ellipse",
+      "parent": "c-shapes",
+      "color": "pink"
+    },
+    "s-diamond": {
+      "id": "s-diamond",
+      "type": "shape",
+      "kind": "diamond",
+      "x": 564,
+      "y": 384,
+      "w": 144,
+      "h": 96,
+      "text": "diamond",
+      "parent": "c-shapes",
+      "color": "green"
+    },
+    "s-pill": {
+      "id": "s-pill",
+      "type": "shape",
+      "kind": "pill",
+      "x": 744,
+      "y": 384,
+      "w": 144,
+      "h": 96,
+      "text": "pill",
+      "parent": "c-shapes",
+      "color": "blue",
+      "stroke": "blue"
+    },
+    "s-hexagon": {
+      "id": "s-hexagon",
+      "type": "shape",
+      "kind": "hexagon",
+      "x": 924,
+      "y": 384,
+      "w": 144,
+      "h": 96,
+      "text": "hexagon",
+      "parent": "c-shapes",
+      "color": "purple"
+    },
+    "s-parallelogram": {
+      "id": "s-parallelogram",
+      "type": "shape",
+      "kind": "parallelogram",
+      "x": 24,
+      "y": 552,
+      "w": 144,
+      "h": 96,
+      "text": "parallelogram",
+      "parent": "c-shapes",
+      "color": "white",
+      "stroke": "ink",
+      "size": "small"
+    },
+    "s-database": {
+      "id": "s-database",
+      "type": "shape",
+      "kind": "database",
+      "x": 204,
+      "y": 552,
+      "w": 144,
+      "h": 96,
+      "text": "database",
+      "parent": "c-shapes",
+      "color": "grey"
+    },
+    "s-queue": {
+      "id": "s-queue",
+      "type": "shape",
+      "kind": "queue",
+      "x": 384,
+      "y": 552,
+      "w": 144,
+      "h": 96,
+      "text": "queue",
+      "parent": "c-shapes",
+      "hollow": true,
+      "stroke": "terracotta"
+    },
+    "s-document": {
+      "id": "s-document",
+      "type": "shape",
+      "kind": "document",
+      "x": 564,
+      "y": 552,
+      "w": 144,
+      "h": 96,
+      "text": "document",
+      "parent": "c-shapes",
+      "color": "#f5d0a9"
+    },
+    "s-cloud": {
+      "id": "s-cloud",
+      "type": "shape",
+      "kind": "cloud",
+      "x": 744,
+      "y": 552,
+      "w": 144,
+      "h": 96,
+      "text": "cloud",
+      "parent": "c-shapes",
+      "color": "yellow",
+      "rotation": -4
+    },
+    "s-person": {
+      "id": "s-person",
+      "type": "shape",
+      "kind": "person",
+      "x": 924,
+      "y": 552,
+      "w": 144,
+      "h": 96,
+      "text": "person",
+      "parent": "c-shapes",
+      "color": "green",
+      "textAlign": "right",
+      "size": "small",
+      "href": "#c-ideas"
+    },
+    "c-ideas": {
+      "id": "c-ideas",
+      "type": "container",
+      "x": 1152,
+      "y": 360,
+      "w": 528,
+      "h": 336,
+      "title": "Ideas & votes",
+      "color": "yellow"
+    },
+    "n-viewer": {
+      "id": "n-viewer",
+      "type": "shape",
+      "kind": "note",
+      "x": 1176,
+      "y": 408,
+      "w": 144,
+      "h": 144,
+      "text": "Ship the viewer first",
+      "parent": "c-ideas",
+      "by": "Tung",
+      "createdAt": "2026-11-28T08:00:00.000Z"
+    },
+    "n-snap": {
+      "id": "n-snap",
+      "type": "shape",
+      "kind": "note",
+      "x": 1344,
+      "y": 408,
+      "w": 144,
+      "h": 144,
+      "text": "Snap to the dot grid",
+      "parent": "c-ideas",
+      "by": "Tung",
+      "createdAt": "2026-11-28T08:00:00.000Z",
+      "color": "peach"
+    },
+    "n-dark": {
+      "id": "n-dark",
+      "type": "shape",
+      "kind": "note",
+      "x": 1512,
+      "y": 408,
+      "w": 144,
+      "h": 144,
+      "text": "Dark mode by default",
+      "parent": "c-ideas",
+      "by": "Tung",
+      "createdAt": "2026-11-28T08:00:00.000Z",
+      "locked": true
+    },
+    "a-flow": {
+      "id": "a-flow",
+      "type": "arrow",
+      "from": "s-rect",
+      "to": "s-rounded",
+      "fromSide": "right",
+      "toSide": "left",
+      "route": "straight",
+      "heads": ["none", "arrow"],
+      "parent": "c-shapes"
+    },
+    "a-down": {
+      "id": "a-down",
+      "type": "arrow",
+      "from": "s-ellipse",
+      "to": "s-document",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "route": "elbow",
+      "bends": [[456, 516], [636, 516]],
+      "label": "elbow with bends",
+      "dash": true,
+      "heads": ["circle", "arrow"],
+      "color": "terracotta",
+      "parent": "c-shapes"
+    },
+    "a-hex-note": {
+      "id": "a-hex-note",
+      "type": "arrow",
+      "from": "s-hexagon",
+      "to": "n-viewer",
+      "fromSide": "right",
+      "toSide": "left",
+      "label": "feeds",
+      "heads": ["none", "arrow"]
+    },
+    "t-question": {
+      "id": "t-question",
+      "type": "text",
+      "x": 0,
+      "y": 792,
+      "w": 456,
+      "h": 36,
+      "text": "What should we build next?",
+      "size": "large",
+      "groups": ["g-qa"]
+    },
+    "t-answer": {
+      "id": "t-answer",
+      "type": "text",
+      "x": 0,
+      "y": 840,
+      "w": 456,
+      "h": 24,
+      "text": "",
+      "placeholder": "Probably the editor. Answer here…",
+      "groups": ["g-qa"]
+    },
+    "tbl-plan": {
+      "id": "tbl-plan",
+      "type": "table",
+      "x": 504,
+      "y": 792,
+      "w": 408,
+      "h": 180,
+      "size": "body",
+      "textAlign": "left",
+      "cols": {
+        "c-task": {
+          "at": 0,
+          "w": 192
+        },
+        "c-owner": {
+          "at": 1,
+          "w": 120
+        },
+        "c-score": {
+          "at": 2,
+          "w": 96
+        }
+      },
+      "rows": {
+        "r-head": {
+          "at": 0,
+          "cells": {
+            "c-task": "Task",
+            "c-owner": "Owner",
+            "c-score": "Score"
+          }
+        },
+        "r-1": {
+          "at": 1,
+          "cells": {
+            "c-task": "Format spec",
+            "c-owner": "Tung",
+            "c-score": "9"
+          }
+        },
+        "r-2": {
+          "at": 2,
+          "cells": {
+            "c-task": "Viewer",
+            "c-owner": "Tung",
+            "c-score": "6"
+          }
+        },
+        "r-3": {
+          "at": 3,
+          "cells": {
+            "c-task": "Editor",
+            "c-owner": "—",
+            "c-score": "3"
+          }
+        },
+        "r-total": {
+          "at": 4,
+          "cells": {
+            "c-task": "Total",
+            "c-score": "18"
+          }
+        }
+      },
+      "fills": {
+        "r-1": {
+          "c-task": "green"
+        }
+      },
+      "heat": {
+        "axis": "col",
+        "id": "c-score",
+        "from": "white",
+        "to": "green"
+      },
+      "spans": [
+        {
+          "row": "r-total",
+          "col": "c-task",
+          "rows": 1,
+          "cols": 2
+        }
+      ]
+    },
+    "img-chart": {
+      "id": "img-chart",
+      "type": "image",
+      "x": 960,
+      "y": 792,
+      "w": 288,
+      "h": 180,
+      "src": "d4794b5b85e93ea2",
+      "crop": {
+        "zoom": 1.25,
+        "x": 0.5,
+        "y": 0.4
+      },
+      "href": "https://www.nmtung.dev",
+      "alt": "Bar chart",
+      "opacity": 0.9
+    },
+    "h-counter": {
+      "id": "h-counter",
+      "type": "html",
+      "x": 1296,
+      "y": 792,
+      "w": 384,
+      "h": 180,
+      "html": "<!doctype html><style>body{margin:0;display:grid;place-items:center;height:100vh;font:600 16px system-ui;background:#f4f2ee}button{font:inherit;padding:10px 16px;border-radius:10px;border:1px solid #0002;background:#fff}</style><button id=\"b\">Clicked 0 times</button><script>let n=0;const b=document.getElementById(\"b\");const show=()=>{b.textContent=`Clicked ${n} times`};board.onLoad((s)=>{n=s?.count??0;show()});b.onclick=()=>{n++;show();board.save({count:n})}</script>",
+      "state": {
+        "count": 3
+      }
+    },
+    "a-curve": {
+      "id": "a-curve",
+      "type": "arrow",
+      "from": "n-dark",
+      "to": "tbl-plan",
+      "fromSide": "auto",
+      "toSide": "top",
+      "route": "curve",
+      "heads": ["none", "arrow"],
+      "color": "purple",
+      "width": 2
+    },
+    "a-free": {
+      "id": "a-free",
+      "type": "arrow",
+      "from": [0, 744],
+      "to": [216, 744],
+      "route": "straight",
+      "heads": ["arrow", "arrow"],
+      "label": "free ends",
+      "color": "#3a5f86"
+    },
+    "l-portfolio": {
+      "id": "l-portfolio",
+      "type": "link",
+      "x": 0,
+      "y": 1032,
+      "w": 240,
+      "h": 72,
+      "title": "Portfolio",
+      "kind": "website",
+      "href": "https://www.nmtung.dev"
+    },
+    "l-table": {
+      "id": "l-table",
+      "type": "link",
+      "x": 264,
+      "y": 1032,
+      "w": 240,
+      "h": 72,
+      "title": "Jump to the plan",
+      "kind": "board",
+      "href": "#tbl-plan"
+    },
+    "l-page2": {
+      "id": "l-page2",
+      "type": "link",
+      "x": 528,
+      "y": 1032,
+      "w": 240,
+      "h": 72,
+      "title": "Second page",
+      "kind": "board",
+      "href": "#t-phase"
+    },
+    "sk-vote-1": {
+      "id": "sk-vote-1",
+      "type": "sticker",
+      "x": 1300,
+      "y": 396,
+      "w": 28,
+      "h": 28,
+      "emoji": "😀",
+      "on": "n-viewer",
+      "parent": "c-ideas"
+    },
+    "sk-vote-2": {
+      "id": "sk-vote-2",
+      "type": "sticker",
+      "x": 1272,
+      "y": 396,
+      "w": 28,
+      "h": 28,
+      "emoji": "😀",
+      "on": "n-viewer",
+      "parent": "c-ideas"
+    },
+    "sk-vote-3": {
+      "id": "sk-vote-3",
+      "type": "sticker",
+      "x": 1244,
+      "y": 396,
+      "w": 28,
+      "h": 28,
+      "emoji": "😀",
+      "on": "n-viewer",
+      "parent": "c-ideas"
+    },
+    "sk-thumb": {
+      "id": "sk-thumb",
+      "type": "sticker",
+      "x": 1468,
+      "y": 396,
+      "w": 28,
+      "h": 28,
+      "emoji": "👍",
+      "on": "n-snap",
+      "parent": "c-ideas"
+    },
+    "sk-vote-4": {
+      "id": "sk-vote-4",
+      "type": "sticker",
+      "x": 1636,
+      "y": 396,
+      "w": 28,
+      "h": 28,
+      "emoji": "😀",
+      "on": "n-dark",
+      "parent": "c-ideas"
+    },
+    "t-phase": {
+      "id": "t-phase",
+      "type": "text",
+      "x": 0,
+      "y": 0,
+      "w": 420,
+      "h": 116,
+      "text": "Phase 2",
+      "size": "huge",
+      "textAlign": "center"
+    },
+    "t-sub": {
+      "id": "t-sub",
+      "type": "text",
+      "x": 0,
+      "y": 132,
+      "w": 420,
+      "h": 24,
+      "text": "Viewer: open, pan, zoom, search and follow links.",
+      "size": "body",
+      "textAlign": "center"
+    },
+    "c-later": {
+      "id": "c-later",
+      "type": "container",
+      "x": 0,
+      "y": 216,
+      "w": 480,
+      "h": 216,
+      "title": "Later",
+      "color": "grey"
+    },
+    "n-later": {
+      "id": "n-later",
+      "type": "shape",
+      "kind": "note",
+      "x": 24,
+      "y": 240,
+      "w": 168,
+      "h": 168,
+      "color": "white",
+      "text": "Import and export",
+      "parent": "c-later"
+    },
+    "c-nested": {
+      "id": "c-nested",
+      "type": "container",
+      "x": 216,
+      "y": 264,
+      "w": 240,
+      "h": 144,
+      "title": "Nested",
+      "color": "green",
+      "parent": "c-later"
+    },
+    "t-nested": {
+      "id": "t-nested",
+      "type": "text",
+      "x": 240,
+      "y": 324,
+      "w": 192,
+      "h": 20,
+      "text": "Sections can nest.",
+      "size": "small",
+      "parent": "c-nested"
+    },
+    "sk-party": {
+      "id": "sk-party",
+      "type": "sticker",
+      "x": 504,
+      "y": 24,
+      "w": 40,
+      "h": 40,
+      "emoji": "🎉"
+    },
+    "l-back": {
+      "id": "l-back",
+      "type": "link",
+      "x": 504,
+      "y": 96,
+      "w": 240,
+      "h": 72,
+      "title": "Back to the overview",
+      "kind": "board",
+      "href": "#t-title"
+    }
+  },
+  "assets": {
+    "d4794b5b85e93ea2": {
+      "mime": "image/svg+xml",
+      "w": 320,
+      "h": 200,
+      "name": "chart.svg",
+      "data": "PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMjAiIGhlaWdodD0iMjAwIiB2aWV3Qm94PSIwIDAgMzIwIDIwMCI+PHJlY3Qgd2lkdGg9IjMyMCIgaGVpZ2h0PSIyMDAiIHJ4PSIxMiIgZmlsbD0iIzFjMWYyMSIvPjxnIGZpbGw9IiNjOTdmNWUiPjxyZWN0IHg9IjQwIiB5PSIxMTAiIHdpZHRoPSIzNiIgaGVpZ2h0PSI2MCIgcng9IjQiLz48cmVjdCB4PSIxMDAiIHk9IjgwIiB3aWR0aD0iMzYiIGhlaWdodD0iOTAiIHJ4PSI0Ii8+PHJlY3QgeD0iMTYwIiB5PSI1MCIgd2lkdGg9IjM2IiBoZWlnaHQ9IjEyMCIgcng9IjQiLz48cmVjdCB4PSIyMjAiIHk9IjMwIiB3aWR0aD0iMzYiIGhlaWdodD0iMTQwIiByeD0iNCIvPjwvZz48cGF0aCBkPSJNMzAgMTcwaDI2MCIgc3Ryb2tlPSIjZWJlNmRkIiBzdHJva2Utb3BhY2l0eT0iLjMiLz48L3N2Zz4="
+    }
+  },
+  "comments": {
+    "cm-hex": {
+      "id": "cm-hex",
+      "at": {
+        "element": "s-hexagon"
+      },
+      "by": "Tung",
+      "createdAt": "2026-11-28T08:00:00.000Z",
+      "text": "Should the hexagon be a little wider?",
+      "replies": [
+        {
+          "id": "cm-hex-r1",
+          "by": "Linh",
+          "createdAt": "2026-11-28T09:30:00.000Z",
+          "text": "Keep it; it lines up with the grid."
+        }
+      ]
+    },
+    "cm-legend": {
+      "id": "cm-legend",
+      "at": {
+        "page": "p-overview",
+        "x": 792,
+        "y": 120
+      },
+      "by": "Tung",
+      "createdAt": "2026-11-28T09:30:00.000Z",
+      "text": "Room for a legend here.",
+      "resolved": true
+    }
+  }
+}
