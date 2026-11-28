@@ -334,3 +334,8 @@
     outline-offset: 14px;
   }
 }
+
+/* Zoomed far out: text would be a few pixels high, so it is not drawn at all. */
+.board-world[data-lod='far'] :is(.el-label, .el--text, .el-section-title, .el-arrow-label, .el-link-text, .el-cell, .el-votes) {
+  visibility: hidden;
+}

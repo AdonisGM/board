@@ -6,7 +6,8 @@ import { hrefKind } from './links'
 export type Inline = { text: string; bold?: boolean; italic?: boolean; code?: boolean; href?: string }
 export type Block = { kind: 'para' | 'bullet' | 'number'; n?: number; inlines: Inline[] }
 
-const TOKEN = /`([^`]+)`|\[([^\]]+)\]\(([^)\s]+)\)|\*\*\*([^*]+)\*\*\*|\*\*([^*]+)\*\*|\*([^*]+)\*/g
+// Link targets may contain one level of balanced parentheses, as in Wikipedia URLs.
+const TOKEN = /`([^`]+)`|\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)|\*\*\*([^*]+)\*\*\*|\*\*([^*]+)\*\*|\*([^*]+)\*/g
 
 export function parseInline(text: string): Inline[] {
   const out: Inline[] = []

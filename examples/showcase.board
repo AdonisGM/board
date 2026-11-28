@@ -16,7 +16,7 @@
     {
       "id": "p-second",
       "title": "Second page",
-      "order": ["t-phase", "t-sub", "c-later", "n-later", "c-nested", "t-nested", "sk-party", "l-back"]
+      "order": ["t-phase", "t-sub", "c-later", "n-later", "c-nested", "t-nested", "n-danang", "sk-party", "l-back"]
     }
   ],
   "elements": {
@@ -630,6 +630,17 @@
       "text": "Sections can nest.",
       "size": "small",
       "parent": "c-nested"
+    },
+    "n-danang": {
+      "id": "n-danang",
+      "type": "shape",
+      "kind": "note",
+      "x": 504,
+      "y": 216,
+      "w": 168,
+      "h": 168,
+      "color": "green",
+      "text": "Gặp nhau ở **Đà Nẵng** tuần sau"
     },
     "sk-party": {
       "id": "sk-party",

@@ -1,3 +1,5 @@
+import { camera } from './model/camera'
+import { documentStore } from './model/document'
 import type { Scene } from './render/scene'
 import { openBytes } from './storage/open'
 
@@ -35,6 +37,8 @@ export function install(scene: Scene): void {
       openText: (text: string, name = 'dev.board') => openBytes(new TextEncoder().encode(text), name),
       stress: (count = 5000) => openBytes(new TextEncoder().encode(stressBoard(count)), `stress-${count}.board`),
       mounted: () => scene.mountedCount(),
+      camera,
+      document: documentStore,
     },
   })
 }

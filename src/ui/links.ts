@@ -40,7 +40,13 @@ export function installLinks(world: HTMLElement): void {
   documentStore.subscribe(() => {
     const { doc } = documentStore.get()
     if (doc === lastDoc) return
+    const switching = lastDoc !== null
     lastDoc = doc
+    // A fragment left over from the previous board means nothing in the next one.
+    if (switching) {
+      if (location.hash) history.replaceState(null, '', location.pathname + location.search)
+      return
+    }
     // Wait a frame so the first page is laid out before flying.
     requestAnimationFrame(followHash)
   })

@@ -3,6 +3,8 @@ import { tools } from '../model/tools'
 import { drawGrid, type GridColors } from './grid'
 
 const WHEEL_ZOOM = 0.002
+// Below this zoom, body text is under 4 px on screen; skipping it keeps large boards fluid.
+const FAR_ZOOM = 0.25
 const PINCH_ZOOM = 0.01
 
 type GestureEvent = UIEvent & { scale: number; clientX: number; clientY: number }
@@ -37,6 +39,8 @@ export function mountViewport(root: HTMLElement): Viewport {
     frame = 0
     const cam = camera.get()
     world.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.z})`
+    const far = cam.z < FAR_ZOOM
+    if (far !== (world.dataset.lod === 'far')) world.dataset.lod = far ? 'far' : 'near'
     if (gridVisible) drawGrid(ctx, cam, width, height, colors)
     else ctx.clearRect(0, 0, width, height)
   }
