@@ -7,6 +7,8 @@ const en = {
   searchPlaceholder: 'Search this board',
   clearSearch: 'Clear search',
   close: 'Close',
+  // When something goes wrong that nothing else handled (ui/crash.ts).
+  crash: { message: "Something went wrong. Your board is kept in this tab's draft.", reload: 'Reload' },
   viewer: {
     missingImage: 'Missing image',
     onThisBoard: 'On this board',
@@ -540,6 +542,7 @@ const vi: Strings = {
   searchPlaceholder: 'Tìm trong board',
   clearSearch: 'Xoá nội dung tìm',
   close: 'Đóng',
+  crash: { message: 'Có lỗi xảy ra. Board của bạn vẫn được giữ trong bản nháp của tab.', reload: 'Tải lại' },
   viewer: {
     missingImage: 'Thiếu ảnh',
     onThisBoard: 'Trong board này',

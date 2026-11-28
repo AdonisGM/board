@@ -102,6 +102,13 @@ function write(): void {
 
 let timer = 0
 
+// Writes the draft now, as when something has gone wrong.
+export function saveDraftNow(): void {
+  clearTimeout(timer)
+  timer = 0
+  write()
+}
+
 // Writes the draft shortly after the last of a burst of changes.
 export function scheduleDraft(): void {
   clearTimeout(timer)

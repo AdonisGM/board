@@ -58,3 +58,17 @@ test('closes the board: at once when nothing needs saving, asking otherwise', as
   await page.locator('dialog[open] button', { hasText: "Don't save" }).click()
   await expect(page.locator('.ui-empty')).toBeVisible()
 })
+
+test('an unexpected error keeps the board and says so', async ({ app, page }) => {
+  await app.board([{ id: 'a', type: 'shape', kind: 'note', x: 200, y: 200, w: 160, h: 160, text: 'Keep me' }])
+  await page.evaluate(() => setTimeout(() => {
+    throw new Error('Something broke')
+  }))
+  await expect(app.toast()).toHaveText("Something went wrong. Your board is kept in this tab's draft.")
+  await expect(page.locator('.ui-toast-action')).toHaveText('Reload')
+  // The draft was written at once: a reload brings the note back.
+  page.on('dialog', (d) => d.accept())
+  await page.locator('.ui-toast-action').click()
+  await page.waitForFunction(() => 'boardDev' in window)
+  await expect.poll(async () => (await app.el('a'))?.text).toBe('Keep me')
+})

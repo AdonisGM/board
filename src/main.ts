@@ -42,6 +42,7 @@ import { installPanelFading } from './ui/fade'
 import { installLinks, setFlash } from './ui/links'
 import { registerShortcutsHelp } from './ui/shortcuts-help'
 import { registerViewCommands, view } from './ui/view-settings'
+import { installErrorNotice } from './ui/crash'
 
 registerViewCommands()
 registerCommand('zoomIn', () => camera.zoomStep(1))
@@ -145,6 +146,7 @@ documentStore.subscribe(() => {
 })
 installKeyboard()
 installDrafts()
+installErrorNotice()
 installSizeEstimate()
 void restoreDraft()
 
