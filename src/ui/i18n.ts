@@ -62,6 +62,53 @@ const en = {
       'No server, no account. Just you and a .board file.',
       'This logo does nothing useful. You knew that.',
     ] as readonly string[],
+    seasons: {
+      tet: {
+        greeting: 'Happy Lunar New Year! 🧧',
+        lines: ['Wishing you peace, health and good fortune. 🧧', 'Mai and đào are in bloom. 🌼🌸', 'A new year, a clean board.'],
+      },
+      midAutumn: {
+        greeting: 'Happy Mid-Autumn Festival! 🏮',
+        lines: ['The moon is at its fullest tonight. 🌕', 'Save a mooncake for later. 🥮', 'Lanterns up. 🏮'],
+      },
+      halloween: {
+        greeting: 'Happy Halloween! 🎃',
+        lines: ['Boo. 👻', 'Trick or treat? 🍬', 'Something is moving in the dots… 🦇'],
+      },
+      christmas: {
+        greeting: 'Merry Christmas! 🎄',
+        lines: ['Let it snow. ❄️', 'Warm drinks and good ideas. ☕', 'Wrapped with care. 🎁'],
+      },
+      newYear: {
+        greeting: 'Happy New Year! 🎆',
+        lines: ['New year, new boards. 🎇', 'Cheers to what you will draw next. 🥂'],
+      },
+      birthday: {
+        greeting: 'Today is AdonisGM’s birthday! 🎂',
+        lines: ['Make a wish. 🎂', 'One more year of drawing boxes and arrows. 🎈'],
+      },
+    } as Record<string, { greeting: string; lines: readonly string[] }>,
+  },
+  credits: {
+    title: 'Credits',
+    tagline: 'A whiteboard in a single file.',
+    madeBy: 'Made by',
+    format: 'File format',
+    version: 'Version',
+    built: 'Built',
+    builtWith: 'Built with',
+    dayOne: 'Day one · 28 November 2026',
+    milestones: [
+      ['15:15', 'The first line'],
+      ['16:09', 'The .board format'],
+      ['16:33', 'The viewer'],
+      ['18:18', 'The editor'],
+      ['18:56', 'The logo learns tricks'],
+    ] as readonly (readonly [string, string])[],
+    thanks: 'Special thanks',
+    thanksTo: ['Everyone who clicked the logo five times', 'You, for holding ⌘'] as readonly string[],
+    end: 'Thanks for watching.',
+    hint: 'Click anywhere or press Esc to close',
   },
   props: {
     fill: 'Fill',
@@ -349,6 +396,53 @@ const vi: Strings = {
       'Không máy chủ, không tài khoản. Chỉ bạn và một file .board.',
       'Logo này chẳng có ích gì. Bạn biết rồi mà.',
     ] as readonly string[],
+    seasons: {
+      tet: {
+        greeting: 'Chúc mừng năm mới! 🧧',
+        lines: ['An khang thịnh vượng, vạn sự như ý. 🧧', 'Mai vàng, đào hồng đã nở. 🌼🌸', 'Năm mới, board mới.'],
+      },
+      midAutumn: {
+        greeting: 'Trung thu vui vẻ! 🏮',
+        lines: ['Đêm nay trăng tròn nhất năm. 🌕', 'Nhớ để dành một miếng bánh nướng. 🥮', 'Rước đèn thôi. 🏮'],
+      },
+      halloween: {
+        greeting: 'Halloween vui vẻ! 🎃',
+        lines: ['Hù. 👻', 'Cho kẹo hay bị ghẹo? 🍬', 'Có gì đó đang động đậy giữa các chấm bi… 🦇'],
+      },
+      christmas: {
+        greeting: 'Giáng sinh an lành! 🎄',
+        lines: ['Tuyết rơi rồi. ❄️', 'Đồ uống ấm và ý tưởng hay. ☕', 'Gói ghém cẩn thận. 🎁'],
+      },
+      newYear: {
+        greeting: 'Chúc mừng năm mới! 🎆',
+        lines: ['Năm mới, những board mới. 🎇', 'Nâng ly cho những gì bạn sắp vẽ. 🥂'],
+      },
+      birthday: {
+        greeting: 'Hôm nay là sinh nhật AdonisGM! 🎂',
+        lines: ['Ước một điều đi. 🎂', 'Thêm một năm vẽ hộp và mũi tên. 🎈'],
+      },
+    } as Record<string, { greeting: string; lines: readonly string[] }>,
+  },
+  credits: {
+    title: 'Credits',
+    tagline: 'Một whiteboard gói gọn trong một file.',
+    madeBy: 'Thực hiện',
+    format: 'Định dạng file',
+    version: 'Phiên bản',
+    built: 'Bản dựng',
+    builtWith: 'Xây bằng',
+    dayOne: 'Ngày đầu tiên · 28 tháng 11, 2026',
+    milestones: [
+      ['15:15', 'Dòng code đầu tiên'],
+      ['16:09', 'Định dạng .board'],
+      ['16:33', 'Trình xem'],
+      ['18:18', 'Trình sửa'],
+      ['18:56', 'Logo học trò mới'],
+    ] as readonly (readonly [string, string])[],
+    thanks: 'Cảm ơn đặc biệt',
+    thanksTo: ['Những ai đã bấm logo năm lần', 'Bạn, vì đã giữ phím ⌘'] as readonly string[],
+    end: 'Cảm ơn đã xem đến cuối.',
+    hint: 'Bấm bất kỳ đâu hoặc nhấn Esc để đóng',
   },
   props: {
     fill: 'Màu nền',

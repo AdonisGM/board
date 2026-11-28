@@ -484,3 +484,147 @@
   font-size: 12px;
   color: var(--ink-terracotta);
 }
+
+/* End credits: a dark screen with the names rolling up the middle. */
+.ui-credits {
+  width: 100vw;
+  max-width: none;
+  height: 100vh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  color: #ebe6dd;
+  background: rgba(10, 11, 12, 0.985);
+  border: 0;
+  cursor: default;
+}
+
+.ui-credits::backdrop {
+  background: transparent;
+}
+
+.ui-credits:focus-visible {
+  outline: none;
+}
+
+.ui-credits-stage {
+  position: absolute;
+  inset: 0 0 56px;
+  overflow: hidden;
+  mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent);
+}
+
+.ui-credits.is-still .ui-credits-stage {
+  position: static;
+  mask-image: none;
+}
+
+.ui-credits-roll {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: min(520px, calc(100vw - 48px));
+  translate: -50% 0;
+  text-align: center;
+  transform: translateY(100vh);
+}
+
+.ui-credits.is-still {
+  overflow-y: auto;
+}
+
+.ui-credits.is-still .ui-credits-roll {
+  position: static;
+  margin: 12vh auto;
+  translate: none;
+  transform: none;
+}
+
+.ui-credits-head {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  margin-bottom: 72px;
+}
+
+.ui-credits-tagline {
+  margin: 0;
+  font-size: 15px;
+  color: #9f9a92;
+}
+
+.ui-credits-block {
+  margin: 0 0 56px;
+}
+
+.ui-credits-role {
+  margin: 0 0 12px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  color: #9f9a92;
+}
+
+.ui-credits-name {
+  margin: 4px 0;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.ui-credits-row {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin: 6px 0;
+  font-size: 16px;
+}
+
+.ui-credits-time {
+  width: 48px;
+  text-align: right;
+  font-family: 'JetBrains Mono Variable', ui-monospace, monospace;
+  font-size: 13px;
+  line-height: 24px;
+  color: #9f9a92;
+}
+
+.ui-credits-what {
+  width: 220px;
+  text-align: left;
+}
+
+.ui-credits-end {
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  margin-top: 96px;
+}
+
+.ui-credits-hint {
+  position: absolute;
+  right: 0;
+  bottom: 20px;
+  left: 0;
+  margin: 0;
+  font-size: 12px;
+  text-align: center;
+  color: #6f6b65;
+}
+
+/* The credits stay dark in both themes, so the lockup and logo use the dark-theme ink. */
+.ui-credits .ui-lockup,
+.ui-credits .ui-brand {
+  --ui-ink: #ebe6dd;
+  --ui-line-strong: rgba(238, 240, 242, 0.22);
+  color: #ebe6dd;
+}
+
+.ui-credits-head .ui-lockup {
+  zoom: 1.6;
+}
+
+.ui-credits-end .ui-brand svg {
+  width: 48px;
+  height: 48px;
+}

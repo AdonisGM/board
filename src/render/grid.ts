@@ -1,4 +1,5 @@
 import type { Camera } from '../model/camera'
+import type { Field } from './magnet'
 
 const STEP = 24
 const MAJOR_EVERY = 8
@@ -12,7 +13,8 @@ export type GridColors = { minor: string; major: string }
 // on screen. The finer level fades out first, so density changes without a pop.
 // Each dot is drawn once, in the bucket of its strongest role, so overlapping
 // levels never darken a dot.
-export function drawGrid(ctx: CanvasRenderingContext2D, cam: Camera, w: number, h: number, colors: GridColors): void {
+// `field`, when given, pushes dots near the pointer aside (see magnet.ts).
+export function drawGrid(ctx: CanvasRenderingContext2D, cam: Camera, w: number, h: number, colors: GridColors, field?: Field | null): void {
   ctx.clearRect(0, 0, w, h)
 
   const base = STEP * cam.z
@@ -24,7 +26,15 @@ export function drawGrid(ctx: CanvasRenderingContext2D, cam: Camera, w: number, 
   const minorFading = new Path2D()
   const major = new Path2D()
   const majorFading = new Path2D()
+  const offset = { x: 0, y: 0 }
   const add = (path: Path2D, x: number, y: number) => {
+    if (field && x >= field.x0 && x <= field.x1 && y >= field.y0 && y <= field.y1) {
+      offset.x = 0
+      offset.y = 0
+      field.at(x, y, offset)
+      x += offset.x
+      y += offset.y
+    }
     path.moveTo(x + RADIUS, y)
     path.arc(x, y, RADIUS, 0, Math.PI * 2)
   }

@@ -2,6 +2,7 @@ import { camera } from './model/camera'
 import { documentStore } from './model/document'
 import { selection } from './edit/selection'
 import { editor } from './model/editor'
+import { setSeasonDate } from './ui/brand/seasons'
 import type { Scene } from './render/scene'
 import { openBytes } from './storage/open'
 
@@ -43,6 +44,8 @@ export function install(scene: Scene): void {
       document: documentStore,
       selection,
       editor,
+      // Try a festive day: boardDev.seasonDate('2027-02-07'), or null for today.
+      seasonDate: (day: string | null) => setSeasonDate(day ? new Date(`${day}T12:00:00`) : null),
     },
   })
 }

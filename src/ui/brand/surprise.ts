@@ -2,6 +2,8 @@ import { camera } from '../../model/camera'
 import { t } from '../i18n'
 import { toast } from '../notices'
 import { createBrandMark } from './brand'
+import { openCredits } from './credits'
+import { firstClickToday, seasonOn, type Season } from './seasons'
 
 // The logo is a toy: each click plays the next surprise, and five quick clicks
 // throw a party. Everything is drawn on a passing overlay and never touches the board.
@@ -27,6 +29,11 @@ type Particle = {
   born: number
   life: number
   round?: boolean
+  // A ready-drawn picture: a blossom or a snowflake.
+  image?: HTMLCanvasElement
+  gravity?: number
+  // Phase of a slow side-to-side drift, for things that float down.
+  sway?: number
 }
 
 type Ripple = { x: number; y: number; born: number; colors: string[] }
@@ -53,6 +60,45 @@ function sprite(emoji: string): HTMLCanvasElement {
   sprites.set(emoji, s)
   return s
 }
+// A five-petal blossom, like hoa mai (yellow) or hoa đào (pink).
+const blossoms = new Map<string, HTMLCanvasElement>()
+function blossom(color: string): HTMLCanvasElement {
+  let s = blossoms.get(color)
+  if (s) return s
+  s = document.createElement('canvas')
+  s.width = s.height = SPRITE
+  const g = s.getContext('2d')!
+  g.translate(SPRITE / 2, SPRITE / 2)
+  g.fillStyle = color
+  for (let i = 0; i < 5; i++) {
+    g.rotate((Math.PI * 2) / 5)
+    g.beginPath()
+    g.ellipse(0, -SPRITE * 0.2, SPRITE * 0.14, SPRITE * 0.22, 0, 0, Math.PI * 2)
+    g.fill()
+  }
+  g.fillStyle = '#c0392b'
+  g.beginPath()
+  g.arc(0, 0, SPRITE * 0.07, 0, Math.PI * 2)
+  g.fill()
+  blossoms.set(color, s)
+  return s
+}
+
+let flake: HTMLCanvasElement | null = null
+function snowflake(): HTMLCanvasElement {
+  if (flake) return flake
+  flake = document.createElement('canvas')
+  flake.width = flake.height = SPRITE
+  const g = flake.getContext('2d')!
+  const glow = g.createRadialGradient(SPRITE / 2, SPRITE / 2, 0, SPRITE / 2, SPRITE / 2, SPRITE / 2)
+  glow.addColorStop(0, 'rgba(255,255,255,1)')
+  glow.addColorStop(0.45, 'rgba(255,255,255,0.85)')
+  glow.addColorStop(1, 'rgba(255,255,255,0)')
+  g.fillStyle = glow
+  g.fillRect(0, 0, SPRITE, SPRITE)
+  return flake
+}
+
 let particles: Particle[] = []
 let ripples: Ripple[] = []
 let frame = 0
@@ -102,7 +148,8 @@ function drawParticle(c: CanvasRenderingContext2D, p: Particle, now: number): bo
   const age = now - p.born
   if (age < 0) return true
   if (age > p.life || p.y > innerHeight + 60) return false
-  p.vy += p.emoji ? 0.12 : 0.22
+  p.vy += p.gravity ?? (p.emoji ? 0.12 : 0.22)
+  if (p.sway !== undefined) p.vx += Math.sin(age / 420 + p.sway) * 0.035
   p.vx *= 0.985
   p.vy *= p.emoji ? 0.995 : 0.985
   p.x += p.vx
@@ -112,8 +159,8 @@ function drawParticle(c: CanvasRenderingContext2D, p: Particle, now: number): bo
   const cos = Math.cos(p.angle) * dpr
   const sin = Math.sin(p.angle) * dpr
   c.setTransform(cos, sin, -sin, cos, p.x * dpr, p.y * dpr)
-  if (p.emoji) {
-    c.drawImage(sprite(p.emoji), -p.size / 2, -p.size / 2, p.size, p.size)
+  if (p.emoji || p.image) {
+    c.drawImage(p.image ?? sprite(p.emoji!), -p.size / 2, -p.size / 2, p.size, p.size)
   } else {
     c.fillStyle = p.color!
     if (p.round) {
@@ -185,9 +232,11 @@ function drawRipple(c: CanvasRenderingContext2D, r: Ripple, now: number): boolea
   return true
 }
 
-function confetti(from: DOMRect, count = 110): void {
+function confetti(from: DOMRect, season: Season | null, count = 110): void {
+  if (season?.confetti === 'blossoms') return blossomBurst(from, season.colors, Math.round(count * 0.55))
+  if (season?.confetti === 'snow') return snowfall(Math.round(count * 0.7))
   const now = performance.now()
-  const colors = [...FILLS.map((f) => css(`--fill-${f}`)), css('--ink-terracotta'), css('--ink-blue')]
+  const colors = season ? season.colors : [...FILLS.map((f) => css(`--fill-${f}`)), css('--ink-terracotta'), css('--ink-blue')]
   const x = from.left + from.width / 2
   const y = from.top + from.height / 2
   for (let i = 0; i < count; i++) {
@@ -211,7 +260,55 @@ function confetti(from: DOMRect, count = 110): void {
   start()
 }
 
-function shower(count = 28): void {
+// Tết: hoa mai and hoa đào blow out of the logo and drift down.
+function blossomBurst(from: DOMRect, colors: string[], count: number): void {
+  const now = performance.now()
+  const x = from.left + from.width / 2
+  const y = from.top + from.height / 2
+  for (let i = 0; i < count; i++) {
+    const angle = (-10 + Math.random() * 110) * (Math.PI / 180)
+    const speed = 3 + Math.random() * 7
+    particles.push({
+      x,
+      y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 2,
+      spin: (Math.random() - 0.5) * 0.06,
+      angle: Math.random() * Math.PI,
+      size: 14 + Math.random() * 12,
+      image: blossom(colors[i % colors.length]),
+      gravity: 0.05,
+      sway: Math.random() * Math.PI * 2,
+      born: now + Math.random() * 120,
+      life: 4200 + Math.random() * 1200,
+    })
+  }
+  start()
+}
+
+// Christmas: soft snow falls over the whole screen.
+function snowfall(count: number): void {
+  const now = performance.now()
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      x: Math.random() * innerWidth,
+      y: -20 - Math.random() * 60,
+      vx: (Math.random() - 0.5) * 0.6,
+      vy: 0.6 + Math.random() * 1.2,
+      spin: 0,
+      angle: 0,
+      size: 5 + Math.random() * 9,
+      image: snowflake(),
+      gravity: 0.004,
+      sway: Math.random() * Math.PI * 2,
+      born: now + Math.random() * 2200,
+      life: 6500,
+    })
+  }
+  start()
+}
+
+function shower(emoji: string[], count = 28): void {
   const now = performance.now()
   for (let i = 0; i < count; i++) {
     particles.push({
@@ -222,7 +319,7 @@ function shower(count = 28): void {
       spin: (Math.random() - 0.5) * 0.08,
       angle: (Math.random() - 0.5) * 0.6,
       size: 22 + Math.random() * 16,
-      emoji: EMOJI[Math.floor(Math.random() * EMOJI.length)],
+      emoji: emoji[Math.floor(Math.random() * emoji.length)],
       born: now + Math.random() * 1600,
       life: 4200,
     })
@@ -230,9 +327,10 @@ function shower(count = 28): void {
   start()
 }
 
-function ripple(from: DOMRect): void {
+function ripple(from: DOMRect, season: Season | null): void {
   // Colours are read once; reading styles on every frame would force the page to recalculate them.
-  ripples.push({ x: from.left + from.width / 2, y: from.top + from.height / 2, born: performance.now(), colors: FILLS.map((f) => css(`--fill-${f}`)) })
+  const colors = season && season.confetti !== 'snow' ? season.colors : FILLS.map((f) => css(`--fill-${f}`))
+  ripples.push({ x: from.left + from.width / 2, y: from.top + from.height / 2, born: performance.now(), colors })
   start()
 }
 
@@ -264,26 +362,42 @@ export function createBrandButton(): HTMLButtonElement {
 
   let next = 0
   let clicks: number[] = []
-  button.addEventListener('click', () => {
+  button.addEventListener('click', (e) => {
+    // ⌘ or Ctrl rolls the credits.
+    if (e.metaKey || e.ctrlKey) {
+      openCredits()
+      return
+    }
     const now = performance.now()
     clicks = [...clicks.filter((at) => now - at < PARTY_WINDOW), now]
     const from = button.getBoundingClientRect()
+    const season = seasonOn()
+    const words = season ? t.surprise.seasons[season.id] : null
+    const lines = words?.lines ?? t.surprise.lines
+    const emoji = season?.emoji ?? EMOJI
+    // On a festive day, the first click of the day says so, with that day's own burst.
+    const greet = !!words && firstClickToday()
+    if (greet) toast(words!.greeting)
     if (reducedMotion()) {
-      message(t.surprise.lines)
+      if (!greet) message(lines)
       return
     }
     replay(button, 'is-spinning')
+    if (greet) {
+      confetti(from, season)
+      return
+    }
     if (clicks.length >= PARTY_CLICKS) {
       clicks = []
-      confetti(from, 160)
-      ripple(from)
-      shower(36)
+      confetti(from, season, 160)
+      ripple(from, season)
+      shower(emoji, 36)
       const ui = document.querySelector('.ui')
       if (ui) replay(ui, 'is-party')
       toast(t.surprise.party)
       return
     }
-    const surprises = [() => confetti(from), () => ripple(from), () => shower(), () => message(t.surprise.lines)]
+    const surprises = [() => confetti(from, season), () => ripple(from, season), () => shower(emoji), () => message(lines)]
     surprises[next % surprises.length]()
     next++
   })

@@ -1,6 +1,7 @@
 import { camera, type Point } from '../model/camera'
 import { tools } from '../model/tools'
 import { drawGrid, type GridColors } from './grid'
+import { createMagnet } from './magnet'
 import { boardInput, type GesturePhase, type WheelInput } from './input'
 
 const WHEEL_ZOOM = 0.002
@@ -35,6 +36,8 @@ export function mountViewport(root: HTMLElement): Viewport {
   let colors = readColors()
   let frame = 0
   let gridVisible = true
+  const magnet = createMagnet()
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
 
   const render = () => {
     frame = 0
@@ -42,8 +45,11 @@ export function mountViewport(root: HTMLElement): Viewport {
     world.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.z})`
     const far = cam.z < FAR_ZOOM
     if (far !== (world.dataset.lod === 'far')) world.dataset.lod = far ? 'far' : 'near'
-    if (gridVisible) drawGrid(ctx, cam, width, height, colors)
+    const field = gridVisible ? magnet.field(performance.now()) : null
+    if (gridVisible) drawGrid(ctx, cam, width, height, colors, field)
     else ctx.clearRect(0, 0, width, height)
+    // Keep drawing while the dots spring back.
+    if (field) schedule()
   }
   const schedule = () => {
     if (!frame) frame = requestAnimationFrame(render)
@@ -68,6 +74,14 @@ export function mountViewport(root: HTMLElement): Viewport {
     colors = readColors()
     schedule()
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+
+  // A quick sweep of the pointer, with no button down, pushes the dots aside.
+  board.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch' || e.buttons !== 0 || !gridVisible || calm.matches) return
+    const r = board.getBoundingClientRect()
+    if (magnet.move(e.clientX - r.left, e.clientY - r.top, e.timeStamp)) schedule()
+  })
+  board.addEventListener('pointerleave', () => magnet.leave())
 
   installGestures(board)
   return {
