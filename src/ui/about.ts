@@ -34,7 +34,7 @@ export function registerAbout(): void {
     [t.about.version, APP.mode === 'production' ? APP.version : `${APP.version} (${APP.mode})`],
     [t.about.commit, APP.commit],
     [t.about.builtAt, builtAt],
-    [t.about.format, `v${FORMAT_VERSION} (${t.about.draft})`],
+    [t.about.format, `v${FORMAT_VERSION}`],
   ]
   const build = el('section', 'ui-about-build')
   const table = el('dl', 'ui-about-table')

@@ -1,3 +1,3 @@
 export const FORMAT_NAME = 'board'
-// The .board format is still being specified; this is the version it will ship as.
+// Version 1 is final. A change to the format needs a new number and a step in MIGRATIONS (migrate.ts).
 export const FORMAT_VERSION = 1

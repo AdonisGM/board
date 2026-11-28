@@ -1,6 +1,6 @@
 # Board file format, version 1
 
-Status: **draft**. Version 1 becomes final when the viewer ships; until then it may still change without a migration.
+Status: **final**. Version 1 is frozen: any later change to the format gets a new version number and a migration from version 1 (see [section 11](#11-versions-and-migration)).
 
 A board file stores one whiteboard: its pages, the elements on them, embedded images and comments. The machine-readable definition is [`schema/board.schema.json`](schema/board.schema.json) (JSON Schema draft-07), generated from `src/format/schema.ts`. This document explains the rules the schema cannot express.
 
