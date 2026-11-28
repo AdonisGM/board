@@ -1,0 +1,20 @@
+{
+  "board/meta": { "title": "Launch plan", "order": ["sec", "n1", "s1", "a1", "t1", "tbl", "img", "web", "h1", "lk", "st", "pen", "p2-text"] },
+  "sec": { "type": "container", "page": "Main", "x": 0, "y": 0, "w": 600, "h": 320, "title": "Ideas", "color": "green", "children": ["n1", "s1"] },
+  "n1": { "type": "shape", "page": "Main", "note": true, "kind": "rect", "x": 24, "y": 24, "w": 160, "h": 160, "text": "Ship **it**" },
+  "s1": { "type": "shape", "page": "Main", "kind": "hexagon", "x": 300, "y": 24, "w": 160, "h": 96, "text": "Review", "color": "#ABC" },
+  "a1": { "type": "arrow", "page": "Main", "from": "n1", "to": "s1", "fromSide": "right", "heads": ["none", "arrow"], "label": "next", "bends": [[240, 80]] },
+  "t1": { "type": "text", "page": "Main", "x": 0, "y": -80, "w": 300, "h": 48, "text": "Launch", "size": "title" },
+  "tbl": { "type": "table", "page": "Main", "x": 0, "y": 400, "w": 300, "h": 120,
+    "cols": { "c1": { "at": 0, "w": 150 }, "c2": { "at": 1, "w": 150 } },
+    "rows": { "r1": { "at": 0, "c1": "Task", "c2": "Owner" }, "r2": { "at": 1, "c1": "Spec", "c2": "Tung" } },
+    "span": { "row": "r2", "col": "c1", "rows": 1, "cols": 2 } },
+  "img": { "type": "image", "page": "Main", "x": 400, "y": 400, "w": 64, "h": 64, "src": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'><rect width='8' height='8' fill='%23f80'/></svg>" },
+  "web": { "type": "image", "page": "Main", "x": 500, "y": 400, "w": 64, "h": 64, "src": "https://example.com/chart.png" },
+  "h1": { "type": "html", "page": "Main", "x": 0, "y": 600, "w": 200, "h": 120, "html": "<b>hi</b>", "state": "{\"n\":3}" },
+  "lk": { "type": "link", "page": "Main", "x": 300, "y": 600, "w": 240, "h": 64, "title": "Go to the table", "target": "tbl" },
+  "st": { "type": "sticker", "page": "Main", "x": 170, "y": 10, "w": 28, "h": 28, "emoji": "😀", "on": "n1" },
+  "pen": { "type": "stroke", "page": "Main", "x": 0, "y": 760, "w": 100, "h": 20, "points": [0, 0, 50, 20, 100, 0], "color": "terracotta", "width": 3 },
+  "p2-text": { "type": "text", "page": "Later", "x": 0, "y": 0, "w": 200, "h": 24, "text": "On another page" },
+  "orphan arrow": { "type": "arrow", "page": "Main", "from": "nowhere", "to": [10, 10] }
+}
