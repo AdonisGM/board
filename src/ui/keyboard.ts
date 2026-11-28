@@ -1,5 +1,6 @@
 import type { CommandId } from './i18n'
 import { hasCommand, runCommand, SHORTCUTS } from './commands'
+import { isModalOpen } from './dialog'
 import { IS_MAC, type Shortcut } from './shortcut'
 
 const CODES: Record<string, string[]> = {
@@ -48,7 +49,7 @@ function isEditable(target: EventTarget | null): boolean {
 // Only commands that have a handler take their key, so unwired shortcuts like ⌘S keep the browser default.
 export function installKeyboard(): void {
   window.addEventListener('keydown', (e) => {
-    if (e.defaultPrevented || e.isComposing || isEditable(e.target)) return
+    if (e.defaultPrevented || e.isComposing || isEditable(e.target) || isModalOpen()) return
     for (const [id, shortcut] of Object.entries(SHORTCUTS) as [CommandId, Shortcut][]) {
       if (!hasCommand(id) || !matches(e, shortcut)) continue
       e.preventDefault()

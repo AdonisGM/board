@@ -135,7 +135,7 @@ function installGestures(board: HTMLElement): void {
   window.addEventListener(
     'wheel',
     (e) => {
-      const overUi = e.target instanceof Element && e.target.closest('.ui-panel, .ui-menu')
+      const overUi = e.target instanceof Element && e.target.closest('.ui-panel, .ui-menu, dialog')
       if (overUi && !e.ctrlKey) return
       e.preventDefault()
       if (safariGesture !== null) return
@@ -168,7 +168,7 @@ function installGestures(board: HTMLElement): void {
   })
 
   window.addEventListener('keydown', (e) => {
-    if (e.code !== 'Space' || isEditable(e.target)) return
+    if (e.code !== 'Space' || isEditable(e.target) || document.querySelector('dialog[open]')) return
     e.preventDefault()
     if (e.repeat) return
     spaceHeld = true
