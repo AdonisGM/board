@@ -101,7 +101,7 @@ const en = {
     } as Record<string, { greeting: string; lines: readonly string[] }>,
   },
   // What the logo says on its own now and then (brand/buddy.ts). {mod}, {shift}
-  // and {alt} become this computer's keys; {undo} and {save} their shortcuts.
+  // and {alt} become this computer's keys; {undo}, {save} and {paste} their shortcuts.
   buddy: {
     hello: {
       morning: ['Good morning! 👋', 'Morning! Coffee first, boxes later. ☕', 'Rise and draw. ☀️'],
@@ -156,6 +156,78 @@ const en = {
     friday: ["It's Friday! 🎉", 'Friday. One more board, then the weekend.'] as readonly string[],
     weekend: ["Working on the weekend? I won't tell anyone. 🤫"] as readonly string[],
     back: ["Oh! You're back. 👀", "I wasn't sleeping. Just resting my dots.", 'Welcome back! 👋'] as readonly string[],
+    // Said when a tool is picked: how to use it, with a wink. {n} is a count.
+    tools: {
+      toolHand: [
+        'Hand tool: drag to move around. Holding Space does the same trick anywhere.',
+        "Grab and drag. The board doesn't mind being pushed around.",
+        'Sightseeing mode. Look all you like, nothing gets moved by accident.',
+      ],
+      toolNote: [
+        'Note tool: click to drop one, or drag to make it bigger. Then just type.',
+        'Notes understand **bold** and *italics*. Fancy notes for fancy people.',
+        "Double-click the tool to keep it, then stick notes everywhere like it's exam week. 📚",
+        'Yellow is a classic, but notes come in other colours too. Live a little. 🎨',
+        'Press N next time, it is faster. N for Note. Or for Nice.',
+      ],
+      toolShape: [
+        'Shapes! Hold {shift} for a perfect square. Or rebel, your call.',
+        'Open the little arrow on the tool for clouds, databases, even a person. 👤',
+        'Select a shape and start typing to give it a label. Shapes love names.',
+        "R picks shapes. Don't ask why not S. Stickers got there first.",
+      ],
+      toolText: [
+        'Text tool: click and type. Markdown works, so # makes a heading.',
+        'Just words, no box. Minimalist. I respect that.',
+        'Lists work too: start a line with - or 1. and watch the magic.',
+      ],
+      toolSection: [
+        'Sections hold things. Move the section and everything inside tags along. 📦',
+        'Drag out a big area and name it. Instant tidiness, no folders needed.',
+        'F for frame. Same thing, fancier name.',
+      ],
+      toolArrow: [
+        'Arrow tool: drag from one thing to another. It will follow them anywhere. 💘',
+        'Drag an arrow end somewhere else to reconnect it. Arrows forgive.',
+        'Too many corners? Double-click a bend to remove it.',
+        'Straight, curved or elbow: arrows have moods. Pick one in the bar.',
+      ],
+      toolPen: [
+        "Pen time. Draw freely, nobody's grading this. ✏️",
+        'The pen stays in your hand, so draw as many strokes as you like. Esc when done.',
+        'Doodle a cat. You know you want to. 🐱',
+      ],
+      toolImage: [
+        "Pick a picture. Or paste one with {paste}, the toolbar won't be offended.",
+        'Big pictures are fine. The file zips itself when it gets heavy. 🏋️',
+        'You can also drop pictures straight onto the board. Drag and drop is love.',
+      ],
+      toolTable: [
+        'Tables: Tab jumps to the next cell. Very spreadsheet, much wow.',
+        'Pick a cell, then add rows and columns from the bar above.',
+        'Drag a column edge to widen it. Tables need to stretch too.',
+      ],
+      toolEmbed: [
+        "Embed: real HTML, running in a sandbox. It can't escape. I checked. 🔒",
+        'Put a tiny widget on the board. A counter, a timer, a little game…',
+      ],
+      toolLink: [
+        'Paste a web address and it becomes a tidy card. 🔗',
+        'A card with a title beats a long scary URL. Just saying.',
+      ],
+      toolSticker: [
+        'Stickers are votes. Drop a 👍 on the note you like.',
+        'Stick an emoji on a note and it rides along wherever the note goes.',
+        'Feeling dramatic? There are more emoji than 👍. 🎭',
+      ],
+    } as Record<string, readonly string[]>,
+    held: ['Held! This tool stays until you put it down. Esc or right-click lets go.', 'Locked and loaded. Draw as many as you like. 🔁'] as readonly string[],
+    hopping: ["Note, shape, pen, arrow… can't decide? Try them all, I won't tell.", 'Tool shopping? Take your time. 🛒', 'So many tools, so little time.'] as readonly string[],
+    changedMind: ['Changed your mind? Happens to the best of us.', 'Picked it up, put it down. A bold artistic choice.', "Just looking? That's fine, the tools don't bite."] as readonly string[],
+    streak: ['{n} in a row! Building an army? 🪖', "{n} already. Someone's on a roll. 🔥", "{n}! I've stopped counting. Okay, I haven't."] as readonly string[],
+    first: ["The first one! I'll remember this moment forever. 🥹", 'And so it begins. ✨'] as readonly string[],
+    poof: ['{n} things gone. Poof! 🪄 ({undo} brings them back.)', 'Bye-bye, {n} things. 👋 Changed your mind? {undo}.'] as readonly string[],
+    rewind: ['Undo, undo, undo… rewriting history? ⏪', "Going back in time? Don't step on any butterflies. 🦋", 'That is a lot of undo. The past was better, huh?'] as readonly string[],
   },
   credits: {
     title: 'Credits',
@@ -596,6 +668,77 @@ const vi: Strings = {
     friday: ['Thứ Sáu rồi! 🎉', 'Thứ Sáu. Thêm một board nữa là tới cuối tuần.'],
     weekend: ['Cuối tuần mà vẫn làm à? Mình không mách ai đâu. 🤫'],
     back: ['Ồ! Bạn quay lại rồi. 👀', 'Mình không ngủ đâu. Chỉ nghỉ mắt chút thôi.', 'Chào mừng trở lại! 👋'],
+    tools: {
+      toolHand: [
+        'Bàn tay: kéo để đi lòng vòng. Giữ Space ở đâu cũng được, cùng một chiêu.',
+        'Cứ túm mà kéo. Board không giận đâu.',
+        'Chế độ ngắm cảnh. Nhìn thoải mái, không sợ lỡ tay xê dịch gì.',
+      ],
+      toolNote: [
+        'Note: bấm để thả một tờ, hoặc kéo cho to. Rồi cứ thế gõ.',
+        'Note hiểu cả **đậm** lẫn *nghiêng*. Note sang cho người sang.',
+        'Bấm đúp vào công cụ để giữ nó, rồi dán note khắp nơi như mùa thi. 📚',
+        'Vàng là kinh điển, nhưng note còn nhiều màu khác. Chơi lớn đi. 🎨',
+        'Lần sau bấm N cho nhanh. N là Note. Hoặc là Ngon.',
+      ],
+      toolShape: [
+        'Hình! Giữ {shift} để ra hình vuông chuẩn. Hoặc cứ nổi loạn, tuỳ bạn.',
+        'Mở mũi tên nhỏ trên công cụ để có mây, database, cả hình người nữa. 👤',
+        'Chọn hình rồi gõ là có nhãn. Hình nào cũng thích có tên.',
+        'R là hình. Đừng hỏi sao không phải S. Sticker giành mất rồi.',
+      ],
+      toolText: [
+        'Chữ: bấm rồi gõ. Có Markdown, gõ # là ra tiêu đề.',
+        'Chữ trơn, không khung. Tối giản. Mình tôn trọng.',
+        'Danh sách cũng được: đầu dòng gõ - hoặc 1. rồi xem phép màu.',
+      ],
+      toolSection: [
+        'Section ôm đồ. Kéo section là mọi thứ bên trong lẽo đẽo theo. 📦',
+        'Kéo một vùng thật to rồi đặt tên. Gọn gàng tức thì, khỏi cần thư mục.',
+        'F là frame. Cùng một thứ, tên nghe sang hơn.',
+      ],
+      toolArrow: [
+        'Mũi tên: kéo từ cái này sang cái kia. Nó sẽ theo đến cùng trời cuối đất. 💘',
+        'Kéo đầu mũi tên sang chỗ khác để nối lại. Mũi tên dễ tha thứ lắm.',
+        'Gấp khúc nhiều quá? Bấm đúp vào chỗ gấp để bỏ.',
+        'Thẳng, cong hay gấp khúc: mũi tên cũng có tâm trạng. Chọn trên thanh thuộc tính.',
+      ],
+      toolPen: [
+        'Giờ của bút. Vẽ thoải mái, không ai chấm điểm đâu. ✏️',
+        'Bút cứ cầm trên tay, vẽ bao nhiêu nét cũng được. Xong thì Esc.',
+        'Vẽ con mèo đi. Biết là bạn muốn mà. 🐱',
+      ],
+      toolImage: [
+        'Chọn một tấm ảnh. Hoặc dán bằng {paste}, thanh công cụ không giận đâu.',
+        'Ảnh nặng cũng không sao. File nặng quá thì tự nén zip. 🏋️',
+        'Kéo thả ảnh thẳng vào board cũng được. Kéo thả là tình yêu.',
+      ],
+      toolTable: [
+        'Bảng: Tab để nhảy sang ô kế. Đúng chất Excel, ghê chưa.',
+        'Chọn một ô rồi thêm hàng, thêm cột trên thanh phía trên.',
+        'Kéo mép cột để nới rộng. Bảng cũng cần vươn vai.',
+      ],
+      toolEmbed: [
+        'Nhúng: HTML thật, chạy trong hộp cát. Không trốn ra được đâu. Mình thử rồi. 🔒',
+        'Đặt một widget nhỏ lên board. Bộ đếm, đồng hồ, một trò chơi tí hon…',
+      ],
+      toolLink: [
+        'Dán một địa chỉ web là thành một thẻ gọn gàng. 🔗',
+        'Thẻ có tiêu đề dễ thương hơn một URL dài ngoằng. Nói vậy thôi.',
+      ],
+      toolSticker: [
+        'Sticker là phiếu bầu. Thả 👍 lên note bạn thích.',
+        'Dán emoji lên note, note chạy đâu nó theo đó.',
+        'Thích drama? Còn nhiều emoji khác ngoài 👍. 🎭',
+      ],
+    },
+    held: ['Đã giữ! Công cụ này ở lại tới khi bạn bỏ xuống. Esc hoặc chuột phải để buông.', 'Lên đạn rồi. Vẽ bao nhiêu tuỳ thích. 🔁'],
+    hopping: ['Note, hình, bút, mũi tên… chưa chọn được hả? Thử hết đi, mình không mách ai.', 'Đi chợ công cụ à? Cứ từ từ. 🛒', 'Nhiều công cụ quá, ít thời gian quá.'],
+    changedMind: ['Đổi ý rồi à? Ai cũng vậy mà.', 'Cầm lên rồi đặt xuống. Một lựa chọn nghệ thuật táo bạo.', 'Chỉ ngắm thôi hả? Không sao, công cụ không cắn đâu.'],
+    streak: ['{n} cái liền! Định lập quân đoàn à? 🪖', 'Đã {n} cái. Đang vào phom đây. 🔥', '{n}! Mình thôi không đếm nữa. Đùa đấy, vẫn đếm.'],
+    first: ['Cái đầu tiên! Khoảnh khắc này mình nhớ mãi. 🥹', 'Và thế là bắt đầu. ✨'],
+    poof: ['{n} thứ biến mất. Bùm! 🪄 ({undo} để lấy lại.)', 'Tạm biệt {n} thứ. 👋 Đổi ý thì {undo}.'],
+    rewind: ['Undo, undo, undo… viết lại lịch sử à? ⏪', 'Quay ngược thời gian hả? Nhớ đừng giẫm phải con bướm nào. 🦋', 'Undo nhiều ghê. Quá khứ đẹp hơn hả?'],
   },
   credits: {
     title: 'Credits',

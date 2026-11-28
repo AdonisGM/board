@@ -1,5 +1,7 @@
 import { camera } from '../../model/camera'
 import { documentStore, hasUnsavedWork } from '../../model/document'
+import { editor } from '../../model/editor'
+import { tools, type ToolId } from '../../model/tools'
 import { t } from '../i18n'
 import { formatShortcut, IS_MAC } from '../shortcut'
 import { view } from '../view-settings'
@@ -11,8 +13,13 @@ import { drift, paperPlane, replay, sparkle } from './surprise'
 // paper plane. After a long quiet spell it falls asleep, and wakes when someone
 // comes back. It keeps still while someone is working (a button held down,
 // typing, a menu or dialog open, the pointer on the logo), in a hidden tab and
-// under automation; with reduced motion it only talks. View › Playful Logo
-// turns it off.
+// under automation; with reduced motion it only talks.
+//
+// It also answers what people do: picking a tool gets a cheeky how-to (always
+// the first time, now and then after), and it has something to say about
+// hopping between tools, putting a tool down unused, drawing a long streak,
+// deleting a lot at once or undoing over and over. View › Playful Logo turns
+// all of it off.
 
 export type Act = 'wave' | 'chat' | 'hop' | 'hide' | 'look' | 'wiggle' | 'spin' | 'heart' | 'plane'
 
@@ -46,8 +53,9 @@ const KEYS: Record<string, string> = {
   alt: IS_MAC ? '⌥' : 'Alt',
   undo: formatShortcut('mod+z'),
   save: formatShortcut('mod+s'),
+  paste: formatShortcut('mod+v'),
 }
-const keys = (s: string) => s.replace(/\{(mod|shift|alt|undo|save)\}/g, (_, k: string) => KEYS[k])
+const keys = (s: string) => s.replace(/\{(mod|shift|alt|undo|save|paste)\}/g, (_, k: string) => KEYS[k])
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -133,8 +141,9 @@ function chatter(): string {
   return r < 0.6 ? pick(t.buddy.tips) : pick([...t.buddy.babble, ...t.surprise.lines])
 }
 
-// A speech bubble under the logo; the words type themselves out. Returns how long it stays.
-function say(text: string, delay = 0): number {
+// A speech bubble under the logo; the words type themselves out. Returns how
+// long it stays. A quick bubble (an answer to something just done) types faster.
+function say(text: string, delay = 0, quick = false): number {
   const bubble = document.createElement('div')
   bubble.className = 'ui-buddy-bubble'
   bubble.setAttribute('aria-hidden', 'true')
@@ -150,8 +159,8 @@ function say(text: string, delay = 0): number {
   bubble.append(full, typed, dots)
   const still = reducedMotion()
   const parts = still ? [text] : 'Segmenter' in Intl ? [...new Intl.Segmenter().segment(text)].map((s) => s.segment) : Array.from(text)
-  const think = still ? 0 : 650
-  const step = 32
+  const think = still ? 0 : quick ? 250 : 650
+  const step = quick ? 18 : 32
   const typing = still ? 0 : parts.length * step
   const hold = Math.min(7000, 2400 + text.length * 45)
   later(() => {
@@ -192,7 +201,8 @@ function perform(act: Act): number {
   panel.dataset.act = act
   switch (act) {
     case 'wave':
-      prop('ui-buddy-hand', '👋')
+      // The hand floats out from the logo's corner, over the board.
+      prop('ui-buddy-hand', '👋', dock)
       return Math.max(LENGTH.wave, say(hello(), 500))
     case 'hide':
       prop('ui-buddy-eyes', '👀')
@@ -276,6 +286,112 @@ function wake(): void {
   )
 }
 
+// ---- Answers to what people do ----
+
+// Tools that make something; picking one and putting it down untouched is changing your mind.
+const MAKERS = new Set<ToolId>(['toolNote', 'toolShape', 'toolText', 'toolSection', 'toolArrow', 'toolPen', 'toolTable', 'toolEmbed', 'toolLink', 'toolSticker'])
+const STREAKS = [5, 12, 25]
+const introduced = new Set<ToolId>()
+let tool: ToolId = 'toolSelect'
+let pickedAt = 0
+// When the board was last pressed, and when something was last made.
+let usedAt = 0
+let pending = 0
+let picks: number[] = []
+let streak = 0
+let count = -1
+let rewinds: number[] = []
+let lastTalk = 0
+
+const fill = (line: string, n: number) => line.replace('{n}', String(n))
+
+// Says something now, replacing whatever was playing, with a little nod.
+function talk(text: string | null): void {
+  if (!text || !view.get().playful) return
+  stop()
+  sleeping = false
+  acting = true
+  lastTalk = Date.now()
+  dock.classList.add('is-performing')
+  if (!reducedMotion()) panel.dataset.act = 'nod'
+  later(() => {
+    if (panel.dataset.act === 'nod') delete panel.dataset.act
+  }, 650)
+  later(() => {
+    stop()
+    schedule()
+  }, say(text, 0, true))
+}
+
+function onTool(next: ToolId): void {
+  const prev = tool
+  const prevAt = pickedAt
+  const now = Date.now()
+  tool = next
+  pickedAt = now
+  streak = 0
+  window.clearTimeout(pending)
+  if (!view.get().playful) return
+  const b = t.buddy
+  if (next === 'toolSelect' || next === 'toolHand') {
+    // Held for a while, never pressed on the board, then put down.
+    if (MAKERS.has(prev) && now - prevAt > 1500 && usedAt < prevAt && Math.random() < 0.6) {
+      talk(once('changedMind', 2 * 60_000, () => pick(b.changedMind)))
+    }
+    if (next === 'toolSelect') return
+  }
+  // Double-clicking a tool holds it: the same tool again, now held.
+  if (next === prev && tools.held()) {
+    talk(once('held', 60_000, () => pick(b.held)))
+    return
+  }
+  picks = [...picks.filter((at) => now - at < 5000), now]
+  // A moment's wait, so running along the toolbar gets one answer, not one per tool.
+  pending = window.setTimeout(() => {
+    if (tools.get() !== next) return
+    if (picks.length >= 4) {
+      const line = once('hopping', 2 * 60_000, () => pick(b.hopping))
+      if (line) return talk(line)
+    }
+    const lines = b.tools[next]
+    if (!lines?.length) return
+    if (!introduced.has(next) || (Math.random() < 0.25 && Date.now() - lastTalk > 30_000)) {
+      introduced.add(next)
+      talk(pick(lines))
+    }
+  }, 400)
+}
+
+function onEdit(replayed: boolean): void {
+  const doc = documentStore.get().doc
+  if (!doc) return
+  const before = count
+  count = Object.keys(doc.board.elements).length
+  if (before < 0 || !view.get().playful) return
+  const b = t.buddy
+  const now = Date.now()
+  if (replayed) {
+    rewinds = [...rewinds.filter((at) => now - at < 10_000), now]
+    if (rewinds.length >= 6) {
+      rewinds = []
+      talk(once('rewind', 2 * 60_000, () => pick(b.rewind)))
+    }
+    return
+  }
+  const delta = count - before
+  if (delta > 0) {
+    if (before === 0 && Math.random() < 0.6) return talk(once('first', 10 * 60_000, () => pick(b.first)))
+    // Still holding a tool after it made something: a streak.
+    if (MAKERS.has(tools.get()) && tools.get() === tool) {
+      streak++
+      if (STREAKS.includes(streak)) talk(fill(pick(b.streak), streak))
+    }
+  } else if (delta <= -8) {
+    const gone = -delta
+    talk(once('poof', 3 * 60_000, () => fill(pick(b.poof), gone)))
+  }
+}
+
 // ---- When ----
 
 function busy(): boolean {
@@ -327,6 +443,7 @@ export function installBuddy(brandButton: HTMLElement): void {
   window.addEventListener('pointerdown', (e) => {
     pressed = true
     input()
+    if ((e.target as Element | null)?.closest?.('.board')) usedAt = Date.now()
     // A click on the logo takes over from whatever it was doing.
     if (button.contains(e.target as Node) && acting) {
       stop()
@@ -343,9 +460,20 @@ export function installBuddy(brandButton: HTMLElement): void {
     wake()
   }, { capture: true, passive: true })
 
+  let shown: unknown = null
   documentStore.subscribe(() => {
-    if (!hasUnsavedWork(documentStore.get().doc)) dirtySince = 0
+    const doc = documentStore.get().doc
+    if (!hasUnsavedWork(doc)) dirtySince = 0
     else if (!dirtySince) dirtySince = Date.now()
+    // A board just opened is not something made; counting starts from what it holds.
+    if (doc !== shown) {
+      shown = doc
+      count = doc ? Object.keys(doc.board.elements).length : -1
+    }
+  })
+  tools.subscribe(onTool)
+  editor.subscribe((change) => {
+    if (change.content) onEdit(change.replay)
   })
   view.subscribe((s) => {
     if (s.playful) {
