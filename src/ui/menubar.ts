@@ -1,5 +1,5 @@
 import { t } from './i18n'
-import { runCommand, SHORTCUTS } from './commands'
+import { hasCommand, runCommand, SHORTCUTS } from './commands'
 import { MENUS, type MenuDef } from './menus'
 import { formatShortcut } from './shortcut'
 import { createDivider } from './widgets'
@@ -193,7 +193,16 @@ export function createMenubar(onOpenChange: (open: boolean) => void): HTMLElemen
       label.className = 'ui-menu-label'
       label.textContent = t.commands[entry.command]
       item.append(label)
-      const keys = SHORTCUTS[entry.command]
+      // Commands not built yet show greyed out, marked as coming.
+      const ready = hasCommand(entry.command)
+      if (!ready) {
+        item.setAttribute('aria-disabled', 'true')
+        const soon = document.createElement('span')
+        soon.className = 'ui-menu-shortcut'
+        soon.textContent = t.soon
+        item.append(soon)
+      }
+      const keys = ready ? SHORTCUTS[entry.command] : undefined
       if (keys) {
         const shortcut = document.createElement('span')
         shortcut.className = 'ui-menu-shortcut'
@@ -204,6 +213,7 @@ export function createMenubar(onOpenChange: (open: boolean) => void): HTMLElemen
         if (document.activeElement !== item) item.focus({ preventScroll: true })
       })
       item.addEventListener('click', () => {
+        if (!hasCommand(entry.command)) return
         close()
         runCommand(entry.command)
       })

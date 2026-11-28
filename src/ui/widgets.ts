@@ -1,5 +1,5 @@
 import { createElement, type IconNode } from 'lucide'
-import { runCommand, SHORTCUTS } from './commands'
+import { hasCommand, runCommand, SHORTCUTS } from './commands'
 import { t, type CommandId } from './i18n'
 import { formatShortcut } from './shortcut'
 
@@ -26,5 +26,11 @@ export function createIconButton(icon: IconNode, command: CommandId): HTMLButton
   button.append(createElement(icon, { 'aria-hidden': 'true' }))
   button.addEventListener('click', () => runCommand(command))
   setTooltip(button, command)
+  // Commands not built yet: greyed out, with a note in the tooltip. Checked once the page has set up.
+  queueMicrotask(() => {
+    if (hasCommand(command)) return
+    button.setAttribute('aria-disabled', 'true')
+    button.dataset.tip = `${t.commands[command]} · ${t.soon}`
+  })
   return button
 }

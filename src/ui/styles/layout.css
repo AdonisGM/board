@@ -184,6 +184,16 @@
   background: var(--ui-hover);
 }
 
+/* Not built yet: readable, but plainly not available. */
+.ui-menu-item[aria-disabled='true'] {
+  color: var(--ui-ink-muted);
+  opacity: 0.6;
+}
+
+.ui-menu-item[aria-disabled='true']:focus {
+  background: none;
+}
+
 .ui-menu--checks .ui-menu-item {
   padding-left: 6px;
 }

@@ -1,5 +1,5 @@
 import { TOOL_IDS } from '../model/tools'
-import { registerCommand, SHORTCUTS } from './commands'
+import { hasCommand, registerCommand, SHORTCUTS } from './commands'
 import { createDialog } from './dialog'
 import { t, type CommandId } from './i18n'
 import { MENUS } from './menus'
@@ -23,7 +23,7 @@ function groups(): Group[] {
     title,
     rows: ids.flatMap((id) => {
       const shortcut = SHORTCUTS[id]
-      return shortcut ? [{ label: label(id), keys: shortcutKeys(shortcut) }] : []
+      return shortcut && hasCommand(id) ? [{ label: label(id), keys: shortcutKeys(shortcut) }] : []
     }),
   })
 
