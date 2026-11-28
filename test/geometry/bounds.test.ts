@@ -25,6 +25,7 @@ describe('bounds', () => {
     if (!result.ok) throw new Error('showcase does not load')
     const { board } = result
     const section = board.elements['c-shapes']
+    if (section.type !== 'container') throw new Error('expected a section')
     expect(elementBounds(board, section)).toEqual({ x: section.x, y: section.y - 28, w: section.w, h: section.h + 28 })
     const arrow = elementBounds(board, board.elements['a-flow'])!
     expect(arrow.w).toBeGreaterThan(0)
