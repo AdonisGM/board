@@ -2,6 +2,10 @@
 
 A whiteboard that runs entirely in the browser. There is no server and no account: each board is a single `.board` file on your own device, which you open, edit and save again whenever you like. The app itself is a static site you can host anywhere.
 
+![The example board in the dark theme](docs/images/board-dark.jpg)
+
+![A selected note and its properties bar, in the light theme](docs/images/board-light.jpg)
+
 ## What it does
 
 - **Elements:** sticky notes, twelve shapes, text with light Markdown, sections that carry what is inside them, arrows (straight, curved or elbow, attached to elements, with bends), freehand pen, images, tables (merged cells, colour scales), sandboxed HTML embeds, link cards to the web or to another spot on the board, and emoji stickers that count as votes.
