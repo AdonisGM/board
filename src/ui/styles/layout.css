@@ -1,0 +1,329 @@
+/* Sits above the grain like Home's content. Only panels take pointer events,
+   so empty space still belongs to the board below. */
+.ui {
+  --ui-control: calc(var(--ui-bar) - 2px - 2 * var(--ui-panel-pad));
+  --ui-control-radius: calc(var(--ui-radius) - var(--ui-panel-pad));
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.ui-dock {
+  position: absolute;
+  display: flex;
+  gap: var(--ui-dock-gap);
+}
+
+.ui-dock--top-left {
+  top: var(--ui-gap);
+  left: var(--ui-gap);
+}
+
+.ui-dock--bottom-center {
+  bottom: var(--ui-gap);
+  left: 50%;
+  translate: -50% 0;
+}
+
+.ui-dock--bottom-right {
+  right: var(--ui-gap);
+  bottom: var(--ui-gap);
+}
+
+.ui-panel {
+  pointer-events: auto;
+  height: var(--ui-bar);
+  color: var(--ui-ink);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius);
+  box-shadow: var(--ui-shadow);
+}
+
+/* Fade out slowly after the pointer has been away for a while; light up at
+   once on hover. A dock fades as one, so hovering any of its panels lights them
+   all. Only keyboard focus keeps it lit: a clicked button keeps focus, and that
+   alone should not stop the fade. @starting-style makes the first fade after
+   load gradual too. */
+.ui-fade {
+  opacity: var(--ui-idle-opacity);
+  transition: opacity 1.2s ease 1.5s;
+}
+
+@starting-style {
+  .ui-fade {
+    opacity: 1;
+  }
+}
+
+.ui-fade:hover,
+.ui-fade:has(:focus-visible),
+.ui-fade.is-active {
+  opacity: 1;
+  transition: opacity 0.15s ease;
+}
+
+.ui-panel--brand {
+  display: grid;
+  place-items: center;
+  width: var(--ui-bar);
+}
+
+.ui-brand svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+}
+
+.ui-panel--bar {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--ui-panel-pad);
+}
+
+.ui-panel--column {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: var(--ui-bar);
+  height: auto;
+  padding: var(--ui-panel-pad) 0;
+}
+
+.ui-divider {
+  flex: none;
+  width: 1px;
+  height: 14px;
+  background: var(--ui-line-strong);
+}
+
+.ui-menubar-wrap {
+  position: relative;
+}
+
+.ui-menubar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ui-menubar-item {
+  height: var(--ui-control);
+  padding: 0 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: var(--ui-control-radius);
+  cursor: default;
+}
+
+.ui-menubar-item:hover,
+.ui-menubar-item[aria-expanded='true'] {
+  background: var(--ui-hover);
+}
+
+.ui-menubar-item:focus-visible {
+  outline: 2px solid var(--ui-ink);
+  outline-offset: -2px;
+}
+
+.ui-menu {
+  position: absolute;
+  top: calc(100% + var(--ui-panel-pad) + 1px + 6px);
+  display: flex;
+  flex-direction: column;
+  min-width: 232px;
+  padding: 5px;
+  font-size: 13px;
+  color: var(--ui-ink);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  box-shadow: var(--ui-shadow-lg);
+  transition: opacity 0.08s ease;
+}
+
+@starting-style {
+  .ui-menu {
+    opacity: 0;
+  }
+}
+
+.ui-menu:focus {
+  outline: none;
+}
+
+.ui-menu-item {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: default;
+}
+
+.ui-menu-item:focus {
+  outline: none;
+  background: var(--ui-hover);
+}
+
+.ui-menu--checks .ui-menu-item {
+  padding-left: 6px;
+}
+
+.ui-menu-check {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+}
+
+.ui-menu-check svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ui-menu-label {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.ui-menu-shortcut {
+  margin-left: 28px;
+  color: var(--ui-ink-muted);
+  white-space: nowrap;
+}
+
+.ui-menu-sep {
+  height: 1px;
+  margin: 5px 8px;
+  background: var(--ui-line);
+}
+
+.ui-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ui-toolbar .ui-divider {
+  margin: 0 4px;
+}
+
+.ui-navbar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.ui-navbar .ui-divider {
+  width: 14px;
+  height: 1px;
+  margin: 4px 0;
+}
+
+.ui-icon-btn,
+.ui-zoom-level {
+  display: grid;
+  place-items: center;
+  height: var(--ui-control);
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: var(--ui-control-radius);
+  cursor: default;
+}
+
+.ui-icon-btn {
+  width: var(--ui-control);
+}
+
+.ui-icon-btn svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.75;
+}
+
+.ui-zoom-level {
+  width: var(--ui-control);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-icon-btn:hover,
+.ui-zoom-level:hover {
+  background: var(--ui-hover);
+}
+
+/* Like Home: the selected control stands out by a solid fill, not by a hue. */
+.ui-icon-btn[aria-pressed='true'] {
+  color: var(--ui-surface);
+  background: var(--ui-ink);
+}
+
+.ui-icon-btn:focus-visible,
+.ui-zoom-level:focus-visible {
+  outline: 2px solid var(--ui-ink);
+  outline-offset: -2px;
+}
+
+/* Tooltips open above the control by default; the vertical bar in the
+   bottom-right dock opens them to the left instead. */
+[data-tip] {
+  position: relative;
+}
+
+[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  bottom: calc(100% + var(--ui-panel-pad) + 8px);
+  left: 50%;
+  translate: -50% 4px;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: pre;
+  color: var(--ui-tip-fg);
+  background: var(--ui-tip-bg);
+  border-radius: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.12s ease,
+    translate 0.12s ease;
+}
+
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after {
+  opacity: 1;
+  translate: -50% 0;
+  transition-delay: 0.4s;
+}
+
+.ui-dock--bottom-right [data-tip]::after {
+  top: 50%;
+  right: calc(100% + var(--ui-panel-pad) + 8px);
+  bottom: auto;
+  left: auto;
+  translate: 4px -50%;
+}
+
+.ui-dock--bottom-right [data-tip]:is(:hover, :focus-visible)::after {
+  translate: 0 -50%;
+}

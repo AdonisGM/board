@@ -1,0 +1,45 @@
+:root {
+  color-scheme: dark;
+
+  --bg: #141617;
+  --dot: rgba(238, 240, 242, 0.16);
+  --dot-major: rgba(238, 240, 242, 0.34);
+  --grain: 0.15;
+
+  /* Floating UI only; board elements get their own palette. */
+  --ui-surface: #1c1f21;
+  --ui-ink: #eef0f2;
+  --ui-ink-muted: #989da2;
+  --ui-line: rgba(238, 240, 242, 0.14);
+  --ui-line-strong: rgba(238, 240, 242, 0.22);
+  --ui-hover: rgba(238, 240, 242, 0.1);
+  --ui-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+  --ui-shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.5);
+  --ui-tip-bg: #eef0f2;
+  --ui-tip-fg: #141617;
+  --ui-radius: 12px;
+  --ui-gap: 16px;
+  --ui-dock-gap: 8px;
+  --ui-bar: 44px;
+  --ui-panel-pad: 5px;
+  --ui-idle-opacity: 0.35;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+
+  --bg: #f1f2f3;
+  --dot: rgba(17, 19, 21, 0.18);
+  --dot-major: rgba(17, 19, 21, 0.36);
+
+  --ui-surface: #f8f9fa;
+  --ui-ink: #111315;
+  --ui-ink-muted: #64686d;
+  --ui-line: rgba(17, 19, 21, 0.1);
+  --ui-line-strong: rgba(17, 19, 21, 0.22);
+  --ui-hover: rgba(17, 19, 21, 0.08);
+  --ui-shadow: 0 2px 8px rgba(51, 39, 42, 0.09);
+  --ui-shadow-lg: 0 12px 32px rgba(51, 39, 42, 0.16);
+  --ui-tip-bg: #111315;
+  --ui-tip-fg: #f1f2f3;
+}

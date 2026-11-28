@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#141617" />
+    <title>AdonisGM | Board</title>
+    <!-- Same icon set as Home. The browser picks one by OS color scheme; bump ?v=
+         when the logo changes, since favicons are cached by URL. -->
+    <link rel="icon" href="/favicon.ico?v=1" media="(prefers-color-scheme: light)" />
+    <link rel="icon" href="/favicon-white.ico?v=1" media="(prefers-color-scheme: dark)" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon-180.png?v=1" />
+    <!-- In dev the CSS is injected by JS a frame late, so paint the background
+         here to avoid a white flash. Keep in sync with --bg in tokens.css. -->
+    <style>
+      html { background: #141617 }
+      html[data-theme='light'] { background: #f1f2f3 }
+    </style>
+  </head>
+  <body>
+    <div class="grid" aria-hidden="true"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
