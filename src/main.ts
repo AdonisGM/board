@@ -15,6 +15,7 @@ import { currentBounds, documentStore, markDirty, newBoardDocument, noteChange, 
 import { TOOL_IDS, tools } from './model/tools'
 import { registerEditCommands } from './edit/commands'
 import { installBoardContext } from './edit/context'
+import { registerExportCommands } from './edit/export'
 import { installCreateTools } from './edit/create-tool'
 import { mountOverlay } from './edit/overlay'
 import { installSelectTool } from './edit/select-tool'
@@ -50,6 +51,7 @@ registerCommand('centerView', () => camera.centerOn(currentBounds()))
 registerCommand('goBack', () => camera.back())
 registerCommand('open', () => void pickAndOpen())
 registerCommand('import', () => void pickAndOpen('import'))
+registerExportCommands()
 registerCommand('openExample', () => void openExample())
 registerCommand('save', () => void save())
 registerCommand('saveAs', () => void saveAs())
