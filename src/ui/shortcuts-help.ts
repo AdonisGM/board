@@ -44,6 +44,9 @@ function groups(): Group[] {
   const editing: Group = {
     title: h.editing,
     rows: [
+      { label: h.keepTool, text: h.doubleClickTool },
+      { label: h.leaveTool, keys: ['Esc'], text: h.escOrRight },
+      { label: h.contextMenu, text: h.rightClick },
       { label: h.addToSelection, keys: [shift], text: `+ ${h.click}` },
       { label: h.selectArea, text: h.dragEmpty },
       { label: h.moveGrid, keys: [shift], text: `+ ${h.drag}` },

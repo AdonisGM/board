@@ -59,6 +59,8 @@ function gridded(p: Point, free: boolean): Point {
 // editText takes over the open transaction and returns true, or returns false and leaves it to the caller.
 export type CreateHooks = {
   editText(id: string, tx: Transaction): boolean
+  // Opens an existing element's text, for the Text tool clicked on text that is already there.
+  editExisting(id: string): void
   setTarget(id: string | null): void
   measure(id: string): { w: number; h: number } | null
 }
@@ -91,6 +93,16 @@ export function installCreateTools(board: HTMLElement, hooks: CreateHooks): Crea
     e.preventDefault()
     board.setPointerCapture(e.pointerId)
     const p = toWorld(e.clientX, e.clientY)
+    // The Text tool on existing text edits that text, as in other drawing apps.
+    if (tool === 'toolText') {
+      const texts = pageOrder(doc.board, pageId).filter((id) => doc.board.elements[id]?.type === 'text')
+      const hit = hitTest(doc.board, texts, p, 4 / camera.get().z)
+      if (hit) {
+        tools.done()
+        hooks.editExisting(hit)
+        return
+      }
+    }
     drag = { tool, start: p, tx: editor.begin('Create'), id: null, moved: false }
     if (tool === 'toolPen') {
       drag.points = [p.x, p.y]
@@ -219,7 +231,7 @@ export function installCreateTools(board: HTMLElement, hooks: CreateHooks): Crea
     } else if (current.tool !== 'toolArrow') {
       reparent(current.tx, [current.id], pageId)
     }
-    if (current.tool !== 'toolPen') tools.set('toolSelect')
+    if (current.tool !== 'toolPen') tools.done()
     const withText = current.tool === 'toolNote' || current.tool === 'toolShape' || current.tool === 'toolText' || current.tool === 'toolSection'
     // The new element and its first text become one undo step.
     if (withText && hooks.editText(current.id, current.tx)) return
@@ -250,7 +262,7 @@ export function installCreateTools(board: HTMLElement, hooks: CreateHooks): Crea
       })
       return
     }
-    tools.set('toolSelect')
+    tools.done()
     if (tool === 'toolTable') {
       const tx = editor.begin('Create')
       const id = newId(doc.board, 'tbl')

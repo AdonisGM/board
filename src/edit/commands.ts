@@ -1,4 +1,5 @@
 import { camera } from '../model/camera'
+import { tools } from '../model/tools'
 import { documentStore, elementBounds } from '../model/document'
 import { editor } from '../model/editor'
 import { registerCommand } from '../ui/commands'
@@ -237,6 +238,9 @@ export function registerEditCommands(text: TextEditor): void {
     if (arrows[e.key] && selection.get().size) {
       e.preventDefault()
       nudge(arrows[e.key][0], arrows[e.key][1], e.shiftKey)
+    } else if (e.key === 'Escape' && tools.get() !== 'toolSelect' && tools.get() !== 'toolHand') {
+      // Escape puts a drawing tool down, as in other drawing apps.
+      tools.set('toolSelect')
     } else if (e.key === 'Escape' && selection.get().size && !text.active()) {
       selection.clear()
     } else if (e.key === 'Enter' && selection.get().size === 1) {

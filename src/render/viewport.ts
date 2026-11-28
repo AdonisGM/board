@@ -12,6 +12,9 @@ type GestureEvent = UIEvent & { scale: number; clientX: number; clientY: number 
 
 export type Viewport = { board: HTMLElement; world: HTMLElement; setGridVisible(visible: boolean): void }
 
+// Sent on the board element as 'board-context' for a right-click that did not pan.
+export type BoardContext = { x: number; y: number }
+
 export function mountViewport(root: HTMLElement): Viewport {
   const board = document.createElement('div')
   board.className = 'board'
@@ -116,6 +119,7 @@ function installGestures(board: HTMLElement): void {
   let spaceHeld = false
   let safariGesture: number | null = null
 
+  let secondary: number | null = null
   const pinchState = () => {
     const [a, b] = [...pointers.values()]
     return { mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) }
@@ -133,6 +137,7 @@ function installGestures(board: HTMLElement): void {
     e.preventDefault()
     board.setPointerCapture(e.pointerId)
     if (pointers.size === 0) travel = 0
+    secondary = e.button === 2 && e.pointerType !== 'touch' ? e.pointerId : null
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
     pinch = pointers.size >= 2 ? pinchState() : null
     board.classList.add('is-panning')
@@ -159,6 +164,11 @@ function installGestures(board: HTMLElement): void {
     if (pointers.size === 0) {
       board.classList.remove('is-panning')
       suppressClick = travel > 4
+      // A right press that did not pan is a right-click: the editor answers it (a menu, or leaving a drawing tool).
+      if (e.pointerId === secondary && travel <= 4 && e.type === 'pointerup') {
+        board.dispatchEvent(new CustomEvent<BoardContext>('board-context', { detail: { x: e.clientX, y: e.clientY } }))
+      }
+      secondary = null
     }
   }
 

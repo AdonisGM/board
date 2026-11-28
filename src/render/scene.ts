@@ -17,6 +17,8 @@ export type Scene = {
   setEditing(id: string | null): void
   // The drawn size of an element's content, in world units, for elements that size to their text.
   measure(id: string): { w: number; h: number } | null
+  // Whether anything on screen lies within this world rectangle.
+  covers(rect: Rect): boolean
 }
 
 // Only elements near the viewport are in the DOM. Bounds are kept per element
@@ -174,6 +176,13 @@ export function mountScene(world: HTMLElement, onEmbedSave: (el: HtmlElement, st
       if (editing) nodes.get(editing)?.classList.remove('is-editing')
       editing = id
       if (id) nodes.get(id)?.classList.add('is-editing')
+    },
+    covers(rect) {
+      for (const id of mounted) {
+        const b = bounds.get(id)
+        if (b && intersects(b, rect)) return true
+      }
+      return false
     },
     measure(id) {
       const node = nodes.get(id)

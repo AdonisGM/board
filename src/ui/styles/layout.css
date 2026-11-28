@@ -50,20 +50,19 @@
   box-shadow: var(--ui-shadow);
 }
 
-/* Fade out slowly after the pointer has been away for a while; light up at
-   once on hover. A dock fades as one, so hovering any of its panels lights them
-   all. Only keyboard focus keeps it lit: a clicked button keeps focus, and that
-   alone should not stop the fade. @starting-style makes the first fade after
-   load gradual too. */
+/* A dock dims only while part of the board lies beneath it (data-covered, set
+   by fade.ts), and only after a moment; over empty space it stays lit. It
+   lights up at once on hover. A dock fades as one, so hovering any of its panels
+   lights them all. Only keyboard focus keeps it lit: a clicked button keeps
+   focus, and that alone should not stop the fade. */
 .ui-fade {
-  opacity: var(--ui-idle-opacity);
-  transition: opacity 1.2s ease 1.5s;
+  opacity: 1;
+  transition: opacity 0.4s ease;
 }
 
-@starting-style {
-  .ui-fade {
-    opacity: 1;
-  }
+.ui-fade[data-covered='true'] {
+  opacity: var(--ui-idle-opacity);
+  transition: opacity 1.2s ease 2.5s;
 }
 
 .ui-fade:hover,
@@ -641,4 +640,28 @@
   .ui.is-party .ui-dock {
     animation: none;
   }
+}
+
+/* The right-click menu: a menu bar menu, placed at the pointer. */
+.ui-board-menu {
+  position: fixed;
+  top: auto;
+  z-index: 40;
+  pointer-events: auto;
+}
+
+/* A held tool stays picked after it draws; a small dot says so. */
+.ui-icon-btn.is-held {
+  position: relative;
+}
+
+.ui-icon-btn.is-held::before {
+  content: '';
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 5px;
+  height: 5px;
+  background: var(--ui-surface);
+  border-radius: 50%;
 }

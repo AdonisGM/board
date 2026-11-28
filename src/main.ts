@@ -14,6 +14,7 @@ import { camera } from './model/camera'
 import { currentBounds, documentStore, markDirty, newBoardDocument, noteChange, openDocument, pagesChanged, showPage } from './model/document'
 import { TOOL_IDS, tools } from './model/tools'
 import { registerEditCommands } from './edit/commands'
+import { installBoardContext } from './edit/context'
 import { installCreateTools } from './edit/create-tool'
 import { mountOverlay } from './edit/overlay'
 import { installSelectTool } from './edit/select-tool'
@@ -35,6 +36,7 @@ import { registerFileFormat } from './ui/file-format'
 import { t } from './ui/i18n'
 import { installKeyboard } from './ui/keyboard'
 import { mountLayout } from './ui/layout'
+import { installPanelFading } from './ui/fade'
 import { installLinks, setFlash } from './ui/links'
 import { registerShortcutsHelp } from './ui/shortcuts-help'
 import { registerViewCommands, view } from './ui/view-settings'
@@ -83,8 +85,10 @@ installSelectTool(viewport.board, overlay, {
   measure: scene.measure,
   beginArrow: (id, e) => createTools.beginArrow(id, e),
 })
+installBoardContext(viewport.board)
 const createTools = installCreateTools(viewport.board, {
   editText: (id, tx) => textEditor.start(id, tx),
+  editExisting: (id) => textEditor.start(id),
   setTarget: overlay.setTarget,
   measure: scene.measure,
 })
@@ -120,6 +124,7 @@ mountLayout(document.body, {
   createProperties: (onVisible) => createPropertiesBar(scene.measure, onVisible),
 })
 installDrop(document.body)
+installPanelFading(scene.covers)
 documentStore.subscribe(() => {
   const title = documentStore.get().doc?.board.meta.title
   document.title = title ? `${title} · AdonisGM | Board` : 'AdonisGM | Board'
