@@ -665,3 +665,10 @@
   background: var(--ui-surface);
   border-radius: 50%;
 }
+
+/* The dock under the pointer (or keyboard focus) comes to the front, so its
+   tooltips show over its neighbours — the toolbar's over the properties bar. */
+.ui-dock:hover,
+.ui-dock:has(:focus-visible) {
+  z-index: 10;
+}
