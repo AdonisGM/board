@@ -23,7 +23,8 @@ The first public release.
 
 - Sticky notes, twelve shapes, text with light Markdown, sections, arrows (straight, curved, elbow; attached or free; bends; labels), freehand pen with pressure, images, tables (cell picking, rows and columns, merged cells, colour scales, column widths), sandboxed HTML embeds, link cards, emoji stickers that count as votes.
 - Select, marquee, move, resize, rotate, group, lock, layer order, undo and redo.
-- Snapping to other elements' edges, centres and spacing as you move; Shift for the grid, Alt for none, ⌘ (Ctrl) to keep proportions, Shift to draw squares.
+- Snapping to other elements' edges, centres and spacing as you move and resize; Shift for the grid, Alt for none, ⌘ (Ctrl) to keep proportions, Shift to draw squares.
+- A click selects a whole group; a second click picks the one element inside it.
 - Arrows on one side of an element spread out instead of meeting in one point.
 - A properties bar for the selection or the tool in hand; a right-click menu; a shortcut for every tool; double-click a tool to keep it.
 - Copy, cut, paste and duplicate; pasting lands where the pointer is, or beside the original right after copying; right-click › Paste lands where the menu opened.

@@ -100,3 +100,22 @@ test('resizing snaps an edge to another element, and not with Shift (grid) held'
   await page.keyboard.up('Shift')
   expect(await app.el('a')).toMatchObject({ x: 100, w: 308 })
 })
+
+test('a click selects a group; another picks one element of it', async ({ app, page }) => {
+  await app.board([shape('a', 100, 100, { groups: ['g'] }), shape('b', 300, 100, { groups: ['g'] }), shape('c', 600, 100)])
+  const a = await app.centre('a')
+  const b = await app.centre('b')
+  await page.mouse.click(a.x, a.y)
+  expect((await app.selection()).sort()).toEqual(['a', 'b'])
+  await page.mouse.click(a.x, a.y)
+  expect(await app.selection()).toEqual(['a'])
+  // Inside the group, a press on a sibling takes just that one, and a drag moves only it.
+  await app.drag(b, { x: 0, y: 100 })
+  expect(await app.selection()).toEqual(['b'])
+  expect(await app.el('a')).toMatchObject({ x: 100, y: 100 })
+  expect((await app.el('b')).y).toBeGreaterThan(150)
+  // Out of the group and back: the whole group again.
+  await page.mouse.click(900, 600)
+  await page.mouse.click(a.x, a.y)
+  expect((await app.selection()).sort()).toEqual(['a', 'b'])
+})

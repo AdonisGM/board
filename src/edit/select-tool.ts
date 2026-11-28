@@ -17,7 +17,8 @@ const SNAP_PX = 6
 const MIN_SIZE = 8
 
 type Drag =
-  | { kind: 'pending'; start: Point; screen: Point; hit: string | null; shift: boolean; deselect?: string[] }
+  // `again`: the press was on a group that was already selected (a click then picks the one element).
+  | { kind: 'pending'; start: Point; screen: Point; hit: string | null; shift: boolean; deselect?: string[]; again?: boolean }
   | { kind: 'move'; start: Point; tx: Transaction; applied: Point; startBox: Rect; targets: { xs: number[]; ys: number[]; boxes: Rect[] } }
   | { kind: 'marquee'; start: Point; base: string[] }
   | { kind: 'resize'; handle: Handle; tx: Transaction; frame: Frame; originals: Map<string, Element>; targets: Targets }
@@ -387,9 +388,18 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
     }
     // Shift on something already selected removes it only if the press turns out to be a click,
     // so Shift can also be held from the start of a drag along the grid.
+    // A press on a grouped element takes its whole group; a click on it once the
+    // group is selected takes the one element (see finish). Inside a group (one of
+    // its elements alone selected), a press takes the one element pressed.
+    // (⌘-click is not used to reach in: it opens an element's link.)
     let deselect: string[] | undefined
+    let again = false
     if (hit) {
-      const mates = groupMates(doc.board, hit)
+      const group = groupMates(doc.board, hit)
+      const chosen = selection.ids()
+      const inside = group.length > 1 && chosen.length === 1 && chosen[0] !== hit && group.includes(chosen[0])
+      const mates = inside ? [hit] : group
+      again = group.length > 1 && chosen.length === group.length && group.every((id) => selection.has(id))
       if (e.shiftKey) {
         if (selection.has(hit)) deselect = mates
         else selection.add(mates)
@@ -397,7 +407,7 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
     } else if (!e.shiftKey) {
       selection.clear()
     }
-    drag = { kind: 'pending', start: p, screen: { x: e.clientX, y: e.clientY }, hit, shift: e.shiftKey, deselect }
+    drag = { kind: 'pending', start: p, screen: { x: e.clientX, y: e.clientY }, hit, shift: e.shiftKey, deselect, again }
   })
 
   board.addEventListener('pointermove', (e) => {
@@ -514,10 +524,12 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
     const { pageId, doc } = documentStore.get()
     if (current.kind === 'pending') {
       if (!cancel && current.deselect) selection.remove(current.deselect)
-      // A plain click on one member of a multi-selection narrows the selection to it.
+      // A plain click on one member of a multi-selection narrows the selection to it:
+      // to its group, or, when that group was already selected, to the element itself.
       if (!cancel && current.hit && !current.shift && selection.get().size > 1 && doc) {
         const mates = groupMates(doc.board, current.hit)
         if (mates.length < selection.get().size) selection.set(mates)
+        else if (current.again) selection.set([current.hit])
       }
       return
     }

@@ -48,6 +48,7 @@ function groups(): Group[] {
       { label: h.leaveTool, keys: ['Esc'], text: h.escOrRight },
       { label: h.contextMenu, text: h.rightClick },
       { label: h.addToSelection, keys: [shift], text: `+ ${h.click}` },
+      { label: h.selectInGroup, text: h.clickAgain },
       { label: h.selectArea, text: h.dragEmpty },
       { label: h.moveGrid, keys: [shift], text: `+ ${h.drag}` },
       { label: h.moveFree, keys: [alt], text: `+ ${h.drag}` },
