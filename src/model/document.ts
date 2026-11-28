@@ -1,6 +1,6 @@
 import type { Board, Element } from '../format/types'
 import { SECTION_TITLE_BAND, rotatedBounds, union, type Rect } from '../geometry/bounds'
-import { routeArrow } from '../geometry/arrow-route'
+import { routeOnBoard } from './arrow-slots'
 import { camera, type Camera } from './camera'
 import { editor, type Change } from './editor'
 
@@ -46,11 +46,7 @@ export function elementBox(el: Element): Rect | null {
 // Everything an element draws, in world units: rotation, a section's title band and an arrow's route.
 export function elementBounds(board: Board, el: Element): Rect | null {
   if (el.type === 'arrow') {
-    const route = routeArrow(el, (id) => {
-      const target = board.elements[id]
-      return target ? elementBox(target) : null
-    })
-    return route?.bounds ?? null
+    return routeOnBoard(board, el)?.bounds ?? null
   }
   const box = { x: el.x, y: el.y, w: el.w, h: el.h }
   if (el.type === 'container') return { ...box, y: box.y - SECTION_TITLE_BAND, h: box.h + SECTION_TITLE_BAND }

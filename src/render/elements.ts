@@ -15,11 +15,11 @@ import type {
   TextElement,
 } from '../format/types'
 import { hrefKind } from '../format/links'
-import { routeArrow, type ArrowPath } from '../geometry/arrow-route'
+import type { ArrowPath } from '../geometry/arrow-route'
+import { routeOnBoard } from '../model/arrow-slots'
 import type { Point } from '../geometry/bounds'
 import { labelInsets, shapePath } from '../geometry/shapes'
 import { strokePieces } from '../geometry/stroke'
-import { elementBox } from '../model/document'
 import { t } from '../ui/i18n'
 import { assetUrl } from './assets'
 import { createEmbed } from './embed'
@@ -144,10 +144,7 @@ function head(kind: string, at: Point, dir: Point, width: number): SVGElement | 
 }
 
 export function arrowRoute(board: Board, el: ArrowElement): ArrowPath | null {
-  return routeArrow(el, (id) => {
-    const target = board.elements[id]
-    return target ? elementBox(target) : null
-  })
+  return routeOnBoard(board, el)
 }
 
 function arrow(el: ArrowElement, ctx: RenderContext): HTMLElement | null {

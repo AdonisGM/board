@@ -62,10 +62,13 @@ function resolve(end: string | [number, number], box: (id: string) => Rect | nul
 
 const isRect = (v: Rect | Point): v is Rect => 'w' in v
 
-function endOf(target: Rect | Point, side: Side | 'auto' | undefined, toward: Point): End {
+// `offset` moves the end along its side from the middle, so several arrows on one side do not meet in one point.
+function endOf(target: Rect | Point, side: Side | 'auto' | undefined, toward: Point, offset = 0): End {
   if (!isRect(target)) return { point: target, normal: null }
   const s = side && side !== 'auto' ? side : autoSide(target, toward)
-  return { point: sideAnchor(target, s), normal: NORMALS[s] }
+  const at = sideAnchor(target, s)
+  const point = s === 'left' || s === 'right' ? { x: at.x, y: at.y + offset } : { x: at.x + offset, y: at.y }
+  return { point, normal: NORMALS[s] }
 }
 
 const add = (a: Point, b: Point, k = 1): Point => ({ x: a.x + b.x * k, y: a.y + b.y * k })
@@ -75,9 +78,42 @@ const unit = (from: Point, to: Point): Point => {
 }
 const same = (a: Point, b: Point) => Math.abs(a.x - b.x) < 0.01 && Math.abs(a.y - b.y) < 0.01
 
+// The plain right-angle path between two sides when there are no bends: one
+// corner when it lies ahead of both ends; two, halfway across the gap, between
+// sides that face each other; or around the outside when both point the same way.
+function directElbow(start: End, end: End): Point[] | null {
+  if (!start.normal || !end.normal) return null
+  const s = start.point
+  const e = end.point
+  const ns = start.normal
+  const ne = end.normal
+  const across = (a: Point) => (ns.y === 0 ? a.x : a.y)
+  const along = (a: Point) => (ns.y === 0 ? a.y : a.x)
+  const at = (u: number, v: number): Point => (ns.y === 0 ? { x: u, y: v } : { x: v, y: u })
+  const sign = ns.x + ns.y
+  if ((ns.y === 0) === (ne.y === 0)) {
+    // Sides that face each other, with room for both stubs between them.
+    if (sign === -(ne.x + ne.y) && (across(e) - across(s)) * sign >= 2 * STUB) {
+      if (Math.abs(along(e) - along(s)) < 0.5) return [s, e]
+      const mid = (across(s) + across(e)) / 2
+      return [s, at(mid, along(s)), at(mid, along(e)), e]
+    }
+    if (sign === ne.x + ne.y) {
+      const out = sign > 0 ? Math.max(across(s), across(e)) + STUB : Math.min(across(s), across(e)) - STUB
+      return [s, at(out, along(s)), at(out, along(e)), e]
+    }
+    return null
+  }
+  const corner = ns.y === 0 ? { x: e.x, y: s.y } : { x: s.x, y: e.y }
+  const ahead = (p: Point, n: Point) => (corner.x - p.x) * n.x + (corner.y - p.y) * n.y > 0
+  return ahead(s, ns) && ahead(e, ne) ? [s, corner, e] : null
+}
+
 // Right-angle path: leave and enter each box straight out of its side, pass
 // through every bend, and turn corners alternately so segments stay orthogonal.
 function elbowPoints(start: End, end: End, bends: Point[]): Point[] {
+  const direct = bends.length ? null : directElbow(start, end)
+  if (direct) return direct
   const waypoints = [start.point]
   if (start.normal) waypoints.push(add(start.point, start.normal, STUB))
   waypoints.push(...bends)
@@ -127,15 +163,16 @@ function bezier(p0: Point, c1: Point, c2: Point, p1: Point, t: number): Point {
   }
 }
 
-export function routeArrow(arrow: ArrowInput, box: (id: string) => Rect | null): ArrowPath | null {
+// `offsets` moves each end along its side (see arrow-slots.ts).
+export function routeArrow(arrow: ArrowInput, box: (id: string) => Rect | null, offsets: { from?: number; to?: number } = {}): ArrowPath | null {
   const fromTarget = resolve(arrow.from, box)
   const toTarget = resolve(arrow.to, box)
   if (!fromTarget || !toTarget) return null
   const bends = (arrow.bends ?? []).map(([x, y]) => ({ x, y }))
   const fromCenter = isRect(fromTarget) ? center(fromTarget) : fromTarget
   const toCenter = isRect(toTarget) ? center(toTarget) : toTarget
-  const start = endOf(fromTarget, arrow.fromSide, bends[0] ?? toCenter)
-  const end = endOf(toTarget, arrow.toSide, bends[bends.length - 1] ?? fromCenter)
+  const start = endOf(fromTarget, arrow.fromSide, bends[0] ?? toCenter, offsets.from)
+  const end = endOf(toTarget, arrow.toSide, bends[bends.length - 1] ?? fromCenter, offsets.to)
   const route = arrow.route ?? 'elbow'
 
   if (route === 'curve') {

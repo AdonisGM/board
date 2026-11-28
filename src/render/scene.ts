@@ -2,6 +2,7 @@ import type { Element, HtmlElement } from '../format/types'
 import { inflate, intersects, type Rect } from '../geometry/bounds'
 import { camera } from '../model/camera'
 import { documentStore, elementBounds } from '../model/document'
+import { arrowsAt } from '../model/arrow-slots'
 import { editor, type Change } from '../model/editor'
 import { onLocaleChange } from '../ui/i18n'
 import { drawnSizes } from './drawn'
@@ -138,9 +139,19 @@ export function mountScene(world: HTMLElement, onEmbedSave: (el: HtmlElement, st
     if (!doc || !pageId || !ctx || (!change.ids.size && !change.pages.size)) return
     const board = doc.board
     const affected = new Set(change.ids)
-    for (const el of Object.values(board.elements)) {
-      if (el.type !== 'arrow') continue
-      if ((typeof el.from === 'string' && change.ids.has(el.from)) || (typeof el.to === 'string' && change.ids.has(el.to))) affected.add(el.id)
+    // Arrows attached to what changed, and the arrows beside them on the same
+    // elements: those are spread out together, so a move can shift them all.
+    const moved = new Set<string>()
+    for (const id of change.ids) {
+      const el = board.elements[id]
+      if (el?.type === 'arrow') moved.add(id)
+      for (const a of arrowsAt(board, id)) moved.add(a.id)
+    }
+    for (const id of moved) {
+      affected.add(id)
+      const a = board.elements[id]
+      if (a?.type !== 'arrow') continue
+      for (const end of [a.from, a.to]) if (typeof end === 'string') for (const near of arrowsAt(board, end)) affected.add(near.id)
     }
     const page = board.pages.find((p) => p.id === pageId)
     if (!page) return

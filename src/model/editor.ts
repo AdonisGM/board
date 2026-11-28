@@ -1,4 +1,5 @@
 import type { Asset, Board, Comment, Element, Meta, Page } from '../format/types'
+import { boardChanged } from './arrow-slots'
 
 // Every change to a board goes through a transaction. A transaction remembers
 // the state of everything it touches before the first change and after the
@@ -311,6 +312,8 @@ export class Editor {
   }
 
   private emit(change: Change): void {
+    // Before anyone redraws: arrows may have come, gone or moved their ends.
+    boardChanged()
     for (const fn of this.listeners) fn(change)
   }
 }

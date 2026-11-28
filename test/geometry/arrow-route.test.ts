@@ -29,6 +29,24 @@ describe('arrow routing', () => {
     expect(route.endDir).toEqual({ x: 0, y: 1 })
   })
 
+  it('turns halfway across the gap between sides that face each other', () => {
+    const route = routeArrow({ from: 'a', to: 'b', fromSide: 'right', toSide: 'left' }, box)!
+    expect(points(route.d)).toEqual([
+      [100, 30],
+      [200, 30],
+      [200, 230],
+      [300, 230],
+    ])
+    // The label sits in the middle of the upright part.
+    expect(route.label).toEqual({ x: 200, y: 130 })
+  })
+
+  it('moves an end along its side by an offset', () => {
+    const route = routeArrow({ from: 'a', to: 'b', fromSide: 'right', toSide: 'left' }, box, { from: -12, to: 24 })!
+    expect(route.start).toEqual({ x: 100, y: 18 })
+    expect(route.end).toEqual({ x: 300, y: 254 })
+  })
+
   it('passes through every bend', () => {
     const route = routeArrow({ from: 'a', to: 'b', bends: [[200, 120]] }, box)!
     expect(points(route.d)).toContainEqual([200, 120])

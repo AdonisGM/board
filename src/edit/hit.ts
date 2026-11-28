@@ -1,7 +1,7 @@
 import type { Board, Element } from '../format/types'
-import { routeArrow } from '../geometry/arrow-route'
+import { routeOnBoard } from '../model/arrow-slots'
 import { rotatedBounds, SECTION_TITLE_BAND, type Point, type Rect } from '../geometry/bounds'
-import { elementBounds, elementBox } from '../model/document'
+import { elementBounds } from '../model/document'
 import { drawnSize } from '../render/drawn'
 
 // Hit testing in world coordinates, top-most element first.
@@ -26,10 +26,7 @@ function distanceToSegment(p: Point, a: Point, b: Point): number {
 
 export function arrowPoints(board: Board, el: Extract<Element, { type: 'arrow' }>): Point[] {
   return (
-    routeArrow(el, (id) => {
-      const t = board.elements[id]
-      return t ? elementBox(t) : null
-    })?.points ?? []
+    routeOnBoard(board, el)?.points ?? []
   )
 }
 
