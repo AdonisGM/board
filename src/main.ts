@@ -17,6 +17,7 @@ import { registerEditCommands } from './edit/commands'
 import { installCreateTools } from './edit/create-tool'
 import { mountOverlay } from './edit/overlay'
 import { installSelectTool } from './edit/select-tool'
+import { pickImages, setMeasure } from './edit/insert'
 import { mountTextEditor } from './edit/text-editor'
 import { editor } from './model/editor'
 import { mountScene } from './render/scene'
@@ -75,9 +76,21 @@ viewport.setGridVisible(view.get().grid)
 setFlash(scene.flash)
 const overlay = mountOverlay(viewport.board)
 const textEditor = mountTextEditor(viewport.board, scene)
-installSelectTool(viewport.board, overlay, (id) => textEditor.start(id), scene.measure)
-installCreateTools(viewport.board, { editText: (id, tx) => textEditor.start(id, tx) })
+installSelectTool(viewport.board, overlay, {
+  editText: (id) => textEditor.start(id),
+  measure: scene.measure,
+  beginArrow: (id, e) => createTools.beginArrow(id, e),
+})
+const createTools = installCreateTools(viewport.board, { editText: (id, tx) => textEditor.start(id, tx), setTarget: overlay.setTarget })
 registerEditCommands(textEditor)
+setMeasure(scene.measure)
+// The Image tool asks for files straight away; the click or key that chose it allows the picker.
+tools.subscribe((tool) => {
+  if (tool !== 'toolImage') return
+  const doc = documentStore.get().doc
+  if (doc && !doc.readOnly) pickImages()
+  else tools.set('toolSelect')
+})
 
 // The editor works on the open board; undo returns to the page a change was made on.
 let editing: unknown = null

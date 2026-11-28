@@ -9,7 +9,7 @@ import { selection } from './selection'
 // Selection outlines, handles, the marquee and snap guides, drawn in screen space
 // so their size does not change with zoom. Only the handles take pointer events.
 
-export type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate'
+export type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate' | 'connect'
 export type Guide = { x1: number; y1: number; x2: number; y2: number }
 
 // The box the handles sit on, in world units, rotated by `rotation` degrees around its centre.
@@ -17,7 +17,7 @@ export type Frame = { x: number; y: number; w: number; h: number; rotation: numb
 
 const SVG = 'http://www.w3.org/2000/svg'
 const HANDLES: Handle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']
-const HANDLE_POS: Record<Exclude<Handle, 'rotate'>, [number, number]> = {
+const HANDLE_POS: Record<Exclude<Handle, 'rotate' | 'connect'>, [number, number]> = {
   nw: [0, 0],
   n: [0.5, 0],
   ne: [1, 0],
@@ -29,11 +29,19 @@ const HANDLE_POS: Record<Exclude<Handle, 'rotate'>, [number, number]> = {
 }
 const CURSORS = ['ns-resize', 'nesw-resize', 'ew-resize', 'nwse-resize']
 
+// Arrows start from these elements' connection points.
+export const connectable = (el: Element) => el.type !== 'arrow' && el.type !== 'stroke' && el.type !== 'sticker'
+
+const CONNECT_GAP = 16
+
 export type Overlay = {
   frame(): Frame | null
+  hover(): string | null
   setMarquee(rect: Rect | null): void
   setGuides(guides: Guide[]): void
   setHover(id: string | null): void
+  // The element an arrow being drawn would attach to: outlined, without connection points.
+  setTarget(id: string | null): void
   setHidden(hidden: boolean): void
   render(): void
 }
@@ -70,6 +78,7 @@ export function mountOverlay(board: HTMLElement): Overlay {
   let marquee: Rect | null = null
   let guides: Guide[] = []
   let hover: string | null = null
+  let target: string | null = null
   let hidden = false
   let frame = 0
 
@@ -104,8 +113,9 @@ export function mountOverlay(board: HTMLElement): Overlay {
     const board = doc.board
     const ids = selection.ids().filter((id) => board.elements[id])
 
-    if (hover && !selection.has(hover) && board.elements[hover]) {
-      const node = outline(board.elements[hover], 'ov-hover')
+    for (const id of new Set([hover, target])) {
+      if (!id || selection.has(id) || !board.elements[id]) continue
+      const node = outline(board.elements[id], 'ov-hover')
       if (node) root.append(node)
     }
     if (ids.length > 1 || (ids.length === 1 && board.elements[ids[0]].type === 'arrow')) {
@@ -125,20 +135,40 @@ export function mountOverlay(board: HTMLElement): Overlay {
         const sticker = f.single?.type === 'sticker'
         for (const h of HANDLES) {
           if (sticker && h.length === 1) continue
-          const [u, v] = HANDLE_POS[h as Exclude<Handle, 'rotate'>]
+          const [u, v] = HANDLE_POS[h as Exclude<Handle, 'rotate' | 'connect'>]
           const p = toScreen(corner(u, v))
           // Pick a resize cursor that matches the handle's direction after rotation.
           const angle = (((Math.atan2(v - 0.5, u - 0.5) * 180) / Math.PI + f.rotation + 360 + 22.5) % 180) / 45
           root.append(svg('rect', { x: p.x - 4.5, y: p.y - 4.5, width: 9, height: 9, rx: 2, class: 'ov-handle', 'data-handle': h, style: `cursor:${CURSORS[(Math.floor(angle) + 2) % 4]}` }))
         }
         if (f.single && f.single.type !== 'container') {
-          const top = toScreen(corner(0.5, 0))
+          // The rotate handle sits off the top-right corner, clear of the connection points.
+          const tip = toScreen(corner(1, 0))
           const centre = toScreen(c)
-          const len = Math.hypot(top.x - centre.x, top.y - centre.y) || 1
-          const p = { x: top.x + ((top.x - centre.x) / len) * 22, y: top.y + ((top.y - centre.y) / len) * 22 }
-          root.append(svg('line', { x1: top.x, y1: top.y, x2: p.x, y2: p.y, class: 'ov-stem' }))
+          const len = Math.hypot(tip.x - centre.x, tip.y - centre.y) || 1
+          const p = { x: tip.x + ((tip.x - centre.x) / len) * 18, y: tip.y + ((tip.y - centre.y) / len) * 18 }
           root.append(svg('circle', { cx: p.x, cy: p.y, r: 5.5, class: 'ov-handle ov-rotate', 'data-handle': 'rotate' }))
         }
+      }
+    }
+
+    // Connection points on the element under the pointer: drag one to draw an arrow from it.
+    const over = hover ? board.elements[hover] : null
+    if (over && !doc.readOnly && connectable(over)) {
+      const top = over.type === 'container' ? over.y - SECTION_TITLE_BAND : over.y
+      const c = { x: over.x + over.w / 2, y: over.y + over.h / 2 }
+      const sides: [number, number, number, number][] = [
+        [over.x + over.w / 2, top, 0, -1],
+        [over.x + over.w, over.y + over.h / 2, 1, 0],
+        [over.x + over.w / 2, over.y + over.h, 0, 1],
+        [over.x, over.y + over.h / 2, -1, 0],
+      ]
+      for (const [x, y, nx, ny] of sides) {
+        const p = toScreen(rotatePoint({ x, y }, c, over.rotation ?? 0))
+        const n = rotatePoint({ x: nx, y: ny }, { x: 0, y: 0 }, over.rotation ?? 0)
+        root.append(
+          svg('circle', { cx: p.x + n.x * CONNECT_GAP, cy: p.y + n.y * CONNECT_GAP, r: 5, class: 'ov-handle ov-connect', 'data-handle': 'connect', 'data-id': over.id }),
+        )
       }
     }
 
@@ -164,6 +194,7 @@ export function mountOverlay(board: HTMLElement): Overlay {
 
   return {
     frame: () => selectionFrame(selection.ids()),
+    hover: () => hover,
     setMarquee(r) {
       marquee = r
       schedule()
@@ -175,6 +206,11 @@ export function mountOverlay(board: HTMLElement): Overlay {
     setHover(id) {
       if (id === hover) return
       hover = id
+      schedule()
+    },
+    setTarget(id) {
+      if (id === target) return
+      target = id
       schedule()
     },
     setHidden(h) {

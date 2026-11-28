@@ -82,6 +82,18 @@ polyline.ov-hover {
   cursor: grab;
 }
 
+.ov-connect {
+  fill: var(--el-accent);
+  stroke: var(--el-surface);
+  stroke-width: 2;
+  cursor: crosshair;
+  opacity: 0.85;
+}
+
+.ov-connect:hover {
+  opacity: 1;
+}
+
 .ov-stem {
   stroke: var(--el-accent);
   stroke-width: 1;

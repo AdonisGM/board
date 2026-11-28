@@ -24,10 +24,21 @@ function gridded(p: Point, free: boolean): Point {
 }
 
 // editText takes over the open transaction and returns true, or returns false and leaves it to the caller.
-export type CreateHooks = { editText(id: string, tx: Transaction): boolean }
+export type CreateHooks = { editText(id: string, tx: Transaction): boolean; setTarget(id: string | null): void }
+export type CreateTools = { beginArrow(fromId: string, e: PointerEvent): void }
 
-export function installCreateTools(board: HTMLElement, hooks: CreateHooks): void {
-  let drag: { tool: ToolId; start: Point; tx: Transaction; id: string | null; points?: number[]; pressure?: number[]; moved: boolean } | null = null
+export function installCreateTools(board: HTMLElement, hooks: CreateHooks): CreateTools {
+  // `from` is set when the arrow starts at an element's connection point.
+  let drag: {
+    tool: ToolId
+    start: Point
+    tx: Transaction
+    id: string | null
+    points?: number[]
+    pressure?: number[]
+    moved: boolean
+    from?: string
+  } | null = null
 
   const sync = () => {
     board.dataset.creating = CREATES[tools.get()] ? 'true' : 'false'
@@ -92,10 +103,11 @@ export function installCreateTools(board: HTMLElement, hooks: CreateHooks): void
       // Arrows connect to shapes, never to other arrows, even when one passes over the shape.
       const targets = pageOrder(doc.board, pageId).filter((id) => doc.board.elements[id]?.type !== 'arrow')
       // Locked elements cannot move, but arrows may still point at them.
-      const fromHit = hitTest(doc.board, targets, drag.start, 4 / z, true)
+      const fromHit = drag.from ?? hitTest(doc.board, targets, drag.start, 4 / z, true)
       const toHit = hitTest(doc.board, targets, p, 4 / z, true)
       const from: string | [number, number] = fromHit ?? [drag.start.x, drag.start.y]
       const to: string | [number, number] = toHit && toHit !== fromHit ? toHit : [p.x, p.y]
+      hooks.setTarget(typeof to === 'string' ? to : null)
       const route = typeof from === 'string' || typeof to === 'string' ? undefined : 'straight'
       if (!drag.id) {
         drag.id = newId(doc.board, 'a')
@@ -127,6 +139,7 @@ export function installCreateTools(board: HTMLElement, hooks: CreateHooks): void
     if (!drag) return
     const current = drag
     drag = null
+    hooks.setTarget(null)
     const { doc, pageId } = documentStore.get()
     if (!doc || !pageId || cancel) {
       current.tx.cancel()
@@ -170,6 +183,17 @@ export function installCreateTools(board: HTMLElement, hooks: CreateHooks): void
   }
   board.addEventListener('pointerup', () => finish(false))
   board.addEventListener('pointercancel', () => finish(true))
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && drag) finish(true)
+  })
+
+  return {
+    beginArrow(fromId, e) {
+      if (!canEdit() || !documentStore.get().pageId) return
+      board.setPointerCapture(e.pointerId)
+      drag = { tool: 'toolArrow', start: toWorld(e.clientX, e.clientY), tx: editor.begin('Create'), id: null, moved: false, from: fromId }
+    },
+  }
 }
 
 const DEFAULT_SIZE: Partial<Record<ToolId, { w: number; h: number }>> = {

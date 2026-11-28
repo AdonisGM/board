@@ -4,6 +4,8 @@ import { documentStore, openDocument } from '../model/document'
 import { showIssues, toast } from '../ui/notices'
 import { t } from '../ui/i18n'
 import { confirmDiscard } from './save'
+import { insertImages, isImage } from '../edit/insert'
+import { toWorld } from '../edit/select-tool'
 
 type PickerWindow = Window & {
   showOpenFilePicker?: (options: unknown) => Promise<FileSystemFileHandle[]>
@@ -111,7 +113,13 @@ export function installDrop(target: HTMLElement): void {
     e.preventDefault()
     depth = 0
     target.classList.remove('is-dropping')
-    const file = e.dataTransfer?.files[0]
+    const files = [...(e.dataTransfer?.files ?? [])]
+    // Images dropped on an open board are added to it where they land.
+    if (files.length && files.every(isImage) && documentStore.get().doc) {
+      void insertImages(files, toWorld(e.clientX, e.clientY))
+      return
+    }
+    const file = files[0]
     if (!file) return
     // The handle has to be asked for while the drop event is still running.
     const item = [...(e.dataTransfer?.items ?? [])].find((i) => i.kind === 'file') as HandleItem | undefined

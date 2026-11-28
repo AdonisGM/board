@@ -5,7 +5,7 @@ import { documentStore, elementBounds } from '../model/document'
 import { editor, type Transaction } from '../model/editor'
 import { tools } from '../model/tools'
 import { view } from '../ui/view-settings'
-import { elementsIn, hitTest } from './hit'
+import { elementsIn, hits, hitTest } from './hit'
 import { GRID, groupMates, moveBy, reparent, snap, withDependents } from './ops'
 import { rotatePoint, type Frame, type Guide, type Handle, type Overlay } from './overlay'
 import { selection } from './selection'
@@ -182,12 +182,19 @@ function applyResize(tx: Transaction, frame: Frame, originals: Map<string, Eleme
   }
 }
 
-export function installSelectTool(
-  board: HTMLElement,
-  overlay: Overlay,
-  onEditText: (id: string) => void,
-  measure: (id: string) => { w: number; h: number } | null,
-): void {
+export type SelectHooks = {
+  editText(id: string): void
+  measure(id: string): { w: number; h: number } | null
+  // Starts drawing an arrow from an element's connection point.
+  beginArrow(fromId: string, e: PointerEvent): void
+}
+
+// How far outside an element the pointer can go and keep it hovered, in screen pixels,
+// so its connection points can be reached.
+const HOVER_REACH = 26
+
+export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: SelectHooks): void {
+  const { measure } = hooks
   let drag: Drag | null = null
 
   const active = (e: PointerEvent) =>
@@ -199,6 +206,13 @@ export function installSelectTool(
     const p = toWorld(e.clientX, e.clientY)
     const handle = (e.target as globalThis.Element).closest?.('[data-handle]')?.getAttribute('data-handle') as Handle | null
     e.preventDefault()
+
+    if (handle === 'connect' && canEdit()) {
+      const id = (e.target as globalThis.Element).getAttribute('data-id')
+      overlay.setHover(null)
+      if (id) hooks.beginArrow(id, e)
+      return
+    }
 
     if (handle && canEdit()) {
       board.setPointerCapture(e.pointerId)
@@ -233,7 +247,14 @@ export function installSelectTool(
     if (!doc) return
     const p = toWorld(e.clientX, e.clientY)
     if (!drag) {
-      if (tools.get() === 'toolSelect' && e.buttons === 0) overlay.setHover(hitTest(doc.board, pageOrder(), p, 4 / camera.get().z))
+      if (tools.get() !== 'toolSelect' || e.buttons !== 0) return
+      const z = camera.get().z
+      const hit = hitTest(doc.board, pageOrder(), p, 4 / z)
+      const held = overlay.hover()
+      const el = held ? doc.board.elements[held] : null
+      // Keep the element hovered while the pointer heads for its connection points.
+      const near = !hit && el && !doc.readOnly && (hits(doc.board, el, p, HOVER_REACH / z) || (e.target as globalThis.Element).closest?.('[data-handle=connect]'))
+      overlay.setHover(near ? held : hit)
       return
     }
 
@@ -336,7 +357,7 @@ export function installSelectTool(
     if (!doc || tools.get() !== 'toolSelect' || !canEdit()) return
     // Locked embeds can still be used, so the double-click looks at locked elements too.
     const id = hitTest(doc.board, pageOrder(), toWorld(e.clientX, e.clientY), 4 / camera.get().z, true)
-    if (id) onEditText(id)
+    if (id) hooks.editText(id)
   })
 
   board.addEventListener('pointerleave', () => overlay.setHover(null))

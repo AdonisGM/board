@@ -21,6 +21,7 @@ import {
 } from './ops'
 import { canEdit, nudge } from './select-tool'
 import { selection } from './selection'
+import { insertImages, insertText, isImage } from './insert'
 import type { TextEditor } from './text-editor'
 
 const PASTE_OFFSET = 24
@@ -127,13 +128,26 @@ export function registerEditCommands(text: TextEditor): void {
   })
   registerCommand('paste', async () => {
     let fragment = clipboard
+    let text = ''
     try {
-      const parsed = JSON.parse((await navigator.clipboard.readText()) || 'null')
+      // Images first: a copied screenshot has no text.
+      for (const item of await navigator.clipboard.read()) {
+        const type = item.types.find((t) => t.startsWith('image/'))
+        if (type) {
+          const blob = await item.getType(type)
+          await insertImages([new File([blob], '', { type })])
+          return
+        }
+      }
+      text = await navigator.clipboard.readText()
+      const parsed = JSON.parse(text || 'null')
       if (isFragment(parsed)) fragment = parsed
+      else fragment = null
     } catch {
       // Reading the clipboard can be refused; the copy made in this tab still works.
     }
     if (fragment) paste(structuredClone(fragment))
+    else if (text) insertText(text)
   })
   registerCommand('group', () => {
     const e = editable()
@@ -183,6 +197,12 @@ export function registerEditCommands(text: TextEditor): void {
   })
   document.addEventListener('paste', (e) => {
     if (isTyping(e.target) || !canEdit()) return
+    const files = [...(e.clipboardData?.files ?? [])].filter(isImage)
+    if (files.length) {
+      e.preventDefault()
+      void insertImages(files)
+      return
+    }
     const textData = e.clipboardData?.getData('text/plain') ?? ''
     try {
       const parsed = JSON.parse(textData)
@@ -192,9 +212,12 @@ export function registerEditCommands(text: TextEditor): void {
         return
       }
     } catch {
-      // Not a fragment; other kinds of paste arrive with the remaining tools.
+      // Not a fragment: plain text below.
     }
-    if (clipboard && !textData) {
+    if (textData.trim()) {
+      e.preventDefault()
+      insertText(textData)
+    } else if (clipboard) {
       e.preventDefault()
       paste(structuredClone(clipboard))
     }
