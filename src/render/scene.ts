@@ -7,6 +7,8 @@ import { editor, type Change } from '../model/editor'
 import { onLocaleChange } from '../ui/i18n'
 import { drawnSizes } from './drawn'
 import { countVotes, createElementNode, type RenderContext } from './elements'
+import { createFarView } from './far'
+import { FAR_ZOOM } from './viewport'
 
 type Entry = { id: string; index: number; el: Element; bounds: Rect | null }
 
@@ -21,6 +23,8 @@ export type Scene = {
   measure(id: string): { w: number; h: number } | null
   // Whether anything on screen lies within this world rectangle.
   covers(rect: Rect): boolean
+  // For trying the far view out: always, never, or by zoom and count (the default).
+  farMode(mode: 'auto' | 'always' | 'never'): void
 }
 
 // Only elements near the viewport are in the DOM. Bounds are kept per element
@@ -62,10 +66,38 @@ export function mountScene(world: HTMLElement, onEmbedSave: (el: HtmlElement, st
     nodes.delete(id)
     mounted.delete(id)
     bounds.delete(id)
+    far.forget(id)
+  }
+
+  // Far out with many elements on screen, one canvas stands in for them all
+  // (far.ts); the elements themselves are hidden and no more are made. Not while
+  // text is being edited, which needs its element. Two thresholds, so hovering
+  // around one does not flip back and forth.
+  const FAR_ENTER = 400
+  const FAR_LEAVE = 300
+  let farOn = false
+  let farMode: 'auto' | 'always' | 'never' = 'auto'
+  const far = createFarView(world, () => schedule())
+  const useFar = (): boolean => {
+    if (farMode !== 'auto') return farMode === 'always' && !!ctx
+    const cam = camera.get()
+    if (cam.z >= FAR_ZOOM || editing || !ctx) return false
+    const { w, h } = camera.viewport()
+    const screen = { x: -cam.x / cam.z, y: -cam.y / cam.z, w: w / cam.z, h: h / cam.z }
+    let shown = 0
+    for (const entry of entries) if (entry.bounds && intersects(entry.bounds, screen)) shown++
+    return shown > (farOn ? FAR_LEAVE : FAR_ENTER)
   }
 
   const cull = () => {
     frame = 0
+    farOn = useFar()
+    world.style.visibility = farOn ? 'hidden' : ''
+    if (farOn) {
+      far.draw(ctx!.board, entries, matches)
+      return
+    }
+    far.clear()
     const view = visibleRect()
     const grown: [string, HTMLElement][] = []
     for (const entry of entries) {
@@ -115,6 +147,7 @@ export function mountScene(world: HTMLElement, onEmbedSave: (el: HtmlElement, st
     if (shown === doc && key === (world.dataset.page ?? null)) return
     shown = doc
     world.replaceChildren()
+    far.forgetAll()
     drawnSizes.clear()
     nodes.clear()
     bounds.clear()
@@ -180,6 +213,7 @@ export function mountScene(world: HTMLElement, onEmbedSave: (el: HtmlElement, st
       for (const id of matches) nodes.get(id)?.classList.remove('is-match')
       matches = ids
       for (const id of matches) nodes.get(id)?.classList.add('is-match')
+      if (farOn) schedule()
     },
     flash(id) {
       const node = nodes.get(id)
@@ -194,8 +228,15 @@ export function mountScene(world: HTMLElement, onEmbedSave: (el: HtmlElement, st
       if (editing) nodes.get(editing)?.classList.remove('is-editing')
       editing = id
       if (id) nodes.get(id)?.classList.add('is-editing')
+      // Editing needs the element itself, so the far view steps aside.
+      schedule()
+    },
+    farMode(mode) {
+      farMode = mode
+      schedule()
     },
     covers(rect) {
+      if (farOn) return entries.some((e) => e.bounds !== null && intersects(e.bounds, rect))
       for (const id of mounted) {
         const b = bounds.get(id)
         if (b && intersects(b, rect)) return true

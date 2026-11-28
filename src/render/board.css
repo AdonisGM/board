@@ -13,6 +13,15 @@
   height: 100%;
 }
 
+/* Zoomed far out over a big board, this canvas stands in for the elements (far.ts). */
+.board-far {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
 .board-world {
   position: absolute;
   top: 0;

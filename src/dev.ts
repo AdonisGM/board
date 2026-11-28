@@ -49,6 +49,8 @@ export function install(scene: Scene): void {
       openText: (text: string, name = 'dev.board') => openBytes(new TextEncoder().encode(text), name),
       stress: (count = 5000, arrows = false) => openBytes(new TextEncoder().encode(stressBoard(count, arrows)), `stress-${count}.board`),
       mounted: () => scene.mountedCount(),
+      // The far view: boardDev.far('always' | 'never' | 'auto').
+      far: (mode: 'auto' | 'always' | 'never') => scene.farMode(mode),
       camera,
       document: documentStore,
       selection,

@@ -5,7 +5,8 @@ import { boardInput, type GesturePhase, type WheelInput } from './input'
 
 const WHEEL_ZOOM = 0.002
 // Below this zoom, body text is under 4 px on screen; skipping it keeps large boards fluid.
-const FAR_ZOOM = 0.25
+// Below this zoom text is too small to read: it is drawn as bars (elements.css, far.ts).
+export const FAR_ZOOM = 0.25
 const PINCH_ZOOM = 0.01
 
 type GestureEvent = UIEvent & { scale: number; clientX: number; clientY: number }
