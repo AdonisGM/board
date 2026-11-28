@@ -52,6 +52,17 @@ const en = {
     save: 'Save',
     restored: (name: string) => `Restored unsaved changes to ${name}`,
   },
+  surprise: {
+    party: 'You found the party. 🎉',
+    lines: [
+      'Hello there. Thanks for poking around. 👋',
+      'Every dot on this board is 24 units from the next.',
+      'Made by AdonisGM, one board at a time.',
+      'Tip: five quick clicks on the logo…',
+      'No server, no account. Just you and a .board file.',
+      'This logo does nothing useful. You knew that.',
+    ] as readonly string[],
+  },
   props: {
     fill: 'Fill',
     ink: 'Colour',
@@ -327,6 +338,17 @@ const vi: Strings = {
     discard: 'Không lưu',
     save: 'Lưu',
     restored: (name: string) => `Đã khôi phục thay đổi chưa lưu của ${name}`,
+  },
+  surprise: {
+    party: 'Bạn đã tìm ra bữa tiệc. 🎉',
+    lines: [
+      'Xin chào. Cảm ơn bạn đã tò mò. 👋',
+      'Mỗi chấm trên board cách nhau đúng 24 đơn vị.',
+      'AdonisGM làm ra, từng board một.',
+      'Mẹo: bấm logo năm lần thật nhanh…',
+      'Không máy chủ, không tài khoản. Chỉ bạn và một file .board.',
+      'Logo này chẳng có ích gì. Bạn biết rồi mà.',
+    ] as readonly string[],
   },
   props: {
     fill: 'Màu nền',
