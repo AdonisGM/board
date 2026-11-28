@@ -11,8 +11,9 @@ import './ui/styles/card.css'
 import './ui/styles/dialog.css'
 import './ui/styles/viewer.css'
 import { camera } from './model/camera'
-import { currentBounds, documentStore, markDirty, newBoardDocument, noteChange, openDocument, pagesChanged, showPage } from './model/document'
+import { closeDocument, currentBounds, documentStore, markDirty, newBoardDocument, noteChange, openDocument, pagesChanged, showPage } from './model/document'
 import { TOOL_IDS, tools } from './model/tools'
+import { selection } from './edit/selection'
 import { registerEditCommands } from './edit/commands'
 import { installBoardContext } from './edit/context'
 import { registerExportCommands } from './edit/export'
@@ -60,6 +61,14 @@ registerCommand('newBoard', async () => {
   if (!(await confirmDiscard())) return
   openDocument(newBoardDocument(t.viewer.untitled, t.viewer.firstPage))
   runCommand('rename')
+})
+// File › Close Board: back to the start screen, asking first if there is work to save.
+registerCommand('closeBoard', async () => {
+  if (!documentStore.get().doc || !(await confirmDiscard())) return
+  ;(document.activeElement as HTMLElement | null)?.blur?.()
+  selection.clear()
+  tools.set('toolSelect')
+  closeDocument()
 })
 // Comments are not built yet; leaving the tool without a command greys it out.
 for (const id of TOOL_IDS) if (id !== 'toolComment') registerCommand(id, () => tools.set(id))

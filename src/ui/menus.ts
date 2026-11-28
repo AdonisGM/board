@@ -31,6 +31,8 @@ export const MENUS: MenuDef[] = [
           { command: 'exportJsonCanvas', label: () => t.exporting.menu.canvas },
         ],
       },
+      'separator',
+      { command: 'closeBoard' },
     ],
   },
   {

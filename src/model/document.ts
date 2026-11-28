@@ -80,6 +80,18 @@ export function openDocument(doc: OpenDocument): void {
   camera.show(camera.fitting(pageBounds(doc.board, state.pageId)))
 }
 
+// Back to the start screen, with nothing open. The tab's draft goes with it.
+export function closeDocument(): void {
+  if (!state.doc) return
+  savedState = null
+  outOfBand = false
+  state.doc = null
+  state.pageId = null
+  pageCameras.clear()
+  camera.clearHistory()
+  emit()
+}
+
 export function newBoardDocument(title: string, pageTitle: string): OpenDocument {
   const now = new Date().toISOString()
   const board: Board = {
