@@ -8,6 +8,7 @@ export function createDialog(label: string, className = ''): Dialog {
   const el = document.createElement('dialog')
   el.className = `ui-dialog ${className}`.trim()
   el.setAttribute('aria-label', label)
+  el.tabIndex = -1
 
   const body = document.createElement('div')
   body.className = 'ui-dialog-body'
@@ -29,8 +30,11 @@ export function createDialog(label: string, className = ''): Dialog {
 
   return {
     body,
+    // Focus the dialog itself rather than its first button, so no focus ring lands on the close button.
     open: () => {
-      if (!el.open) el.showModal()
+      if (el.open) return
+      el.showModal()
+      el.focus()
     },
     close: () => el.close(),
   }

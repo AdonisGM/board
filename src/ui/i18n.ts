@@ -5,6 +5,20 @@ const en = {
   searchPlaceholder: 'Search this board',
   clearSearch: 'Clear search',
   close: 'Close',
+  shortcutsHelp: {
+    title: 'Keyboard shortcuts',
+    note: 'Single keys pick a tool. Shortcuts with ⌘ use Ctrl on Windows and Linux.',
+    tools: 'Tools',
+    navigation: 'Navigation',
+    pan: 'Pan',
+    panMouse: 'Pan with the mouse',
+    panTrackpad: 'Pan with a trackpad',
+    zoom: 'Zoom',
+    drag: 'drag',
+    mouseDrag: 'Middle or right drag',
+    twoFingers: 'Two-finger scroll',
+    wheelOrPinch: 'Mouse wheel or pinch',
+  },
   about: {
     intro: [
       'Board is a whiteboard application that runs entirely in the browser. It requires neither a server nor an account: each board is stored as a single .board file on the user’s own device, where it can be opened, edited and saved again at any time.',
@@ -99,6 +113,20 @@ const vi: Strings = {
   searchPlaceholder: 'Tìm trong board',
   clearSearch: 'Xoá nội dung tìm',
   close: 'Đóng',
+  shortcutsHelp: {
+    title: 'Phím tắt',
+    note: 'Phím đơn dùng để chọn công cụ. Các tổ hợp có ⌘ dùng Ctrl trên Windows và Linux.',
+    tools: 'Công cụ',
+    navigation: 'Điều hướng',
+    pan: 'Kéo màn hình',
+    panMouse: 'Kéo bằng chuột',
+    panTrackpad: 'Kéo bằng trackpad',
+    zoom: 'Phóng to, thu nhỏ',
+    drag: 'kéo',
+    mouseDrag: 'Kéo chuột giữa hoặc chuột phải',
+    twoFingers: 'Vuốt hai ngón',
+    wheelOrPinch: 'Lăn chuột hoặc chụm hai ngón',
+  },
   about: {
     intro: [
       'Board là ứng dụng whiteboard chạy hoàn toàn trên trình duyệt. Ứng dụng không cần máy chủ hay tài khoản: mỗi board được lưu thành một file .board trên thiết bị của người dùng và có thể mở ra, chỉnh sửa, lưu lại bất cứ lúc nào.',
