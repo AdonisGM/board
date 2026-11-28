@@ -10,6 +10,7 @@ import type { Scene } from '../render/scene'
 import { runCommand } from '../ui/commands'
 import { deleteElements } from './ops'
 import { selection } from './selection'
+import { tableCell } from './table-cell'
 
 // Edits text in place: a plain-text box laid over the element, showing the raw
 // Markdown. Enter adds a line in notes, shapes and text; elsewhere it commits.
@@ -211,6 +212,7 @@ export function mountTextEditor(board: HTMLElement, scene: Scene): TextEditor {
     if (el.type === 'table') {
       cell ??= { row: sortedIds(el.rows)[0], col: sortedIds(el.cols)[0] }
       if (!el.rows[cell.row] || !el.cols[cell.col]) return false
+      queueMicrotask(() => tableCell.set({ id, ...cell! }))
     }
     const field: Field | null = el.type === 'table' ? 'cell' : fieldOf(el)
     if (!field) {

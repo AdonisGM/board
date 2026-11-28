@@ -9,6 +9,8 @@ import { elementsIn, hits, hitTest } from './hit'
 import { GRID, groupMates, moveBy, reparent, snap, withDependents } from './ops'
 import { connectable, rotatePoint, type Frame, type Guide, type Handle, type Overlay } from './overlay'
 import { selection } from './selection'
+import { resizeCol, scaleCols } from './table'
+import { tableCell } from './table-cell'
 
 const DRAG_START = 3
 const SNAP_PX = 6
@@ -21,6 +23,7 @@ type Drag =
   | { kind: 'resize'; handle: Handle; tx: Transaction; frame: Frame; originals: Map<string, Element> }
   | { kind: 'rotate'; tx: Transaction; frame: Frame; startAngle: number; original: number }
   | { kind: 'arrow'; id: string; part: 'from' | 'to' | 'bend'; index: number; tx: Transaction }
+  | { kind: 'column'; id: string; col: string; startX: number; startW: number; tx: Transaction }
 
 export function toWorld(clientX: number, clientY: number): Point {
   const c = camera.get()
@@ -214,6 +217,11 @@ function applyResize(tx: Transaction, frame: Frame, originals: Map<string, Eleme
   if (frame.single) {
     const el = originals.get(frame.single.id)!
     const patch: Record<string, unknown> = { x: box.x, y: box.y, w: box.w, h: box.h }
+    if (el.type === 'table') {
+      // A table's width is its columns; they stretch together. Its height follows its rows.
+      Object.assign(patch, scaleCols(el, box.w / (el.w || 1)))
+      delete patch.h
+    }
     if (el.type === 'text') {
       // A text box's width is where its lines wrap; its height follows the text.
       patch.wrap = box.w
@@ -279,6 +287,17 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
     const handle = (e.target as globalThis.Element).closest?.('[data-handle]')?.getAttribute('data-handle') as Handle | null
     e.preventDefault()
 
+    // The line between two table columns sets the width of the column on its left.
+    if (handle === 'column' && canEdit()) {
+      const id = selection.ids()[0]
+      const el = doc.board.elements[id]
+      const col = (e.target as globalThis.Element).getAttribute('data-col')
+      if (el?.type !== 'table' || !col || !el.cols[col]) return
+      board.setPointerCapture(e.pointerId)
+      drag = { kind: 'column', id, col, startX: p.x, startW: el.cols[col].w, tx: editor.begin('Resize column') }
+      return
+    }
+
     // A selected arrow's ends, bends and the points that add a bend.
     if ((handle === 'from' || handle === 'to' || handle === 'bend' || handle === 'add-bend') && canEdit()) {
       const id = selection.ids()[0]
@@ -321,6 +340,11 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
     }
 
     const hit = hitTest(doc.board, pageOrder(), p, 4 / camera.get().z)
+    // Clicking a table remembers the cell, for row and column edits.
+    const cellNode = (e.target as globalThis.Element).closest?.<HTMLElement>('[data-row][data-col]')
+    if (hit && doc.board.elements[hit]?.type === 'table' && cellNode?.closest('[data-id]')?.getAttribute('data-id') === hit) {
+      queueMicrotask(() => tableCell.set({ id: hit, row: cellNode.dataset.row!, col: cellNode.dataset.col! }))
+    }
     if (hit) {
       const mates = groupMates(doc.board, hit)
       if (e.shiftKey) {
@@ -371,6 +395,13 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
       }
     }
 
+    if (drag.kind === 'column') {
+      const el = doc.board.elements[drag.id]
+      if (el?.type !== 'table') return
+      const w = drag.startW + p.x - drag.startX
+      drag.tx.set(drag.id, resizeCol(el, drag.col, e.shiftKey ? snap(w) : w))
+      return
+    }
     if (drag.kind === 'arrow') {
       const el = doc.board.elements[drag.id]
       if (el?.type !== 'arrow') return
@@ -441,6 +472,14 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
       return
     }
     if (current.kind === 'arrow') overlay.setTarget(null)
+    if (current.kind === 'column') {
+      if (cancel) return current.tx.cancel()
+      // Narrower columns wrap their text onto more lines.
+      const size = measure(current.id)
+      if (size) current.tx.set(current.id, { h: size.h })
+      current.tx.commit()
+      return
+    }
     if (current.kind === 'move' || current.kind === 'resize' || current.kind === 'rotate' || current.kind === 'arrow') {
       if (cancel) {
         current.tx.cancel()
@@ -450,7 +489,8 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
       if (current.kind === 'resize') {
         // Text wraps to its new width; its height follows the lines.
         for (const id of current.originals.keys()) {
-          if (current.tx.element(id)?.type !== 'text') continue
+          const type = current.tx.element(id)?.type
+          if (type !== 'text' && type !== 'table') continue
           const size = measure(id)
           if (size) current.tx.set(id, { h: size.h })
         }

@@ -5,11 +5,13 @@ import { documentStore, elementBounds } from '../model/document'
 import { editor } from '../model/editor'
 import { arrowPoints } from './hit'
 import { selection } from './selection'
+import { colIds } from './table'
+import { tableCell } from './table-cell'
 
 // Selection outlines, handles, the marquee and snap guides, drawn in screen space
 // so their size does not change with zoom. Only the handles take pointer events.
 
-export type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate' | 'connect' | 'from' | 'to' | 'bend' | 'add-bend'
+export type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate' | 'connect' | 'from' | 'to' | 'bend' | 'add-bend' | 'column'
 // A line to show while snapping: an alignment line, or a measured gap (`kind: 'gap'`).
 export type Guide = { x1: number; y1: number; x2: number; y2: number; kind?: 'gap' }
 
@@ -62,21 +64,28 @@ export function rotatePoint(p: Point, c: Point, degrees: number): Point {
   return { x: c.x + dx * Math.cos(a) - dy * Math.sin(a), y: c.y + dx * Math.sin(a) + dy * Math.cos(a) }
 }
 
+// Tables and text grow with their content; the stored height can lag behind what is drawn
+// (an older file, a font that loaded late), so outlines and frames follow the drawing.
+function drawnHeight(el: Element): number {
+  if (el.type !== 'table' && el.type !== 'text') return el.h ?? 0
+  return document.querySelector<HTMLElement>(`.board-world [data-id="${el.id}"]`)?.offsetHeight || el.h
+}
+
 export function selectionFrame(ids: string[]): Frame | null {
   const board = documentStore.get().doc?.board
   if (!board || !ids.length) return null
   const els = ids.map((id) => board.elements[id]).filter(Boolean)
   if (els.length === 1 && els[0].type !== 'arrow') {
     const el = els[0]
-    return { x: el.x, y: el.y, w: el.w, h: el.h, rotation: el.rotation ?? 0, single: el }
+    return { x: el.x, y: el.y, w: el.w, h: drawnHeight(el), rotation: el.rotation ?? 0, single: el }
   }
   const box = union(els.flatMap((el) => elementBounds(board, el) ?? []))
   return box ? { ...box, rotation: 0, single: null } : null
 }
 
-export function mountOverlay(board: HTMLElement): Overlay {
+export function mountOverlay(host: HTMLElement): Overlay {
   const root = svg('svg', { class: 'board-overlay' })
-  board.append(root)
+  host.append(root)
   let marquee: Rect | null = null
   let guides: Guide[] = []
   let hover: string | null = null
@@ -97,12 +106,13 @@ export function mountOverlay(board: HTMLElement): Overlay {
     if (!board) return null
     if (el.type === 'arrow') return poly(arrowPoints(board, el), cls, false)
     const top = el.type === 'container' ? el.y - SECTION_TITLE_BAND : el.y
-    const c = { x: el.x + el.w / 2, y: el.y + el.h / 2 }
+    const h = drawnHeight(el)
+    const c = { x: el.x + el.w / 2, y: el.y + h / 2 }
     const corners = [
       { x: el.x, y: top },
       { x: el.x + el.w, y: top },
-      { x: el.x + el.w, y: el.y + el.h },
-      { x: el.x, y: el.y + el.h },
+      { x: el.x + el.w, y: el.y + h },
+      { x: el.x, y: el.y + h },
     ].map((p) => rotatePoint(p, c, el.rotation ?? 0))
     return poly(corners, cls)
   }
@@ -166,6 +176,27 @@ export function mountOverlay(board: HTMLElement): Overlay {
         for (const [end, p] of [['from', pts[0]], ['to', pts[pts.length - 1]]] as const) {
           const s = toScreen(p)
           root.append(svg('circle', { cx: s.x, cy: s.y, r: 5.5, class: 'ov-handle ov-end', 'data-handle': end }))
+        }
+      }
+    }
+
+    // One table: the cell picked for row and column edits, and the lines between columns to drag.
+    if (lone?.type === 'table' && !doc.readOnly && !lone.locked) {
+      const cell = tableCell.get()
+      if (cell?.id === lone.id) {
+        const node = host.querySelector<HTMLElement>(`[data-id="${lone.id}"] [data-row="${cell.row}"][data-col="${cell.col}"]`)
+        const r = node?.getBoundingClientRect()
+        const b = host.getBoundingClientRect()
+        if (r) root.append(svg('rect', { x: r.left - b.left, y: r.top - b.top, width: r.width, height: r.height, class: 'ov-cell' }))
+      }
+      if (!lone.rotation) {
+        let x = lone.x
+        const top = toScreen({ x: lone.x, y: lone.y })
+        const height = drawnHeight(lone) * camera.get().z
+        for (const col of colIds(lone)) {
+          x += lone.cols[col].w
+          const s = toScreen({ x, y: lone.y })
+          root.append(svg('rect', { x: s.x - 4, y: top.y, width: 8, height, class: 'ov-column', 'data-handle': 'column', 'data-col': col }))
         }
       }
     }
@@ -246,6 +277,7 @@ export function mountOverlay(board: HTMLElement): Overlay {
     if (!frame) frame = requestAnimationFrame(render)
   }
   selection.subscribe(schedule)
+  tableCell.subscribe(schedule)
   editor.subscribe(schedule)
   camera.subscribe(schedule)
   documentStore.subscribe(schedule)

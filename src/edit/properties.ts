@@ -16,6 +16,8 @@ import {
   LockOpen,
   Minus,
   Spline,
+  TableColumnsSplit,
+  TableRowsSplit,
   type IconNode,
 } from 'lucide'
 import { FILL_COLORS, INK_COLORS } from '../format/colors'
@@ -30,6 +32,8 @@ import { createDivider } from '../ui/widgets'
 import { STICKERS, linkTitle, stickerChoice } from './create-tool'
 import { askHtml, askLink } from './dialogs'
 import { selection } from './selection'
+import { colIds, deleteCol, deleteRow, insertCol, insertRow, rowIds, type Table } from './table'
+import { tableCell } from './table-cell'
 import { sampleFor, STYLED_TOOLS, toolStyles } from './tool-styles'
 
 // The properties bar: the style controls for what is selected or, while a
@@ -333,26 +337,27 @@ export function createPropertiesBar(measure: Measure, onVisible: (visible: boole
     // Actions on one element (rows, HTML, the link) have no meaning for a tool's style.
     const single = !styling && els.length === 1 ? els[0] : null
     if (single?.type === 'table') {
-      const addRow = button(t.props.addRow, BetweenHorizontalEnd)
-      addRow.addEventListener('click', () =>
-        apply('Add row', (el) => {
-          if (el.type !== 'table') return null
-          const id = freshKey(el.rows, 'r')
-          const at = Math.max(-1, ...Object.values(el.rows).map((r) => r.at)) + 1
-          return { rows: { ...el.rows, [id]: { at, cells: {} } } }
-        }),
+      // Row and column edits act on the picked cell, or on the last row and column.
+      // Each falls back on its own, so deleting the picked column still leaves its row picked.
+      const picked = tableCell.get()?.id === single.id ? tableCell.get() : null
+      const row = picked && single.rows[picked.row] ? picked.row : rowIds(single).at(-1)!
+      const col = picked && single.cols[picked.col] ? picked.col : colIds(single).at(-1)!
+      const action = (label: string, icon: IconNode, run: (t: Table) => Record<string, unknown> | null, enabled = true) => {
+        const b = button(label, icon)
+        if (!enabled) b.setAttribute('aria-disabled', 'true')
+        b.addEventListener('click', () => {
+          if (enabled) apply(label, (el) => (el.id === single.id && el.type === 'table' ? run(el) : null))
+        })
+        return b
+      }
+      parts.push(
+        group(
+          action(t.props.addRow, BetweenHorizontalEnd, (el) => insertRow(el, row).patch),
+          action(t.props.addColumn, BetweenVerticalEnd, (el) => insertCol(el, col).patch),
+          action(t.props.deleteRow, TableRowsSplit, (el) => deleteRow(el, row), Object.keys(single.rows).length > 1),
+          action(t.props.deleteColumn, TableColumnsSplit, (el) => deleteCol(el, col), Object.keys(single.cols).length > 1),
+        ),
       )
-      const addCol = button(t.props.addColumn, BetweenVerticalEnd)
-      addCol.addEventListener('click', () =>
-        apply('Add column', (el) => {
-          if (el.type !== 'table') return null
-          const id = freshKey(el.cols, 'c')
-          const at = Math.max(-1, ...Object.values(el.cols).map((c) => c.at)) + 1
-          const cols = { ...el.cols, [id]: { at, w: 120 } }
-          return { cols, w: Object.values(cols).reduce((sum, c) => sum + c.w, 0) }
-        }),
-      )
-      parts.push(group(addRow, addCol))
     }
     if (single?.type === 'html') {
       const b = button(t.props.editHtml, CodeXml)
@@ -382,6 +387,10 @@ export function createPropertiesBar(measure: Measure, onVisible: (visible: boole
   tools.subscribe(schedule)
   stickerChoice.subscribe(schedule)
   toolStyles.subscribe(schedule)
+  tableCell.subscribe(() => {
+    signature = ''
+    schedule()
+  })
   // A press outside the menu closes it. Its own button counts as inside, so a second
   // click on the button closes the menu instead of closing and reopening it.
   document.addEventListener('pointerdown', (e) => {
@@ -406,8 +415,4 @@ function styleOf(el: Element): unknown {
   // A table's rows and columns matter only by count.
   if (el.type === 'table') Object.assign(out, { rows: Object.keys(el.rows).length, cols: Object.keys(el.cols).length })
   return out
-}
-
-function freshKey(map: Record<string, unknown>, prefix: string): string {
-  for (let n = Object.keys(map).length + 1; ; n++) if (!map[`${prefix}-${n}`]) return `${prefix}-${n}`
 }

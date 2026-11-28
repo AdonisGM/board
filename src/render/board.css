@@ -117,6 +117,23 @@ polyline.ov-hover {
   opacity: 1;
 }
 
+/* A selected table: the picked cell, and the lines between columns that resize them. */
+.ov-cell {
+  fill: none;
+  stroke: var(--el-accent);
+  stroke-width: 2;
+}
+
+.ov-column {
+  fill: transparent;
+  pointer-events: all;
+  cursor: col-resize;
+}
+
+.ov-column:hover {
+  fill: color-mix(in srgb, var(--el-accent) 45%, transparent);
+}
+
 .ov-stem {
   stroke: var(--el-accent);
   stroke-width: 1;

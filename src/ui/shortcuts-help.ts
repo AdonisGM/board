@@ -61,6 +61,8 @@ function groups(): Group[] {
       { label: h.reconnect, text: h.dragEnd },
       { label: h.addBend, text: h.dragMidpoint },
       { label: h.removeBend, text: h.doubleClickBend },
+      { label: h.pickCell, text: h.clickCell },
+      { label: h.resizeColumn, text: h.dragColumnLine },
     ],
   }
 
