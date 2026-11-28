@@ -291,8 +291,11 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
       overlay.setMarquee(r)
       selection.set([...drag.base, ...elementsIn(doc.board, pageOrder(), r)])
     } else if (drag.kind === 'resize') {
-      // Images and stickers keep their proportions. Resizing is free; Shift steps the moving edges along the grid.
-      const keep = drag.frame.single?.type === 'image' || drag.frame.single?.type === 'sticker'
+      // Resizing is free. Shift steps the moving edges along the grid; ⌘ (Ctrl elsewhere),
+      // or Ctrl+Shift, keeps the proportions; Alt resizes from the centre.
+      // Images and stickers always keep their proportions.
+      const ratio = e.metaKey || e.ctrlKey
+      const keep = ratio || drag.frame.single?.type === 'image' || drag.frame.single?.type === 'sticker'
       let box = resizedFrame(drag.frame, drag.handle, p, keep, e.altKey)
       if (e.shiftKey && !drag.frame.rotation && !keep) {
         const x1 = drag.handle.includes('e') ? snap(box.x + box.w) : box.x + box.w

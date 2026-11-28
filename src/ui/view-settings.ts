@@ -44,6 +44,23 @@ export const view = {
   },
 }
 
+type FullScreenDocument = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void }
+type FullScreenElement = HTMLElement & { webkitRequestFullscreen?: () => void }
+
+// Older Safari only has the prefixed calls.
+export const isFullScreen = () => !!(document.fullscreenElement ?? (document as FullScreenDocument).webkitFullscreenElement)
+
+function toggleFullScreen(): void {
+  const doc = document as FullScreenDocument
+  const root = document.documentElement as FullScreenElement
+  if (isFullScreen()) {
+    if (document.exitFullscreen) void document.exitFullscreen().catch(() => {})
+    else doc.webkitExitFullscreen?.()
+  } else if (root.requestFullscreen) {
+    void root.requestFullscreen().catch(() => {})
+  } else root.webkitRequestFullscreen?.()
+}
+
 export function registerViewCommands(): void {
   apply()
   registerCommand('darkMode', () => view.set({ theme: settings.theme === 'dark' ? 'light' : 'dark' }))
@@ -52,4 +69,5 @@ export function registerViewCommands(): void {
   registerCommand('pages', () => view.set({ pages: !settings.pages }))
   registerCommand('snapGrid', () => view.set({ snapGrid: !settings.snapGrid }))
   registerCommand('snapObjects', () => view.set({ snapObjects: !settings.snapObjects }))
+  registerCommand('fullScreen', toggleFullScreen)
 }

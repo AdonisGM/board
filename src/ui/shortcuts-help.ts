@@ -48,6 +48,8 @@ function groups(): Group[] {
       { label: h.selectArea, text: h.dragEmpty },
       { label: h.moveFree, keys: [alt], text: `+ ${h.drag}` },
       { label: h.resizeGrid, keys: [shift], text: `+ ${h.dragHandle}` },
+      { label: h.resizeRatio, keys: [mod], text: `+ ${h.dragHandle}` },
+      { label: h.resizeCentre, keys: [alt], text: `+ ${h.dragHandle}` },
       { label: h.rotateSteps, keys: [shift], text: `+ ${h.drag}` },
       { label: h.square, keys: [shift], text: `+ ${h.drag}` },
       { label: h.nudge, text: h.arrows },

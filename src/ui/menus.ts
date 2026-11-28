@@ -1,5 +1,5 @@
 import type { CommandId, MenuId } from './i18n'
-import { view } from './view-settings'
+import { isFullScreen, view } from './view-settings'
 
 // `checked` may be a function, read each time the menu opens.
 export type MenuEntry = { command: CommandId; checked?: boolean | (() => boolean) } | 'separator'
@@ -56,7 +56,7 @@ export const MENUS: MenuDef[] = [
       { command: 'snapObjects', checked: () => view.get().snapObjects },
       'separator',
       { command: 'darkMode', checked: () => view.get().theme === 'dark' },
-      { command: 'fullScreen' },
+      { command: 'fullScreen', checked: isFullScreen },
     ],
   },
   {
