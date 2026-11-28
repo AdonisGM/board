@@ -1,0 +1,40 @@
+# Changelog
+
+## 1.0.0
+
+The first public release.
+
+### Boards and files
+
+- The `.board` format, version 1: JSON, or a zip when images pass 2 MB. Described in `FORMAT.md` with a JSON Schema; files are checked on load, and small problems are repaired and reported. Files are upgraded step by step as later versions of the format appear; a file from a newer version opens without being overwritten.
+- Open, save and save as. Chrome and Edge save over the opened file; other browsers download a copy. Boards that lost broken entries on load ask before overwriting the original.
+- A draft of every tab in the browser, restored after a reload, a crash or a closed tab. Closing a tab with unsaved work warns first.
+- New board, rename, close board, and pages: add, rename, reorder, delete.
+
+### Viewing
+
+- Pan and zoom with mouse, trackpad, keyboard and touch; fit, zoom to selection, go back.
+- Search that ignores Vietnamese accents, across pages.
+- Links to web pages and to elements, flying the camera there; deep links with `#element-id`.
+- Dark and light themes; English and Vietnamese, switched without reloading.
+- Big boards: only what is on screen is drawn, words become soft bars when too small to read, and far out over many elements a single canvas stands in for them (60 frames a second on a 5,000-element board).
+
+### Editing
+
+- Sticky notes, twelve shapes, text with light Markdown, sections, arrows (straight, curved, elbow; attached or free; bends; labels), freehand pen with pressure, images, tables (cell picking, rows and columns, merged cells, colour scales, column widths), sandboxed HTML embeds, link cards, emoji stickers that count as votes.
+- Select, marquee, move, resize, rotate, group, lock, layer order, undo and redo.
+- Snapping to other elements' edges, centres and spacing as you move; Shift for the grid, Alt for none, ⌘ (Ctrl) to keep proportions, Shift to draw squares.
+- Arrows on one side of an element spread out instead of meeting in one point.
+- A properties bar for the selection or the tool in hand; a right-click menu; a shortcut for every tool; double-click a tool to keep it.
+- Copy, cut, paste and duplicate; pasting lands where the pointer is, or beside the original right after copying; right-click › Paste lands where the menu opened.
+
+### Import and export
+
+- Import Excalidraw scenes, JSON Canvas (Obsidian) and the Claude whiteboard, from files, drops or the clipboard.
+- Copying puts the elements on the clipboard in a form the Claude whiteboard can paste.
+- Export PNG, SVG (vector, with fonts embedded), PDF (current page, selection or every page; fit, A4 or Letter) and JSON Canvas. Large exports are drawn in tiles in the background, with progress and Cancel.
+
+### And
+
+- A Claude skill that writes `.board` files, downloadable from Help › Use with Claude.
+- A logo with a life of its own: surprises on click, idle play, tips when you pick a tool, festive days. View › Playful Logo turns it off.

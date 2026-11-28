@@ -80,4 +80,4 @@ The browser tests start their own dev server on port 5199, beside any you have r
 
 ## License
 
-Not chosen yet.
+[MIT](LICENSE)
