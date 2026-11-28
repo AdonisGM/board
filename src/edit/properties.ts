@@ -94,6 +94,7 @@ export function createPropertiesBar(measure: Measure, onVisible: (visible: boole
   let styling: ToolId | null = null
 
   const closeMenu = () => {
+    menu?.previousElementSibling?.setAttribute('aria-expanded', 'false')
     menu?.remove()
     menu = null
   }
@@ -222,6 +223,8 @@ export function createPropertiesBar(measure: Measure, onVisible: (visible: boole
       const current = shared(shapes, (el) => (el.type === 'shape' ? el.kind : undefined))
       const b = button(t.props.kind, ChevronDown)
       b.classList.add('ui-props-menu-btn')
+      b.setAttribute('aria-haspopup', 'menu')
+      b.setAttribute('aria-expanded', 'false')
       b.prepend(document.createTextNode(current ? (t.props.kinds[current] ?? current) : '—'))
       b.addEventListener('click', (e) => {
         e.stopPropagation()
@@ -242,6 +245,7 @@ export function createPropertiesBar(measure: Measure, onVisible: (visible: boole
           menu.append(item)
         }
         b.parentElement!.append(menu)
+        b.setAttribute('aria-expanded', 'true')
       })
       parts.push(group(b))
     }
@@ -378,9 +382,17 @@ export function createPropertiesBar(measure: Measure, onVisible: (visible: boole
   tools.subscribe(schedule)
   stickerChoice.subscribe(schedule)
   toolStyles.subscribe(schedule)
+  // A press outside the menu closes it. Its own button counts as inside, so a second
+  // click on the button closes the menu instead of closing and reopening it.
   document.addEventListener('pointerdown', (e) => {
-    if (menu && !menu.contains(e.target as Node)) closeMenu()
+    if (menu && !menu.parentElement?.contains(e.target as Node)) closeMenu()
   })
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && menu) {
+      e.stopPropagation()
+      closeMenu()
+    }
+  }, true)
   render()
   return root
 }
