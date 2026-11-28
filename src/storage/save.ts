@@ -1,4 +1,5 @@
 import { encodeBoardFile } from '../format/codec'
+import { editor } from '../model/editor'
 import { currentRevision, documentStore, hasUnsavedWork, markSaved, type OpenDocument } from '../model/document'
 import { ask } from '../ui/confirm'
 import { t } from '../ui/i18n'
@@ -39,12 +40,13 @@ async function encode(doc: OpenDocument) {
 
 async function writeTo(doc: OpenDocument, handle: FileSystemFileHandle, adopt: boolean): Promise<boolean> {
   const revision = currentRevision()
+  const state = editor.stateId()
   try {
     const { bytes } = await encode(doc)
     const writable = await handle.createWritable()
     await writable.write(bytes as Uint8Array<ArrayBuffer>)
     await writable.close()
-    if (adopt) markSaved(doc, { handle, name: handle.name, size: bytes.length, dropped: 0 }, revision)
+    if (adopt) markSaved(doc, { handle, name: handle.name, size: bytes.length, dropped: 0 }, revision, state)
     toast(t.save.saved(handle.name))
     return true
   } catch (e) {
@@ -56,6 +58,7 @@ async function writeTo(doc: OpenDocument, handle: FileSystemFileHandle, adopt: b
 
 async function download(doc: OpenDocument, adopt: boolean): Promise<boolean> {
   const revision = currentRevision()
+  const state = editor.stateId()
   const name = suggestedName(doc)
   const { bytes } = await encode(doc)
   const url = URL.createObjectURL(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' }))
@@ -64,7 +67,7 @@ async function download(doc: OpenDocument, adopt: boolean): Promise<boolean> {
   a.download = name
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 30_000)
-  if (adopt) markSaved(doc, { name, size: bytes.length, dropped: 0 }, revision)
+  if (adopt) markSaved(doc, { name, size: bytes.length, dropped: 0 }, revision, state)
   toast(t.save.downloaded(name))
   return true
 }

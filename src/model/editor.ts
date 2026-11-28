@@ -1,4 +1,4 @@
-import type { Asset, Board, Comment, Element, Meta } from '../format/types'
+import type { Asset, Board, Comment, Element, Meta, Page } from '../format/types'
 
 // Every change to a board goes through a transaction. A transaction remembers
 // the state of everything it touches before the first change and after the
@@ -11,6 +11,8 @@ type Snapshot = {
   comments: Map<string, Comment | null>
   assets: Map<string, Asset | null>
   meta: Meta | null
+  // The whole page list, kept when pages are added, removed, renamed or reordered.
+  pages: Page[] | null
 }
 
 export type Change = {
@@ -22,12 +24,16 @@ export type Change = {
   replay: boolean
   // True when the board itself changed, as opposed to only the undo history.
   content: boolean
+  // True when pages were added, removed, renamed or reordered.
+  pageList?: boolean
 }
 
-type Entry = { label: string; pageId: string | null; before: Snapshot; after: Snapshot; merge?: string; at: number }
+// `id` names the state the board is in after this step, so a save can tell whether undo or redo came back to it.
+type Entry = { id: number; label: string; pageId: string | null; before: Snapshot; after: Snapshot; merge?: string; at: number }
 
 const clone = <T>(v: T): T => structuredClone(v)
-const emptySnapshot = (): Snapshot => ({ elements: new Map(), orders: new Map(), comments: new Map(), assets: new Map(), meta: null })
+const emptySnapshot = (): Snapshot => ({ elements: new Map(), orders: new Map(), comments: new Map(), assets: new Map(), meta: null, pages: null })
+let nextState = 1
 
 export class Transaction {
   private readonly before = emptySnapshot()
@@ -101,6 +107,13 @@ export class Transaction {
     this.editor.emitLive(this)
   }
 
+  // Changes the page list in place: add, remove, rename or reorder pages.
+  editPages(fn: (pages: Page[]) => void): void {
+    if (!this.before.pages) this.before.pages = clone(this.board.pages)
+    fn(this.board.pages)
+    this.editor.emitLive(this)
+  }
+
   setMeta(patch: Partial<Meta>): void {
     if (!this.before.meta) this.before.meta = clone(this.board.meta)
     Object.assign(this.board.meta, patch)
@@ -119,8 +132,19 @@ export class Transaction {
     else delete this.board.assets[id]
   }
 
+  get changesPages(): boolean {
+    return this.before.pages !== null
+  }
+
   get touched(): boolean {
-    return this.ids.size > 0 || this.pages.size > 0 || this.before.meta !== null || this.before.comments.size > 0 || this.before.assets.size > 0
+    return (
+      this.ids.size > 0 ||
+      this.pages.size > 0 ||
+      this.before.meta !== null ||
+      this.before.pages !== null ||
+      this.before.comments.size > 0 ||
+      this.before.assets.size > 0
+    )
   }
 
   // Finishes the transaction and records it for undo. Nothing is recorded if nothing changed.
@@ -135,7 +159,8 @@ export class Transaction {
     for (const id of this.before.comments.keys()) after.comments.set(id, this.board.comments[id] ? clone(this.board.comments[id]) : null)
     for (const id of this.before.assets.keys()) after.assets.set(id, this.board.assets[id] ? clone(this.board.assets[id]) : null)
     if (this.before.meta) after.meta = clone(this.board.meta)
-    this.editor.record({ label: this.label, pageId: this.pageId, before: this.before, after, merge: this.merge, at: Date.now() })
+    if (this.before.pages) after.pages = clone(this.board.pages)
+    this.editor.record({ id: 0, label: this.label, pageId: this.pageId, before: this.before, after, merge: this.merge, at: Date.now() })
   }
 
   // Puts everything back as it was before the transaction started.
@@ -143,7 +168,7 @@ export class Transaction {
     if (this.done) return
     this.done = true
     if (!this.touched) return
-    this.editor.restore(this.before, { ids: new Set(this.ids), pages: new Set(this.pages), replay: true, content: true })
+    this.editor.restore(this.before, { ids: new Set(this.ids), pages: new Set(this.pages), replay: true, content: true, pageList: !!this.before.pages })
   }
 }
 
@@ -161,6 +186,11 @@ export class Editor {
     this.board = board
     this.undoStack = []
     this.redoStack = []
+  }
+
+  // The state the board is in: the latest step's id, or 0 for how it was opened.
+  stateId(): number {
+    return this.undoStack[this.undoStack.length - 1]?.id ?? 0
   }
 
   get canUndo(): boolean {
@@ -211,7 +241,7 @@ export class Editor {
 
   emitLive(tx: Transaction, force = false): void {
     if (!tx.live && !force) return
-    this.emit({ ids: new Set(tx.ids), pages: new Set(tx.pages), replay: false, content: tx.touched })
+    this.emit({ ids: new Set(tx.ids), pages: new Set(tx.pages), replay: false, content: tx.touched, pageList: tx.changesPages })
   }
 
   record(entry: Entry): void {
@@ -224,26 +254,30 @@ export class Editor {
       for (const [k, v] of entry.before.comments) if (!last.before.comments.has(k)) last.before.comments.set(k, v)
       for (const [k, v] of entry.before.assets) if (!last.before.assets.has(k)) last.before.assets.set(k, v)
       last.before.meta ??= entry.before.meta
+      last.before.pages ??= entry.before.pages
       for (const [k, v] of entry.after.elements) last.after.elements.set(k, v)
       for (const [k, v] of entry.after.orders) last.after.orders.set(k, v)
       for (const [k, v] of entry.after.comments) last.after.comments.set(k, v)
       for (const [k, v] of entry.after.assets) last.after.assets.set(k, v)
       if (entry.after.meta) last.after.meta = entry.after.meta
+      if (entry.after.pages) last.after.pages = entry.after.pages
       last.at = entry.at
+      last.id = nextState++
       this.emit({ ids: new Set(), pages: new Set(), replay: false, content: false })
       return
     }
+    entry.id = nextState++
     this.undoStack.push(entry)
     if (this.undoStack.length > 200) this.undoStack.shift()
     this.emit({ ids: new Set(), pages: new Set(), replay: false, content: false })
   }
 
   private replay(entry: Entry, snapshot: Snapshot): void {
-    // Undo and redo happen on the page they belong to.
-    if (entry.pageId && entry.pageId !== this.pageOf()) this.onPage(entry.pageId)
     const ids = new Set([...entry.before.elements.keys(), ...entry.after.elements.keys()])
     const pages = new Set([...entry.before.orders.keys(), ...entry.after.orders.keys()])
-    this.restore(snapshot, { ids, pages, replay: true, content: true })
+    this.restore(snapshot, { ids, pages, replay: true, content: true, pageList: !!(entry.before.pages || entry.after.pages) })
+    // Undo and redo show the page they belong to; it may only exist again now that the step is back.
+    if (entry.pageId && entry.pageId !== this.pageOf()) this.onPage(entry.pageId)
   }
 
   restore(snapshot: Snapshot, change: Change): void {
@@ -253,6 +287,9 @@ export class Editor {
       if (el) board.elements[id] = clone(el)
       else delete board.elements[id]
     }
+    // The page list first, so the orders below land on the right pages. Page objects
+    // are replaced, so nothing should hold on to one across a change.
+    if (snapshot.pages) board.pages.splice(0, board.pages.length, ...clone(snapshot.pages))
     for (const [pageId, order] of snapshot.orders) {
       const page = board.pages.find((p) => p.id === pageId)
       if (page) page.order.splice(0, page.order.length, ...order)

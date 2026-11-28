@@ -2,7 +2,7 @@ import type { Board, Element } from '../format/types'
 import { SECTION_TITLE_BAND, rotatedBounds, union, type Rect } from '../geometry/bounds'
 import { routeArrow } from '../geometry/arrow-route'
 import { camera, type Camera } from './camera'
-import { editor } from './editor'
+import { editor, type Change } from './editor'
 
 export type OpenDocument = {
   board: Board
@@ -73,6 +73,9 @@ export function currentBounds(): Rect | null {
 }
 
 export function openDocument(doc: OpenDocument): void {
+  // A board opens in the editor's starting state, 0; it matches the file when it came from one unchanged.
+  savedState = doc.saved ? 0 : null
+  outOfBand = false
   state.doc = doc
   state.pageId = doc.board.pages[0].id
   pageCameras.clear()
@@ -100,13 +103,31 @@ export function newBoardDocument(title: string, pageTitle: string): OpenDocument
 // further edits does not mark those edits as saved.
 let revision = 0
 export const currentRevision = () => revision
+// The editor state the file on disk matches, or null when it matches none (never saved).
+let savedState: number | null = null
+// Changes the editor cannot undo (an embed's state) since the last save.
+let outOfBand = false
 
-export function markDirty(): void {
-  revision++
+function setSaved(saved: boolean): void {
   const { doc } = state
-  if (!doc || !doc.saved) return
-  doc.saved = false
+  if (!doc || doc.saved === saved) return
+  doc.saved = saved
   emit()
+}
+
+// `outside` is for changes made outside the editor, which undo cannot take back.
+export function markDirty(outside = false): void {
+  revision++
+  if (outside) outOfBand = true
+  setSaved(false)
+}
+
+// Edits make the board unsaved; undo and redo make it saved again exactly when
+// they bring it back to the state that was saved.
+export function noteChange(change: Change): void {
+  if (change.content) revision++
+  if (change.content && !change.replay) setSaved(false)
+  else setSaved(!outOfBand && savedState !== null && editor.stateId() === savedState)
 }
 
 // Unsaved changes worth a warning: an empty board that was never saved has nothing to lose.
@@ -115,10 +136,21 @@ export function hasUnsavedWork(doc: OpenDocument | null): boolean {
   return !!doc.handle || Object.keys(doc.board.elements).length > 0 || doc.board.pages.length > 1
 }
 
-export function markSaved(doc: OpenDocument, patch: Partial<OpenDocument>, atRevision: number): void {
+export function markSaved(doc: OpenDocument, patch: Partial<OpenDocument>, atRevision: number, atState: number): void {
   Object.assign(doc, patch)
-  if (revision === atRevision) doc.saved = true
+  if (revision === atRevision) {
+    doc.saved = true
+    savedState = atState
+    outOfBand = false
+  }
   emit()
+}
+
+// The size shown for the board, worked out again after edits.
+export function setSize(doc: OpenDocument, size: number): void {
+  if (doc.size === size) return
+  doc.size = size
+  if (doc === state.doc) emit()
 }
 
 // Renames the open board, as one undo step. A blank title keeps the old one.
@@ -128,6 +160,19 @@ export function renameBoard(title: string): void {
   if (!doc || doc.readOnly || !next || next === doc.board.meta.title) return
   editor.transact('Rename board', (tx) => tx.setMeta({ title: next }))
   emit()
+}
+
+// After the page list changes (a page added, removed, renamed or moved): redraw what
+// lists pages, and if the page on screen is gone, show the first one.
+export function pagesChanged(): void {
+  const { doc } = state
+  if (!doc) return
+  if (doc.board.pages.some((p) => p.id === state.pageId)) {
+    emit()
+    return
+  }
+  state.pageId = null
+  showPage(doc.board.pages[0].id)
 }
 
 // The first visit to a page fits its content; later visits restore the last view.

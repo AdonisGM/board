@@ -11,7 +11,7 @@ import './ui/styles/card.css'
 import './ui/styles/dialog.css'
 import './ui/styles/viewer.css'
 import { camera } from './model/camera'
-import { currentBounds, documentStore, markDirty, newBoardDocument, openDocument, showPage } from './model/document'
+import { currentBounds, documentStore, markDirty, newBoardDocument, noteChange, openDocument, pagesChanged, showPage } from './model/document'
 import { TOOL_IDS, tools } from './model/tools'
 import { registerEditCommands } from './edit/commands'
 import { installCreateTools } from './edit/create-tool'
@@ -26,6 +26,7 @@ import { mountViewport } from './render/viewport'
 import { installDrafts, restoreDraft, scheduleDraft } from './storage/drafts'
 import { installDrop, openExample, pickAndOpen } from './storage/open'
 import { confirmDiscard, save, saveAs } from './storage/save'
+import { installSizeEstimate } from './storage/size'
 import { registerAbout } from './ui/about'
 import { registerClaudeSkill } from './ui/claude-skill'
 import { registerCommand, runCommand } from './ui/commands'
@@ -69,7 +70,7 @@ const scene = mountScene(viewport.world, (el, state) => {
   const live = documentStore.get().doc?.board.elements[el.id]
   if (live?.type !== 'html') return
   live.state = state
-  markDirty()
+  markDirty(true)
   scheduleDraft()
 })
 view.subscribe((s) => viewport.setGridVisible(s.grid))
@@ -110,7 +111,8 @@ documentStore.subscribe(() => {
 editor.pageOf = () => documentStore.get().pageId
 editor.onPage = (pageId) => showPage(pageId)
 editor.subscribe((change) => {
-  if (change.content) markDirty()
+  noteChange(change)
+  if (change.pageList) pagesChanged()
 })
 installLinks(viewport.world)
 mountLayout(document.body, {
@@ -124,6 +126,7 @@ documentStore.subscribe(() => {
 })
 installKeyboard()
 installDrafts()
+installSizeEstimate()
 void restoreDraft()
 
 if (import.meta.env.DEV) {

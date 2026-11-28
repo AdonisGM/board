@@ -86,7 +86,9 @@ export function mountScene(world: HTMLElement, onEmbedSave: (el: HtmlElement, st
   const indexEntries = () => {
     const { doc, pageId } = documentStore.get()
     if (!doc || !pageId) return
-    const page = doc.board.pages.find((p) => p.id === pageId)!
+    // The page can be gone for a moment when it is deleted, until another page is shown.
+    const page = doc.board.pages.find((p) => p.id === pageId)
+    if (!page) return
     entries = page.order.map((id, index) => {
       const el = doc.board.elements[id]
       if (!bounds.has(id)) bounds.set(id, elementBounds(doc.board, el))
@@ -114,7 +116,8 @@ export function mountScene(world: HTMLElement, onEmbedSave: (el: HtmlElement, st
       return
     }
     world.dataset.page = pageId
-    const page = doc.board.pages.find((p) => p.id === pageId)!
+    const page = doc.board.pages.find((p) => p.id === pageId)
+    if (!page) return
     ctx = { board: doc.board, votes: countVotes(doc.board, page.order), onEmbedSave }
     indexEntries()
     cull()
@@ -130,7 +133,8 @@ export function mountScene(world: HTMLElement, onEmbedSave: (el: HtmlElement, st
       if (el.type !== 'arrow') continue
       if ((typeof el.from === 'string' && change.ids.has(el.from)) || (typeof el.to === 'string' && change.ids.has(el.to))) affected.add(el.id)
     }
-    const page = board.pages.find((p) => p.id === pageId)!
+    const page = board.pages.find((p) => p.id === pageId)
+    if (!page) return
     if ([...change.ids].some((id) => board.elements[id]?.type === 'sticker' || !board.elements[id])) {
       ctx.votes = countVotes(board, page.order)
       for (const id of page.order) if (board.elements[id]?.type === 'sticker') affected.add(id)
