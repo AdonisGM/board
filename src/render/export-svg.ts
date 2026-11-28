@@ -11,7 +11,7 @@ import { visibleBounds } from '../edit/hit'
 import { t } from '../ui/i18n'
 import { arrowRoute, countVotes } from './elements'
 import { drawnSize } from './drawn'
-import { part, slicer, type Progress } from './pause'
+import { part, pause, slicer, type Progress } from './pause'
 
 // Exports a page, or part of it, as a standalone SVG of real SVG shapes and text
 // (no HTML inside), so it opens in browsers and drawing apps alike. Text is laid
@@ -482,84 +482,232 @@ function chosen(board: Board, pageId: string, ids?: Set<string>): string[] {
   return order.filter((id) => keep.has(id))
 }
 
-export async function exportSvg(opts: ExportOptions): Promise<{ svg: string; width: number; height: number; background: string } | null> {
+// The picture of an export, element by element: each element's markup with the
+// box it draws in, and what every piece needs (fonts, clip paths, the shadow).
+type Prepared = {
+  parts: { svg: string; box: Rect }[]
+  head: string
+  x0: number
+  y0: number
+  width: number
+  height: number
+  background: string
+  withBackground: boolean
+  title: string
+}
+
+const SHADOW =
+  '<filter id="note-shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="0.5" flood-color="#000" flood-opacity="0.18"/><feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#000" flood-opacity="0.18"/></filter>'
+
+async function prepare(opts: ExportOptions): Promise<Prepared | null> {
   const { board, pageId } = opts
   const ids = chosen(board, pageId, opts.ids)
   if (!ids.length) return null
   await document.fonts.ready
-  const boxes = ids.flatMap((id) => {
-    const el = board.elements[id]
-    const b = el ? visibleBounds(board, el) : null
-    if (!b) return []
-    // Section titles sit above the frame; vote badges poke out of stickers.
-    return el.type === 'container' ? [{ ...b, y: b.y - SECTION_TITLE_BAND, h: b.h + SECTION_TITLE_BAND }] : el.type === 'sticker' ? [{ x: b.x, y: b.y - 6, w: b.w + 8, h: b.h + 6 }] : [b]
-  })
-  const x0 = Math.min(...boxes.map((b) => b.x)) - PAD
-  const y0 = Math.min(...boxes.map((b) => b.y)) - PAD
-  const width = Math.ceil(Math.max(...boxes.map((b: Rect) => b.x + b.w)) - x0 + PAD)
-  const height = Math.ceil(Math.max(...boxes.map((b: Rect) => b.y + b.h)) - y0 + PAD)
-
   const ctx: Ctx = { board, pal: readPalette(opts.theme), used: new Set(), votes: countVotes(board, ids), defs: [], files: opts.files ?? {} }
+  const parts: Prepared['parts'] = []
+  // Plain loops for the extent: spreading tens of thousands of numbers into Math.min overflows Safari.
+  let left = Infinity
+  let top = Infinity
+  let right = -Infinity
+  let bottom = -Infinity
   // Drawn in slices, so a big board does not freeze the page.
-  const parts: string[] = []
   const breathe = slicer(opts.signal)
   for (let i = 0; i < ids.length; i++) {
     const el = board.elements[ids[i]]
-    if (el) parts.push(elementSvg(el, ctx))
+    const b = el ? visibleBounds(board, el) : null
+    if (el && b) {
+      // Section titles sit above the frame; vote badges poke out of stickers.
+      const box = el.type === 'container' ? { ...b, y: b.y - SECTION_TITLE_BAND, h: b.h + SECTION_TITLE_BAND } : el.type === 'sticker' ? { x: b.x, y: b.y - 6, w: b.w + 8, h: b.h + 6 } : b
+      left = Math.min(left, box.x)
+      top = Math.min(top, box.y)
+      right = Math.max(right, box.x + box.w)
+      bottom = Math.max(bottom, box.y + box.h)
+      parts.push({ svg: elementSvg(el, ctx), box })
+    }
     if (i % 32 === 31) {
       opts.progress?.((0.9 * i) / ids.length)
       await breathe()
     }
   }
-  const body = parts.join('')
+  if (!parts.length) return null
   const faces = await fontFaces(ctx.used)
   opts.progress?.(1)
-  const background = opts.background ? `<rect x="${x0}" y="${y0}" width="${width}" height="${height}" fill="${ctx.pal['--bg']}"/>` : ''
-  const shadow = '<filter id="note-shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="0.5" flood-color="#000" flood-opacity="0.18"/><feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#000" flood-opacity="0.18"/></filter>'
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${x0} ${y0} ${width} ${height}">` +
-    `<title>${esc(board.meta.title)}</title>` +
-    `<defs>${faces ? `<style>${faces}</style>` : ''}${shadow}${ctx.defs.join('')}</defs>` +
-    background +
-    body +
-    '</svg>'
-  return { svg, width, height, background: ctx.pal['--bg'] }
+  const x0 = left - PAD
+  const y0 = top - PAD
+  return {
+    parts,
+    head: `<defs>${faces ? `<style>${faces}</style>` : ''}${SHADOW}${ctx.defs.join('')}</defs>`,
+    x0,
+    y0,
+    width: Math.ceil(right - x0 + PAD),
+    height: Math.ceil(bottom - y0 + PAD),
+    background: ctx.pal['--bg'],
+    withBackground: opts.background,
+    title: board.meta.title,
+  }
 }
 
-// The export drawn into a canvas at `scale` pixels per board unit; very large
-// boards are drawn smaller rather than failing, within the browser's canvas
-// limits and `maxPixels`. The SVG is decoded before drawing so its embedded
-// fonts are in place. `background` is the theme's board colour.
+// An SVG of the region `view` (in board units), `size` pixels big, with the given pieces.
+function svgOf(p: Prepared, view: Rect, size: { w: number; h: number }, pieces: string[]): string {
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${size.w}" height="${size.h}" viewBox="${view.x} ${view.y} ${view.w} ${view.h}">` +
+    `<title>${esc(p.title)}</title>` +
+    p.head +
+    (p.withBackground ? `<rect x="${view.x}" y="${view.y}" width="${view.w}" height="${view.h}" fill="${p.background}"/>` : '') +
+    pieces.join('') +
+    '</svg>'
+  )
+}
+
+export async function exportSvg(opts: ExportOptions): Promise<{ svg: string; width: number; height: number; background: string } | null> {
+  const p = await prepare(opts)
+  if (!p) return null
+  const view = { x: p.x0, y: p.y0, w: p.width, h: p.height }
+  const svg = svgOf(
+    p,
+    view,
+    { w: p.width, h: p.height },
+    p.parts.map((part) => part.svg),
+  )
+  return { svg, width: p.width, height: p.height, background: p.background }
+}
+
+// The browser decodes and draws an SVG image in one piece, on the page's own
+// thread: for a board of tens of thousands of elements, seconds of frozen page.
+// So a big picture is drawn in tiles, each a small SVG of only what lies in it,
+// decoded and drawn on its own, with pauses between. The tiles are sized from
+// the picture: a small one is a single tile; a big one gets as few tiles as keep
+// each under MAX_TILE_PIXELS and about MAX_TILE_ELEMENTS elements, shaped like it.
+const MAX_TILE_PIXELS = 2048 * 2048
+const MAX_TILE_ELEMENTS = 1500
+const MIN_TILE = 512
+// Board units around each element's box that its drawing may still reach (a shadow, a stroke).
+const BLEED = 24
+
+// For tests: a fixed tile size instead, or null for the sizing above.
+let fixedTile: number | null = null
+export function setTileSize(px: number | null): void {
+  fixedTile = px
+}
+
+function tileSize(width: number, height: number, elements: number): { w: number; h: number } {
+  if (fixedTile) return { w: fixedTile, h: fixedTile }
+  const count = Math.max(1, Math.ceil((width * height) / MAX_TILE_PIXELS), Math.ceil(elements / MAX_TILE_ELEMENTS))
+  const cols = Math.min(Math.max(1, Math.round(Math.sqrt((count * width) / height))), Math.max(1, Math.floor(width / MIN_TILE)))
+  const rows = Math.min(Math.ceil(count / cols), Math.max(1, Math.floor(height / MIN_TILE)))
+  return { w: Math.ceil(width / cols), h: Math.ceil(height / rows) }
+}
+
+type Tiled = { width: number; height: number; units: { w: number; h: number }; background: string }
+
+async function drawTiles(
+  opts: ExportOptions,
+  scale: number,
+  maxPixels: number,
+  onTile: (tile: HTMLCanvasElement, x: number, y: number, w: number, h: number, size: { width: number; height: number }) => void,
+): Promise<Tiled | null> {
+  const p = await prepare({ ...opts, progress: part(opts.progress, 0, 0.3) })
+  if (!p) return null
+  // Very large boards are drawn smaller rather than failing.
+  const fit = Math.min(scale, 16384 / p.width, 16384 / p.height, Math.sqrt(maxPixels / (p.width * p.height)))
+  const width = Math.max(1, Math.round(p.width * fit))
+  const height = Math.max(1, Math.round(p.height * fit))
+  const tile = tileSize(width, height, p.parts.length)
+  const cols = Math.ceil(width / tile.w)
+  const rows = Math.ceil(height / tile.h)
+  // Each piece goes to the tiles its box (and bleed) touches.
+  const tiles: number[][] = Array.from({ length: cols * rows }, () => [])
+  p.parts.forEach((piece, i) => {
+    const b = piece.box
+    const c0 = Math.max(0, Math.floor(((b.x - BLEED - p.x0) * fit) / tile.w))
+    const c1 = Math.min(cols - 1, Math.floor(((b.x + b.w + BLEED - p.x0) * fit) / tile.w))
+    const r0 = Math.max(0, Math.floor(((b.y - BLEED - p.y0) * fit) / tile.h))
+    const r1 = Math.min(rows - 1, Math.floor(((b.y + b.h + BLEED - p.y0) * fit) / tile.h))
+    for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) tiles[r * cols + c].push(i)
+  })
+  const canvas = document.createElement('canvas')
+  const g = canvas.getContext('2d', { willReadFrequently: true })!
+  for (let t = 0; t < tiles.length; t++) {
+    opts.signal?.throwIfAborted()
+    const x = (t % cols) * tile.w
+    const y = Math.floor(t / cols) * tile.h
+    const w = Math.min(tile.w, width - x)
+    const h = Math.min(tile.h, height - y)
+    canvas.width = w
+    canvas.height = h
+    const view = { x: p.x0 + x / fit, y: p.y0 + y / fit, w: w / fit, h: h / fit }
+    const svg = svgOf(
+      p,
+      view,
+      { w, h },
+      tiles[t].map((i) => p.parts[i].svg),
+    )
+    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
+    try {
+      const img = new Image()
+      img.src = url
+      await img.decode()
+      // Fonts inside an SVG image can settle a moment after it decodes; the first
+      // tile waits for them, later ones find them loaded.
+      await new Promise((r) => setTimeout(r, t === 0 ? 60 : 0))
+      g.clearRect(0, 0, w, h)
+      g.drawImage(img, 0, 0, w, h)
+    } finally {
+      URL.revokeObjectURL(url)
+    }
+    onTile(canvas, x, y, w, h, { width, height })
+    opts.progress?.(0.3 + (0.7 * (t + 1)) / tiles.length)
+    await pause()
+  }
+  return { width, height, units: { w: p.width, h: p.height }, background: p.background }
+}
+
+// The export drawn into one canvas at `scale` pixels per board unit, within the
+// browser's canvas limits and `maxPixels`. `background` is the theme's board colour.
 export async function rasterize(
   opts: ExportOptions,
   scale: number,
   maxPixels = 268_000_000,
 ): Promise<{ canvas: HTMLCanvasElement; width: number; height: number; background: string } | null> {
-  const out = await exportSvg({ ...opts, progress: part(opts.progress, 0, 0.55) })
-  if (!out) return null
-  const url = URL.createObjectURL(new Blob([out.svg], { type: 'image/svg+xml' }))
-  try {
-    const img = new Image()
-    img.src = url
-    await img.decode()
-    opts.progress?.(0.75)
-    // Fonts inside an SVG image can settle a moment after it decodes.
-    await new Promise((r) => setTimeout(r, 60))
-    opts.signal?.throwIfAborted()
-    const canvas = document.createElement('canvas')
-    const fit = Math.min(scale, 16384 / out.width, 16384 / out.height, Math.sqrt(maxPixels / (out.width * out.height)))
-    canvas.width = Math.max(1, Math.round(out.width * fit))
-    canvas.height = Math.max(1, Math.round(out.height * fit))
-    canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height)
-    opts.progress?.(1)
-    return { canvas, width: out.width, height: out.height, background: out.background }
-  } finally {
-    URL.revokeObjectURL(url)
-  }
+  const canvas = document.createElement('canvas')
+  let g: CanvasRenderingContext2D | null = null
+  const done = await drawTiles(opts, scale, maxPixels, (tile, x, y, _w, _h, size) => {
+    if (!g) {
+      canvas.width = size.width
+      canvas.height = size.height
+      g = canvas.getContext('2d')!
+    }
+    g.drawImage(tile, x, y)
+  })
+  return done ? { canvas, width: done.units.w, height: done.units.h, background: done.background } : null
+}
+
+// The export as RGB pixels, three bytes each, built tile by tile so no single
+// huge canvas is read back at once (for PDF pages).
+export async function rasterPixels(
+  opts: ExportOptions,
+  scale: number,
+  maxPixels: number,
+): Promise<{ pixels: Uint8Array; width: number; height: number; units: { w: number; h: number }; background: string } | null> {
+  let rgb: Uint8Array | null = null
+  const done = await drawTiles(opts, scale, maxPixels, (tile, x, y, w, h, size) => {
+    rgb ??= new Uint8Array(size.width * size.height * 3)
+    const data = tile.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, w, h).data
+    for (let row = 0; row < h; row++) {
+      let j = ((y + row) * size.width + x) * 3
+      for (let i = row * w * 4, end = i + w * 4; i < end; i += 4, j += 3) {
+        rgb[j] = data[i]
+        rgb[j + 1] = data[i + 1]
+        rgb[j + 2] = data[i + 2]
+      }
+    }
+  })
+  return done && rgb ? { pixels: rgb, width: done.width, height: done.height, units: done.units, background: done.background } : null
 }
 
 export async function exportPng(opts: ExportOptions, scale: number): Promise<Blob | null> {
-  const drawn = await rasterize({ ...opts, progress: part(opts.progress, 0, 0.8) }, scale)
+  const drawn = await rasterize({ ...opts, progress: part(opts.progress, 0, 0.85) }, scale)
   if (!drawn) return null
   const png = await new Promise<Blob | null>((resolve) => drawn.canvas.toBlob(resolve, 'image/png'))
   opts.progress?.(1)

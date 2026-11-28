@@ -1,7 +1,7 @@
 import { zlib } from 'fflate'
 import { pdfDocument, type Paper, type Picture } from '../format/pdf'
-import { rasterize, type ExportOptions } from './export-svg'
-import { part, slicer } from './pause'
+import { rasterPixels, type ExportOptions } from './export-svg'
+import { part } from './pause'
 
 // PDF export: each exported page of the board becomes a page of the document,
 // drawn as a sharp picture on the theme's background (format/pdf.ts writes it).
@@ -24,29 +24,13 @@ const compress = (data: Uint8Array) =>
   new Promise<Uint8Array>((resolve, reject) => zlib(data, { level: 6 }, (error, out) => (error ? reject(error) : resolve(out))))
 
 async function picture(opts: ExportOptions, scale: number): Promise<Picture | null> {
-  const drawn = await rasterize({ ...opts, background: true, progress: part(opts.progress, 0, 0.6) }, scale, MAX_PIXELS)
+  const drawn = await rasterPixels({ ...opts, background: true, progress: part(opts.progress, 0, 0.75) }, scale, MAX_PIXELS)
   if (!drawn) return null
-  const { canvas } = drawn
-  const { width, height } = canvas
-  const rgba = canvas.getContext('2d')!.getImageData(0, 0, width, height).data
-  const rgb = new Uint8Array(width * height * 3)
-  const breathe = slicer(opts.signal)
-  for (let y = 0; y < height; y++) {
-    for (let i = y * width * 4, j = y * width * 3, end = i + width * 4; i < end; i += 4, j += 3) {
-      rgb[j] = rgba[i]
-      rgb[j + 1] = rgba[i + 1]
-      rgb[j + 2] = rgba[i + 2]
-    }
-    if (y % 64 === 63) {
-      opts.progress?.(0.6 + (0.1 * y) / height)
-      await breathe()
-    }
-  }
-  opts.progress?.(0.7)
-  const pixels = await compress(rgb)
+  opts.signal?.throwIfAborted()
+  const pixels = await compress(drawn.pixels)
   opts.signal?.throwIfAborted()
   opts.progress?.(1)
-  return { width, height, pixels, units: { w: drawn.width, h: drawn.height }, background: rgbOf(drawn.background) }
+  return { width: drawn.width, height: drawn.height, pixels, units: drawn.units, background: rgbOf(drawn.background) }
 }
 
 // One picture per page; the progress is shared out evenly between them.
