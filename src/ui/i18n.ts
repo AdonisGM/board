@@ -256,6 +256,12 @@ const en = {
     openLink: 'Open a link',
     drawArrow: 'Draw an arrow from a shape',
     connectPoint: 'Drag one of its dots',
+    reconnect: 'Reconnect an arrow',
+    dragEnd: 'Drag its end onto a shape',
+    addBend: 'Add a bend to an arrow',
+    dragMidpoint: 'Drag a faint dot on it',
+    removeBend: 'Remove a bend',
+    doubleClickBend: 'Double-click it',
   },
   about: {
     intro: [
@@ -600,6 +606,12 @@ const vi: Strings = {
     openLink: 'Mở liên kết',
     drawArrow: 'Vẽ mũi tên từ một hình',
     connectPoint: 'Kéo một chấm nối của hình',
+    reconnect: 'Nối lại mũi tên',
+    dragEnd: 'Kéo đầu mũi tên sang hình khác',
+    addBend: 'Thêm điểm gấp cho mũi tên',
+    dragMidpoint: 'Kéo chấm mờ trên mũi tên',
+    removeBend: 'Xoá điểm gấp',
+    doubleClickBend: 'Bấm đúp vào điểm đó',
   },
   about: {
     intro: [

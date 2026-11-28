@@ -58,6 +58,9 @@ function groups(): Group[] {
       { label: h.nextCell, keys: ['Tab'] },
       { label: h.openLink, keys: [mod], text: `+ ${h.click}` },
       { label: h.drawArrow, text: h.connectPoint },
+      { label: h.reconnect, text: h.dragEnd },
+      { label: h.addBend, text: h.dragMidpoint },
+      { label: h.removeBend, text: h.doubleClickBend },
     ],
   }
 

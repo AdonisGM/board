@@ -7,7 +7,7 @@ import { tools } from '../model/tools'
 import { view } from '../ui/view-settings'
 import { elementsIn, hits, hitTest } from './hit'
 import { GRID, groupMates, moveBy, reparent, snap, withDependents } from './ops'
-import { rotatePoint, type Frame, type Guide, type Handle, type Overlay } from './overlay'
+import { connectable, rotatePoint, type Frame, type Guide, type Handle, type Overlay } from './overlay'
 import { selection } from './selection'
 
 const DRAG_START = 3
@@ -20,6 +20,7 @@ type Drag =
   | { kind: 'marquee'; start: Point; base: string[] }
   | { kind: 'resize'; handle: Handle; tx: Transaction; frame: Frame; originals: Map<string, Element> }
   | { kind: 'rotate'; tx: Transaction; frame: Frame; startAngle: number; original: number }
+  | { kind: 'arrow'; id: string; part: 'from' | 'to' | 'bend'; index: number; tx: Transaction }
 
 export function toWorld(clientX: number, clientY: number): Point {
   const c = camera.get()
@@ -265,6 +266,7 @@ const HOVER_REACH = 26
 
 export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: SelectHooks): void {
   const { measure } = hooks
+  let pressedBend: { index: number; at: number } | null = null
   let drag: Drag | null = null
 
   const active = (e: PointerEvent) =>
@@ -276,6 +278,25 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
     const p = toWorld(e.clientX, e.clientY)
     const handle = (e.target as globalThis.Element).closest?.('[data-handle]')?.getAttribute('data-handle') as Handle | null
     e.preventDefault()
+
+    // A selected arrow's ends, bends and the points that add a bend.
+    if ((handle === 'from' || handle === 'to' || handle === 'bend' || handle === 'add-bend') && canEdit()) {
+      const id = selection.ids()[0]
+      const el = doc.board.elements[id]
+      if (el?.type !== 'arrow') return
+      board.setPointerCapture(e.pointerId)
+      const index = Number((e.target as globalThis.Element).getAttribute('data-index') ?? 0)
+      // Pointer capture sends the double-click to the board, so remember which bend was pressed.
+      pressedBend = handle === 'bend' ? { index, at: e.timeStamp } : null
+      const tx = editor.begin('Edit arrow')
+      if (handle === 'add-bend') {
+        const bends = [...(el.bends ?? [])]
+        bends.splice(index, 0, [p.x, p.y])
+        tx.set(id, { bends })
+        drag = { kind: 'arrow', id, part: 'bend', index, tx }
+      } else drag = { kind: 'arrow', id, part: handle, index, tx }
+      return
+    }
 
     if (handle === 'connect' && canEdit()) {
       const id = (e.target as globalThis.Element).getAttribute('data-id')
@@ -350,7 +371,27 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
       }
     }
 
-    if (drag.kind === 'move') {
+    if (drag.kind === 'arrow') {
+      const el = doc.board.elements[drag.id]
+      if (el?.type !== 'arrow') return
+      if (drag.part === 'bend') {
+        // Free, or on the grid with Shift, like everything else.
+        const bends = [...(el.bends ?? [])]
+        bends[drag.index] = e.shiftKey ? [snap(p.x), snap(p.y)] : [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]
+        drag.tx.set(drag.id, { bends })
+      } else {
+        // An end attaches to the element under it (not the one the other end is on), or stays where it is dropped.
+        const other = drag.part === 'from' ? el.to : el.from
+        const targets = pageOrder().filter((id) => {
+          const t = doc.board.elements[id]
+          return !!t && connectable(t) && id !== other
+        })
+        const hit = hitTest(doc.board, targets, p, 4 / camera.get().z, true)
+        overlay.setTarget(hit)
+        const point: [number, number] = [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10]
+        drag.tx.set(drag.id, drag.part === 'from' ? { from: hit ?? point, fromSide: undefined } : { to: hit ?? point, toSide: undefined })
+      }
+    } else if (drag.kind === 'move') {
       const want = snapMove(drag.startBox, p.x - drag.start.x, p.y - drag.start.y, drag.targets, { free: e.altKey, grid: e.shiftKey })
       moveBy(drag.tx, selection.ids(), want.dx - drag.applied.x, want.dy - drag.applied.y)
       drag.applied = { x: want.dx, y: want.dy }
@@ -399,7 +440,8 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
       }
       return
     }
-    if (current.kind === 'move' || current.kind === 'resize' || current.kind === 'rotate') {
+    if (current.kind === 'arrow') overlay.setTarget(null)
+    if (current.kind === 'move' || current.kind === 'resize' || current.kind === 'rotate' || current.kind === 'arrow') {
       if (cancel) {
         current.tx.cancel()
         return
@@ -429,6 +471,18 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
   board.addEventListener('dblclick', (e) => {
     const doc = documentStore.get().doc
     if (!doc || tools.get() !== 'toolSelect' || !canEdit()) return
+    // Double-clicking a bend removes it.
+    if (pressedBend && e.timeStamp - pressedBend.at < 600) {
+      const index = pressedBend.index
+      pressedBend = null
+      const id = selection.ids()[0]
+      const el = doc.board.elements[id]
+      if (el?.type !== 'arrow') return
+      const bends = [...(el.bends ?? [])]
+      bends.splice(index, 1)
+      editor.transact('Remove bend', (tx) => tx.set(id, { bends: bends.length ? bends : undefined }))
+      return
+    }
     // Locked embeds can still be used, so the double-click looks at locked elements too.
     const id = hitTest(doc.board, pageOrder(), toWorld(e.clientX, e.clientY), 4 / camera.get().z, true)
     const cellNode = (e.target as globalThis.Element).closest?.<HTMLElement>('[data-row][data-col]')

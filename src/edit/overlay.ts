@@ -9,7 +9,7 @@ import { selection } from './selection'
 // Selection outlines, handles, the marquee and snap guides, drawn in screen space
 // so their size does not change with zoom. Only the handles take pointer events.
 
-export type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate' | 'connect'
+export type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate' | 'connect' | 'from' | 'to' | 'bend' | 'add-bend'
 // A line to show while snapping: an alignment line, or a measured gap (`kind: 'gap'`).
 export type Guide = { x1: number; y1: number; x2: number; y2: number; kind?: 'gap' }
 
@@ -18,7 +18,8 @@ export type Frame = { x: number; y: number; w: number; h: number; rotation: numb
 
 const SVG = 'http://www.w3.org/2000/svg'
 const HANDLES: Handle[] = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']
-const HANDLE_POS: Record<Exclude<Handle, 'rotate' | 'connect'>, [number, number]> = {
+type BoxHandle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'
+const HANDLE_POS: Record<BoxHandle, [number, number]> = {
   nw: [0, 0],
   n: [0.5, 0],
   ne: [1, 0],
@@ -126,6 +127,49 @@ export function mountOverlay(board: HTMLElement): Overlay {
       }
     }
 
+    // One arrow: its ends can be dragged to another element, its bends moved, and new
+    // bends pulled out of the middle of each stretch.
+    const lone = ids.length === 1 ? board.elements[ids[0]] : null
+    if (lone?.type === 'arrow' && !doc.readOnly && !lone.locked) {
+      const pts = arrowPoints(board, lone)
+      if (pts.length >= 2) {
+        const bends = (lone.bends ?? []).map(([x, y]) => ({ x, y }))
+        const through = [pts[0], ...bends, pts[pts.length - 1]]
+        // Each add point sits halfway along the drawn path between two waypoints, so it
+        // is on the line for elbow and curved routes too.
+        const along = [0]
+        for (let i = 1; i < pts.length; i++) along.push(along[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y))
+        const vertex: number[] = []
+        let from = 0
+        for (const w of through) {
+          let best = from
+          for (let i = from; i < pts.length; i++) if (Math.hypot(pts[i].x - w.x, pts[i].y - w.y) < Math.hypot(pts[best].x - w.x, pts[best].y - w.y)) best = i
+          vertex.push(best)
+          from = best
+        }
+        vertex[vertex.length - 1] = pts.length - 1
+        const at = (length: number) => {
+          let i = 1
+          while (i < pts.length - 1 && along[i] < length) i++
+          const span = along[i] - along[i - 1] || 1
+          const k = Math.min(1, Math.max(0, (length - along[i - 1]) / span))
+          return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * k, y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * k }
+        }
+        for (let i = 0; i < through.length - 1; i++) {
+          const m = toScreen(at((along[vertex[i]] + along[vertex[i + 1]]) / 2))
+          root.append(svg('circle', { cx: m.x, cy: m.y, r: 4, class: 'ov-handle ov-add-bend', 'data-handle': 'add-bend', 'data-index': i }))
+        }
+        bends.forEach((b, i) => {
+          const s = toScreen(b)
+          root.append(svg('rect', { x: s.x - 4.5, y: s.y - 4.5, width: 9, height: 9, rx: 2, transform: `rotate(45 ${s.x} ${s.y})`, class: 'ov-handle ov-bend', 'data-handle': 'bend', 'data-index': i }))
+        })
+        for (const [end, p] of [['from', pts[0]], ['to', pts[pts.length - 1]]] as const) {
+          const s = toScreen(p)
+          root.append(svg('circle', { cx: s.x, cy: s.y, r: 5.5, class: 'ov-handle ov-end', 'data-handle': end }))
+        }
+      }
+    }
+
     const f = selectionFrame(ids)
     if (f && !(ids.length === 1 && board.elements[ids[0]].type === 'arrow')) {
       const c = { x: f.x + f.w / 2, y: f.y + f.h / 2 }
@@ -136,7 +180,7 @@ export function mountOverlay(board: HTMLElement): Overlay {
         const sticker = f.single?.type === 'sticker'
         for (const h of HANDLES) {
           if (sticker && h.length === 1) continue
-          const [u, v] = HANDLE_POS[h as Exclude<Handle, 'rotate' | 'connect'>]
+          const [u, v] = HANDLE_POS[h as BoxHandle]
           const p = toScreen(corner(u, v))
           // Pick a resize cursor that matches the handle's direction after rotation.
           const angle = (((Math.atan2(v - 0.5, u - 0.5) * 180) / Math.PI + f.rotation + 360 + 22.5) % 180) / 45

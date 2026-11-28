@@ -94,6 +94,29 @@ polyline.ov-hover {
   opacity: 1;
 }
 
+/* A selected arrow: ends to re-attach, bends to move, and faint points to pull new bends from. */
+.ov-end {
+  fill: var(--el-accent);
+  stroke: var(--el-surface);
+  stroke-width: 2;
+  cursor: move;
+}
+
+.ov-bend {
+  cursor: move;
+}
+
+.ov-add-bend {
+  fill: var(--el-surface);
+  stroke-width: 1.25;
+  opacity: 0.7;
+  cursor: copy;
+}
+
+.ov-add-bend:hover {
+  opacity: 1;
+}
+
 .ov-stem {
   stroke: var(--el-accent);
   stroke-width: 1;
