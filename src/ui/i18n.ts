@@ -84,7 +84,7 @@ const en = {
         lines: ['New year, new boards. 🎇', 'Cheers to what you will draw next. 🥂'],
       },
       birthday: {
-        greeting: 'Today is AdonisGM’s birthday! 🎂',
+        greeting: 'Happy birthday, AdonisGM! 🎂',
         lines: ['Make a wish. 🎂', 'One more year of drawing boxes and arrows. 🎈'],
       },
     } as Record<string, { greeting: string; lines: readonly string[] }>,
@@ -418,7 +418,7 @@ const vi: Strings = {
         lines: ['Năm mới, những board mới. 🎇', 'Nâng ly cho những gì bạn sắp vẽ. 🥂'],
       },
       birthday: {
-        greeting: 'Hôm nay là sinh nhật AdonisGM! 🎂',
+        greeting: 'Mừng sinh nhật AdonisGM! 🎂',
         lines: ['Ước một điều đi. 🎂', 'Thêm một năm vẽ hộp và mũi tên. 🎈'],
       },
     } as Record<string, { greeting: string; lines: readonly string[] }>,

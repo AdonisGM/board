@@ -16,8 +16,8 @@ const TET = ['2026-02-17', '2027-02-06', '2028-01-26', '2029-02-13', '2030-02-03
 // Rằm tháng Tám (Mid-Autumn Festival).
 const MID_AUTUMN = ['2026-09-25', '2027-09-15', '2028-10-03', '2029-09-22', '2030-09-12', '2031-10-01', '2032-09-19', '2033-09-08', '2034-09-27', '2035-09-16']
 
-// The author's birthday as [month, day], or null to leave it out.
-export const BIRTHDAY: [number, number] | null = null
+// The author's birthday, celebrated over a few days of one month, or null to leave it out.
+export const BIRTHDAY: { month: number; from: number; to: number } | null = { month: 11, from: 13, to: 15 }
 
 const SEASONS: Record<SeasonId, Season> = {
   tet: { id: 'tet', confetti: 'blossoms', colors: ['#f5c518', '#f7d54a', '#f4a6c0', '#f28fb0'], emoji: ['🧧', '🌸', '🌼', '🏮', '🍊', '🎆'] },
@@ -55,7 +55,7 @@ export const today = () => override ?? new Date()
 export function seasonOn(date: Date = today()): Season | null {
   const m = date.getMonth() + 1
   const d = date.getDate()
-  if (BIRTHDAY && BIRTHDAY[0] === m && BIRTHDAY[1] === d) return SEASONS.birthday
+  if (BIRTHDAY && BIRTHDAY.month === m && d >= BIRTHDAY.from && d <= BIRTHDAY.to) return SEASONS.birthday
   // From the last days of the old year to mùng 7.
   if (near(TET, date, 3, 6)) return SEASONS.tet
   if (near(MID_AUTUMN, date, 3, 1)) return SEASONS.midAutumn
