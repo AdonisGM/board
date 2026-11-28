@@ -5,3 +5,6 @@ __pycache__
 *.pyc
 test-results
 playwright-report
+
+# Deployment files for my own server, kept local
+/deploy/
