@@ -10,6 +10,7 @@ import { hitTest } from './hit'
 import { connectable } from './overlay'
 import { normalizeOrder, pageOrder, reparent, snap } from './ops'
 import { canEdit, toWorld } from './select-tool'
+import { styleFor } from './tool-styles'
 import { selection } from './selection'
 
 // Tools that place new elements. A click places a default-sized element, a drag
@@ -126,6 +127,7 @@ export function installCreateTools(board: HTMLElement, hooks: CreateHooks): Crea
         points: pts.map((v, i) => Math.round((v - (i % 2 ? y0 : x0)) * 10) / 10),
         color: 'ink',
         width: 3,
+        ...styleFor('toolPen'),
         ...(e.pointerType === 'pen' ? { pressure: drag.pressure!.map((v) => Math.round(v * 100) / 100) } : {}),
       }
       if (!drag.id) {
@@ -144,10 +146,12 @@ export function installCreateTools(board: HTMLElement, hooks: CreateHooks): Crea
       const from: string | [number, number] = fromHit ?? [drag.start.x, drag.start.y]
       const to: string | [number, number] = toHit && toHit !== fromHit ? toHit : [p.x, p.y]
       hooks.setTarget(typeof to === 'string' ? to : null)
-      const route = typeof from === 'string' || typeof to === 'string' ? undefined : 'straight'
+      // The tool's chosen route wins; otherwise free-standing arrows are straight and attached ones elbow.
+      const style = styleFor('toolArrow')
+      const route = style.route ?? (typeof from === 'string' || typeof to === 'string' ? undefined : 'straight')
       if (!drag.id) {
         drag.id = newId(doc.board, 'a')
-        drag.tx.add(pageId, { id: drag.id, type: 'arrow', from, to, route, createdAt: now(), updatedAt: now() } as Element)
+        drag.tx.add(pageId, { id: drag.id, type: 'arrow', from, to, ...style, route, createdAt: now(), updatedAt: now() } as Element)
       } else drag.tx.set(drag.id, { from, to, route })
       return
     }
@@ -253,7 +257,7 @@ export function installCreateTools(board: HTMLElement, hooks: CreateHooks): Crea
       const cols = { 'c-1': { at: 0, w: 160 }, 'c-2': { at: 1, w: 160 }, 'c-3': { at: 2, w: 160 } }
       const rows = { 'r-1': { at: 0, cells: {} }, 'r-2': { at: 1, cells: {} }, 'r-3': { at: 2, cells: {} } }
       const at = gridded({ x: p.x - 240, y: p.y - 54 }, false)
-      tx.add(pageId, { id, type: 'table', x: at.x, y: at.y, w: 480, h: 108, cols, rows, createdAt: now(), updatedAt: now() })
+      tx.add(pageId, { id, type: 'table', x: at.x, y: at.y, w: 480, h: 108, cols, rows, ...styleFor('toolTable'), createdAt: now(), updatedAt: now() } as Element)
       const size = hooks.measure(id)
       if (size) tx.set(id, { h: size.h })
       reparent(tx, [id], pageId)
@@ -327,16 +331,18 @@ const DEFAULT_SIZE: Partial<Record<ToolId, { w: number; h: number }>> = {
 
 const prefix = (tool: ToolId) => ({ toolNote: 'n', toolShape: 's', toolText: 't', toolSection: 'c' })[tool as string] ?? 'e'
 
+// New boxes take the style picked for their tool in the properties bar.
 function makeBox(tool: ToolId, id: string, x: number, y: number, w: number, h: number): Element {
   const stamp = { createdAt: now(), updatedAt: now() }
+  const style = styleFor(tool)
   switch (tool) {
     case 'toolNote':
-      return { id, type: 'shape', kind: 'note', x, y, w, h, ...stamp }
+      return { id, type: 'shape', kind: 'note', x, y, w, h, ...style, ...stamp } as Element
     case 'toolShape':
-      return { id, type: 'shape', kind: 'rounded', x, y, w, h, ...stamp }
+      return { id, type: 'shape', kind: 'rounded', x, y, w, h, ...style, ...stamp } as Element
     case 'toolText':
-      return { id, type: 'text', x, y, w, h: 24, text: '', ...(w > 240 ? { wrap: w } : {}), ...stamp }
+      return { id, type: 'text', x, y, w, h: 24, text: '', ...(w > 240 ? { wrap: w } : {}), ...style, ...stamp } as Element
     default:
-      return { id, type: 'container', x, y, w, h, title: 'Section', ...stamp }
+      return { id, type: 'container', x, y, w, h, title: 'Section', ...style, ...stamp } as Element
   }
 }

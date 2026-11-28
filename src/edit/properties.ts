@@ -23,16 +23,18 @@ import { SHAPE_KINDS } from '../format/schema'
 import type { Element } from '../format/types'
 import { documentStore } from '../model/document'
 import { editor } from '../model/editor'
-import { tools } from '../model/tools'
+import { tools, type ToolId } from '../model/tools'
 import { runCommand } from '../ui/commands'
 import { t } from '../ui/i18n'
 import { createDivider } from '../ui/widgets'
 import { STICKERS, linkTitle, stickerChoice } from './create-tool'
 import { askHtml, askLink } from './dialogs'
 import { selection } from './selection'
+import { sampleFor, STYLED_TOOLS, toolStyles } from './tool-styles'
 
-// The properties bar: the style controls for what is selected, plus the emoji
-// choice while the Sticker tool is on. It sits above the toolbar.
+// The properties bar: the style controls for what is selected or, while a
+// drawing tool is picked, for what that tool will draw next (and the emoji
+// choice for the Sticker tool). It sits above the toolbar.
 
 type Measure = (id: string) => { w: number; h: number } | null
 
@@ -88,6 +90,8 @@ export function createPropertiesBar(measure: Measure, onVisible: (visible: boole
   let signature = ''
   let frame = 0
   let menu: HTMLElement | null = null
+  // The drawing tool being styled, or null when the bar styles the selection.
+  let styling: ToolId | null = null
 
   const closeMenu = () => {
     menu?.remove()
@@ -100,7 +104,17 @@ export function createPropertiesBar(measure: Measure, onVisible: (visible: boole
   }
 
   // Applies a change to every selected element it fits; text that changes size is measured again.
+  // While a drawing tool is picked, the change goes to that tool's style instead.
   const apply = (label: string, patch: (el: Element) => Record<string, unknown> | null) => {
+    if (styling) {
+      const sample = sampleFor(styling)
+      const p = sample && patch(sample)
+      if (p) {
+        delete p.bends
+        toolStyles.set(styling, p)
+      }
+      return
+    }
     const els = selected().filter((el) => !el.locked)
     if (!els.length) return
     const tx = editor.begin(label)
@@ -127,14 +141,17 @@ export function createPropertiesBar(measure: Measure, onVisible: (visible: boole
     frame = 0
     const doc = documentStore.get().doc
     const els = selected()
-    const stickerTool = tools.get() === 'toolSticker'
+    const tool = tools.get()
+    const stickerTool = tool === 'toolSticker'
     const editable = !!doc && !doc.readOnly
+    const sample = editable && STYLED_TOOLS.includes(tool) ? sampleFor(tool) : null
     // Only what the bar shows: positions change on every frame of a drag and must not rebuild it.
-    const sig = JSON.stringify([editable, stickerTool, stickerChoice.get(), els.map(styleOf)])
+    const sig = JSON.stringify([editable, tool, stickerChoice.get(), sample, sample ? null : els.map(styleOf)])
     if (sig === signature) return
     signature = sig
     closeMenu()
     root.replaceChildren()
+    styling = null
     const parts: HTMLElement[] = []
 
     if (editable && stickerTool) {
@@ -148,6 +165,9 @@ export function createPropertiesBar(measure: Measure, onVisible: (visible: boole
           }),
         ),
       )
+    } else if (sample) {
+      styling = tool
+      parts.push(...controls([sample]))
     } else if (editable && els.length) {
       const locked = els.every((el) => el.locked)
       if (!locked) parts.push(...controls(els))
@@ -168,7 +188,9 @@ export function createPropertiesBar(measure: Measure, onVisible: (visible: boole
 
     const fills = els.filter(hasFill)
     if (fills.length) {
-      const current = shared(fills, (el) => ('color' in el ? el.color : undefined) ?? (el.type === 'container' ? undefined : 'yellow'))
+      // The renderer's own defaults: notes are yellow, other shapes white, sections grey.
+      const fallback = (el: Element) => (el.type === 'shape' ? (el.kind === 'note' ? 'yellow' : 'white') : 'grey')
+      const current = shared(fills, (el) => ('color' in el ? el.color : undefined) ?? fallback(el))
       parts.push(
         group(
           ...FILL_COLORS.map((name) => {
@@ -268,7 +290,8 @@ export function createPropertiesBar(measure: Measure, onVisible: (visible: boole
       ).map(([r, icon]) => {
         const b = button(t.props.route[r], icon, route === r)
         // A new route starts clean; bends drawn for the old one would not fit.
-        b.addEventListener('click', () => apply('Arrow', (el) => (el.type === 'arrow' ? { route: r === 'elbow' ? undefined : r, bends: undefined } : null)))
+        // A tool keeps Elbow as an explicit choice; on an arrow it is the default and need not be written.
+        b.addEventListener('click', () => apply('Arrow', (el) => (el.type === 'arrow' ? { route: r === 'elbow' && !styling ? undefined : r, bends: undefined } : null)))
         return b
       })
       const toggleHead = (index: 0 | 1, on: boolean | undefined) => () =>
@@ -303,7 +326,8 @@ export function createPropertiesBar(measure: Measure, onVisible: (visible: boole
       )
     }
 
-    const single = els.length === 1 ? els[0] : null
+    // Actions on one element (rows, HTML, the link) have no meaning for a tool's style.
+    const single = !styling && els.length === 1 ? els[0] : null
     if (single?.type === 'table') {
       const addRow = button(t.props.addRow, BetweenHorizontalEnd)
       addRow.addEventListener('click', () =>
@@ -353,6 +377,7 @@ export function createPropertiesBar(measure: Measure, onVisible: (visible: boole
   documentStore.subscribe(schedule)
   tools.subscribe(schedule)
   stickerChoice.subscribe(schedule)
+  toolStyles.subscribe(schedule)
   document.addEventListener('pointerdown', (e) => {
     if (menu && !menu.contains(e.target as Node)) closeMenu()
   })
