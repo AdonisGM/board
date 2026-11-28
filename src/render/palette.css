@@ -1,0 +1,56 @@
+/* Board element colours, kept apart from the floating UI's --ui-* tokens.
+   Fill tokens are soft pastels in both themes so notes and shapes always carry
+   dark text; ink tokens flip with the theme so lines and text stay readable on
+   the board background. */
+
+:root {
+  --fill-yellow: #eadb94;
+  --fill-peach: #e8c4ae;
+  --fill-pink: #e3b8c4;
+  --fill-green: #bdd5b4;
+  --fill-blue: #b8cbdf;
+  --fill-purple: #cbbedd;
+  --fill-white: #e9e6e0;
+  --fill-grey: #b8bbbe;
+
+  --ink-ink: #ebe6dd;
+  --ink-terracotta: #e09b78;
+  --ink-blue: #7aa0cc;
+  --ink-green: #85bf9c;
+  --ink-purple: #b99cc0;
+
+  --on-fill: #1f2124;
+  --on-fill-muted: rgba(31, 33, 36, 0.55);
+  --el-surface: #1c1f21;
+  --el-surface-2: #24282b;
+  --el-line: rgba(235, 230, 221, 0.14);
+  --el-muted: #9f9a92;
+  --el-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 14px rgba(0, 0, 0, 0.25);
+  --el-code-bg: rgba(235, 230, 221, 0.1);
+  --el-accent: #7aa0cc;
+}
+
+:root[data-theme='light'] {
+  --fill-yellow: #f7e7a1;
+  --fill-peach: #f6d3bf;
+  --fill-pink: #f3c6d2;
+  --fill-green: #cde6c4;
+  --fill-blue: #c7dbef;
+  --fill-purple: #dccfee;
+  --fill-white: #ffffff;
+  --fill-grey: #e2e4e6;
+
+  --ink-ink: #111315;
+  --ink-terracotta: #b0563e;
+  --ink-blue: #2f5f9a;
+  --ink-green: #2f6b4f;
+  --ink-purple: #6d4f8f;
+
+  --el-surface: #ffffff;
+  --el-surface-2: #f1f2f3;
+  --el-line: rgba(17, 19, 21, 0.12);
+  --el-muted: #64686d;
+  --el-shadow: 0 1px 2px rgba(51, 39, 42, 0.08), 0 4px 14px rgba(51, 39, 42, 0.1);
+  --el-code-bg: rgba(17, 19, 21, 0.07);
+  --el-accent: #2f5f9a;
+}

@@ -1,0 +1,40 @@
+import type { Scene } from './render/scene'
+import { openBytes } from './storage/open'
+
+// Development-only helpers, reachable from the console and from CDP tests.
+
+function stressBoard(count: number): string {
+  const kinds = ['rect', 'rounded', 'ellipse', 'diamond', 'pill', 'note']
+  const colors = ['yellow', 'peach', 'pink', 'green', 'blue', 'purple']
+  const elements: Record<string, unknown> = {}
+  const order: string[] = []
+  const columns = Math.ceil(Math.sqrt(count))
+  for (let i = 0; i < count; i++) {
+    const id = `e${i}`
+    const x = (i % columns) * 192
+    const y = Math.floor(i / columns) * 144
+    elements[id] =
+      i % 7 === 0
+        ? { id, type: 'text', x, y, w: 160, h: 24, text: `Text **${i}**`, size: 'body' }
+        : { id, type: 'shape', kind: kinds[i % kinds.length], x, y, w: 160, h: 96, color: colors[i % colors.length], text: `Item ${i}` }
+    order.push(id)
+  }
+  const now = new Date().toISOString()
+  return JSON.stringify({
+    format: 'board',
+    version: 1,
+    meta: { title: `Stress ${count}`, created: now, updated: now },
+    pages: [{ id: 'p', title: 'Stress', order }],
+    elements,
+  })
+}
+
+export function install(scene: Scene): void {
+  Object.assign(window, {
+    boardDev: {
+      openText: (text: string, name = 'dev.board') => openBytes(new TextEncoder().encode(text), name),
+      stress: (count = 5000) => openBytes(new TextEncoder().encode(stressBoard(count)), `stress-${count}.board`),
+      mounted: () => scene.mountedCount(),
+    },
+  })
+}

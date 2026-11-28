@@ -7,7 +7,9 @@ const PINCH_ZOOM = 0.01
 
 type GestureEvent = UIEvent & { scale: number; clientX: number; clientY: number }
 
-export function mountViewport(root: HTMLElement): HTMLElement {
+export type Viewport = { board: HTMLElement; world: HTMLElement; setGridVisible(visible: boolean): void }
+
+export function mountViewport(root: HTMLElement): Viewport {
   const board = document.createElement('div')
   board.className = 'board'
   board.dataset.tool = tools.get()
@@ -29,12 +31,14 @@ export function mountViewport(root: HTMLElement): HTMLElement {
   let height = 0
   let colors = readColors()
   let frame = 0
+  let gridVisible = true
 
   const render = () => {
     frame = 0
     const cam = camera.get()
     world.style.transform = `translate(${cam.x}px, ${cam.y}px) scale(${cam.z})`
-    drawGrid(ctx, cam, width, height, colors)
+    if (gridVisible) drawGrid(ctx, cam, width, height, colors)
+    else ctx.clearRect(0, 0, width, height)
   }
   const schedule = () => {
     if (!frame) frame = requestAnimationFrame(render)
@@ -61,7 +65,14 @@ export function mountViewport(root: HTMLElement): HTMLElement {
   }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
 
   installGestures(board)
-  return board
+  return {
+    board,
+    world,
+    setGridVisible(visible) {
+      gridVisible = visible
+      render()
+    },
+  }
 }
 
 function readColors(): GridColors {
@@ -85,6 +96,8 @@ function isMouseWheel(e: WheelEvent): boolean {
 function installGestures(board: HTMLElement): void {
   const pointers = new Map<number, Point>()
   let pinch: { mid: Point; dist: number } | null = null
+  let travel = 0
+  let suppressClick = false
   let spaceHeld = false
   let safariGesture: number | null = null
 
@@ -104,6 +117,7 @@ function installGestures(board: HTMLElement): void {
     if (!pan) return
     e.preventDefault()
     board.setPointerCapture(e.pointerId)
+    if (pointers.size === 0) travel = 0
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
     pinch = pointers.size >= 2 ? pinchState() : null
     board.classList.add('is-panning')
@@ -113,6 +127,7 @@ function installGestures(board: HTMLElement): void {
     const previous = pointers.get(e.pointerId)
     if (!previous) return
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    travel += Math.hypot(e.clientX - previous.x, e.clientY - previous.y)
     if (pointers.size >= 2 && pinch) {
       const next = pinchState()
       camera.panBy(next.mid.x - pinch.mid.x, next.mid.y - pinch.mid.y)
@@ -126,8 +141,23 @@ function installGestures(board: HTMLElement): void {
   const release = (e: PointerEvent) => {
     if (!pointers.delete(e.pointerId)) return
     pinch = pointers.size >= 2 ? pinchState() : null
-    if (pointers.size === 0) board.classList.remove('is-panning')
+    if (pointers.size === 0) {
+      board.classList.remove('is-panning')
+      suppressClick = travel > 4
+    }
   }
+
+  // A pan that ends over a link must not follow it.
+  board.addEventListener(
+    'click',
+    (e) => {
+      if (!suppressClick) return
+      suppressClick = false
+      e.preventDefault()
+      e.stopPropagation()
+    },
+    true,
+  )
   board.addEventListener('pointerup', release)
   board.addEventListener('pointercancel', release)
 

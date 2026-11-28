@@ -1,6 +1,8 @@
 import type { CommandId, MenuId } from './i18n'
+import { view } from './view-settings'
 
-export type MenuEntry = { command: CommandId; checked?: boolean } | 'separator'
+// `checked` may be a function, read each time the menu opens.
+export type MenuEntry = { command: CommandId; checked?: boolean | (() => boolean) } | 'separator'
 export type MenuDef = { id: MenuId; items: MenuEntry[] }
 
 // Commands are not wired yet; this is the menu layout only.
@@ -49,11 +51,11 @@ export const MENUS: MenuDef[] = [
       { command: 'centerView' },
       { command: 'goBack' },
       'separator',
-      { command: 'showGrid', checked: true },
+      { command: 'showGrid', checked: () => view.get().grid },
       { command: 'snapGrid', checked: true },
       { command: 'snapObjects', checked: true },
       'separator',
-      { command: 'darkMode', checked: true },
+      { command: 'darkMode', checked: () => view.get().theme === 'dark' },
       { command: 'fullScreen' },
     ],
   },
@@ -74,13 +76,13 @@ export const MENUS: MenuDef[] = [
   {
     id: 'window',
     items: [
-      { command: 'toolbar', checked: true },
-      { command: 'pages', checked: false },
+      { command: 'toolbar', checked: () => view.get().toolbar },
+      { command: 'pages', checked: () => view.get().pages },
       { command: 'comments', checked: false },
     ],
   },
   {
     id: 'help',
-    items: [{ command: 'shortcuts' }, { command: 'fileFormat' }, 'separator', { command: 'about' }],
+    items: [{ command: 'shortcuts' }, { command: 'fileFormat' }, { command: 'openExample' }, 'separator', { command: 'about' }],
   },
 ]

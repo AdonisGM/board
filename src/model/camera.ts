@@ -14,11 +14,16 @@ const clampZoom = (z: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z))
 const same = (a: Camera, b: Camera) =>
   Math.abs(a.x - b.x) < 0.5 && Math.abs(a.y - b.y) < 0.5 && Math.abs(a.z - b.z) < 1e-4
 
+// A history entry also records which page it was on, so Go Back can switch page first.
+type Stop = { cam: Camera; scope?: string }
+export type HistoryScope = { current(): string | undefined; restore(scope: string): void }
+
 // Screen point = world point * z + (x, y).
 class CameraStore {
   private cam: Camera = { x: 0, y: 0, z: 1 }
   private size = { w: 0, h: 0 }
-  private history: Camera[] = []
+  private history: Stop[] = []
+  private scope: HistoryScope | null = null
   private listeners = new Set<() => void>()
   private frame = 0
   private goal: Camera | null = null
@@ -29,6 +34,34 @@ class CameraStore {
 
   get canGoBack(): boolean {
     return this.history.length > 0
+  }
+
+  viewport(): { w: number; h: number } {
+    return this.size
+  }
+
+  setHistoryScope(scope: HistoryScope): void {
+    this.scope = scope
+  }
+
+  clearHistory(): void {
+    this.history = []
+    this.emit()
+  }
+
+  // Moves at once, without history; used when a board opens or a page is first shown.
+  show(target: Camera): void {
+    this.stop()
+    this.set({ ...target, z: clampZoom(target.z) })
+  }
+
+  // A camera that fits the rectangle, never zooming in past maxZoom.
+  fitting(bounds: Rect | null, padding = 80, maxZoom = 1): Camera {
+    if (!bounds) return this.framing(null, 1)
+    const z = clampZoom(
+      Math.min((this.size.w - padding * 2) / Math.max(bounds.w, 1), (this.size.h - padding * 2) / Math.max(bounds.h, 1), maxZoom),
+    )
+    return this.framing(bounds, z)
   }
 
   subscribe(fn: () => void): () => void {
@@ -73,16 +106,41 @@ class CameraStore {
   }
 
   fit(bounds: Rect | null, padding = 80): void {
-    if (!bounds) return this.jumpTo(this.framing(null, 1))
-    const z = clampZoom(
-      Math.min((this.size.w - padding * 2) / bounds.w, (this.size.h - padding * 2) / bounds.h, 1),
-    )
-    this.jumpTo(this.framing(bounds, z))
+    this.jumpTo(this.fitting(bounds, padding))
   }
 
   back(): void {
     const previous = this.history.pop()
-    if (previous) this.animateTo(previous, JUMP_MS)
+    if (!previous) return
+    if (previous.scope !== undefined && previous.scope !== this.scope?.current()) {
+      this.scope?.restore(previous.scope)
+      this.show(previous.cam)
+      return
+    }
+    this.animateTo(previous.cam, JUMP_MS)
+  }
+
+  // Flies to a target the way a map does: zoom out until both ends are in view,
+  // travel, then zoom in. Recorded in history like any jump.
+  flyTo(target: Camera, record = true): number {
+    if (record) this.remember()
+    const from = this.cam
+    const c = this.center()
+    const a = { x: (c.x - from.x) / from.z, y: (c.y - from.y) / from.z }
+    const b = { x: (c.x - target.x) / target.z, y: (c.y - target.y) / target.z }
+    const distance = Math.hypot(b.x - a.x, b.y - a.y)
+    const l0 = Math.log(from.z)
+    const l1 = Math.log(target.z)
+    const span = Math.min(this.size.w, this.size.h) * 0.8
+    const lMid = Math.min((l0 + l1) / 2, Math.log(clampZoom(span / Math.max(distance, 1))))
+    // Quadratic in log-zoom through l0, lMid and l1.
+    const q = 2 * lMid - (l0 + l1) / 2
+    const duration = Math.min(1400, 520 + 220 * Math.log2(1 + distance / 600))
+    this.run(target, duration, (e) => {
+      const z = Math.exp((1 - e) * (1 - e) * l0 + 2 * e * (1 - e) * q + e * e * l1)
+      return { x: c.x - (a.x + (b.x - a.x) * e) * z, y: c.y - (a.y + (b.y - a.y) * e) * z, z }
+    }, (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2))
+    return duration
   }
 
   private framing(bounds: Rect | null, z: number): Camera {
@@ -103,26 +161,35 @@ class CameraStore {
 
   // Jumps are remembered so Go Back can return to where you were.
   private jumpTo(target: Camera): void {
-    const here = this.goal ?? this.cam
-    if (same(here, target)) return
-    this.history.push(here)
-    if (this.history.length > HISTORY_LIMIT) this.history.shift()
+    if (same(this.goal ?? this.cam, target)) return
+    this.remember()
     this.animateTo(target, JUMP_MS)
+  }
+
+  remember(): void {
+    this.history.push({ cam: this.goal ?? this.cam, scope: this.scope?.current() })
+    if (this.history.length > HISTORY_LIMIT) this.history.shift()
   }
 
   // Interpolates the world point under the screen centre and the log of the zoom,
   // so the view glides in a straight line instead of swinging around.
   private animateTo(target: Camera, duration: number): void {
-    this.stop()
     const from = this.cam
     const c = this.center()
     const a = { x: (c.x - from.x) / from.z, y: (c.y - from.y) / from.z }
     const b = { x: (c.x - target.x) / target.z, y: (c.y - target.y) / target.z }
     const za = Math.log(from.z)
     const zb = Math.log(target.z)
+    this.run(target, duration, (e) => {
+      const z = Math.exp(za + (zb - za) * e)
+      return { x: c.x - (a.x + (b.x - a.x) * e) * z, y: c.y - (a.y + (b.y - a.y) * e) * z, z }
+    }, (t) => 1 - (1 - t) ** 3)
+  }
+
+  private run(target: Camera, duration: number, at: (e: number) => Camera, ease: (t: number) => number): void {
+    this.stop()
     const start = performance.now()
     this.goal = target
-
     const tick = (now: number) => {
       const t = Math.min(1, (now - start) / duration)
       if (t >= 1) {
@@ -131,11 +198,7 @@ class CameraStore {
         this.set(target)
         return
       }
-      const e = 1 - (1 - t) ** 3
-      const z = Math.exp(za + (zb - za) * e)
-      const wx = a.x + (b.x - a.x) * e
-      const wy = a.y + (b.y - a.y) * e
-      this.set({ x: c.x - wx * z, y: c.y - wy * z, z })
+      this.set(at(ease(t)))
       this.frame = requestAnimationFrame(tick)
     }
     this.frame = requestAnimationFrame(tick)

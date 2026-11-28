@@ -176,16 +176,17 @@ export function createMenubar(onOpenChange: (open: boolean) => void): HTMLElemen
       item.className = 'ui-menu-item'
       item.tabIndex = -1
       item.dataset.command = entry.command
-      if (entry.checked === undefined) {
+      const checked = typeof entry.checked === 'function' ? entry.checked() : entry.checked
+      if (checked === undefined) {
         item.setAttribute('role', 'menuitem')
       } else {
         item.setAttribute('role', 'menuitemcheckbox')
-        item.setAttribute('aria-checked', String(entry.checked))
+        item.setAttribute('aria-checked', String(checked))
       }
       if (hasChecks) {
         const check = document.createElement('span')
         check.className = 'ui-menu-check'
-        if (entry.checked) check.innerHTML = CHECK_ICON
+        if (checked) check.innerHTML = CHECK_ICON
         item.append(check)
       }
       const label = document.createElement('span')

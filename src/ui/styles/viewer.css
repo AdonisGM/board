@@ -1,0 +1,387 @@
+/* Viewer UI: page tabs, empty state, toasts, load problems, search results,
+   the File Format reader and the drop hint. */
+
+.ui-dock--bottom-left {
+  bottom: var(--ui-gap);
+  left: var(--ui-gap);
+}
+
+.ui-dock[hidden],
+.ui-panel[hidden] {
+  display: none;
+}
+
+.ui-pages {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: min(520px, 32vw);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.ui-page-tab {
+  flex: none;
+  height: var(--ui-control);
+  padding: 0 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ui-ink-muted);
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  border-radius: var(--ui-control-radius);
+  cursor: default;
+}
+
+.ui-page-tab:hover {
+  color: var(--ui-ink);
+  background: var(--ui-hover);
+}
+
+.ui-page-tab[aria-selected='true'] {
+  color: var(--ui-ink);
+  background: var(--ui-hover);
+}
+
+.ui-page-tab:focus-visible {
+  outline: 2px solid var(--ui-ink);
+  outline-offset: -2px;
+}
+
+/* Empty state */
+.ui-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(420px, calc(100vw - 48px));
+  translate: -50% -50%;
+  text-align: center;
+  pointer-events: auto;
+}
+
+.ui-empty[hidden] {
+  display: none;
+}
+
+.ui-empty-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ui-ink);
+}
+
+.ui-empty-body {
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--ui-ink-muted);
+}
+
+.ui-empty-actions {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 18px;
+}
+
+.ui-empty-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ui-ink);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line);
+  border-radius: 10px;
+  box-shadow: var(--ui-shadow);
+  cursor: default;
+}
+
+.ui-empty-button:hover {
+  border-color: var(--ui-line-strong);
+}
+
+.ui-empty-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ui-empty-button kbd {
+  margin-left: 4px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--ui-ink-muted);
+}
+
+/* Toasts */
+.ui-toasts {
+  position: absolute;
+  top: var(--ui-gap);
+  left: 50%;
+  translate: -50% 0;
+}
+
+.ui-toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--ui-bar);
+  padding: 0 6px 0 16px;
+  font-size: 13px;
+  white-space: nowrap;
+  transition:
+    opacity 0.2s ease,
+    translate 0.2s ease;
+}
+
+@starting-style {
+  .ui-toast {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+
+.ui-toast-action {
+  height: 30px;
+  padding: 0 10px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ui-ink);
+  background: var(--ui-hover);
+  border: 0;
+  border-radius: 8px;
+  cursor: default;
+}
+
+.ui-toast-close {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--ui-ink-muted);
+  background: none;
+  border: 0;
+  border-radius: 8px;
+}
+
+.ui-toast-close:hover {
+  color: var(--ui-ink);
+  background: var(--ui-hover);
+}
+
+.ui-toast-close svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Load problems */
+.ui-issues-dialog {
+  width: min(560px, calc(100vw - 32px));
+}
+
+.ui-issues-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  padding-right: 40px;
+}
+
+.ui-issues-icon svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  color: var(--ink-terracotta);
+}
+
+.ui-issues-note {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--ui-ink-muted);
+}
+
+.ui-issues {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ui-issue {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0;
+  font-size: 13px;
+  border-top: 1px solid var(--ui-line);
+}
+
+.ui-issue code {
+  font-family: 'JetBrains Mono Variable', ui-monospace, monospace;
+  font-size: 11.5px;
+  color: var(--ui-ink-muted);
+  overflow-wrap: anywhere;
+}
+
+/* Search results open above the search field. */
+.ui-panel--search {
+  overflow: visible;
+}
+
+.ui-search-results {
+  position: absolute;
+  right: -1px;
+  bottom: calc(100% + 8px);
+  width: 360px;
+  height: auto;
+  max-height: min(420px, 60vh);
+  display: flex;
+  flex-direction: column;
+  padding: 6px;
+}
+
+.ui-search-results[hidden] {
+  display: none;
+}
+
+.ui-search-status {
+  padding: 4px 8px 6px;
+  font-size: 12px;
+  color: var(--ui-ink-muted);
+}
+
+.ui-search-results ul {
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.ui-search-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 6px 8px;
+  font-size: 13px;
+  border-radius: 8px;
+  cursor: default;
+}
+
+.ui-search-item:hover,
+.ui-search-item[aria-selected='true'] {
+  background: var(--ui-hover);
+}
+
+.ui-search-icon svg {
+  display: block;
+  width: 15px;
+  height: 15px;
+  color: var(--ui-ink-muted);
+}
+
+.ui-search-snippet {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ui-search-snippet mark {
+  color: inherit;
+  background: color-mix(in srgb, var(--el-accent) 35%, transparent);
+  border-radius: 3px;
+}
+
+.ui-search-page {
+  flex: none;
+  font-size: 12px;
+  color: var(--ui-ink-muted);
+}
+
+/* File Format reader */
+.ui-doc-dialog {
+  width: min(860px, calc(100vw - 32px));
+  height: min(86vh, 900px);
+}
+
+.ui-doc {
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.ui-doc h1 {
+  margin: 4px 40px 12px 0;
+  font-size: 22px;
+}
+
+.ui-doc h2 {
+  margin: 28px 0 8px;
+  font-size: 17px;
+}
+
+.ui-doc h3 {
+  margin: 20px 0 6px;
+  font-size: 15px;
+}
+
+.ui-doc a {
+  color: var(--el-accent);
+}
+
+.ui-doc code {
+  padding: 0.05em 0.3em;
+  font-family: 'JetBrains Mono Variable', ui-monospace, monospace;
+  font-size: 0.86em;
+  background: var(--ui-hover);
+  border-radius: 4px;
+}
+
+.ui-doc pre {
+  padding: 12px 14px;
+  overflow-x: auto;
+  background: var(--ui-hover);
+  border-radius: 8px;
+}
+
+.ui-doc pre code {
+  padding: 0;
+  background: none;
+}
+
+.ui-doc table {
+  width: 100%;
+  margin: 8px 0;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.ui-doc th,
+.ui-doc td {
+  padding: 6px 8px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.ui-doc th {
+  font-weight: 600;
+}
+
+/* Drop a file anywhere to open it. */
+body.is-dropping::after {
+  content: '';
+  position: fixed;
+  inset: 8px;
+  z-index: 3;
+  border: 2px dashed var(--ui-line-strong);
+  border-radius: 16px;
+  pointer-events: none;
+}

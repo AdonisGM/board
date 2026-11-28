@@ -16,6 +16,13 @@
       html { background: #141617 }
       html[data-theme='light'] { background: #f1f2f3 }
     </style>
+    <!-- Apply the saved theme before the first paint; view-settings.ts owns the key. -->
+    <script>
+      try {
+        var saved = JSON.parse(localStorage.getItem('board.view') || '{}')
+        if (saved.theme === 'light') document.documentElement.dataset.theme = 'light'
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <script type="module" src="/src/main.ts"></script>

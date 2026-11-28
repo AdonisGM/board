@@ -1,5 +1,6 @@
 import Value from 'typebox/value'
 import type { TSchema } from 'typebox'
+import { hrefKind } from './links'
 import { migrate, type Migration, type RawDoc } from './migrate'
 import {
   AssetSchema,
@@ -45,7 +46,6 @@ export type LoadResult =
   | { ok: false; issues: Issue[] }
 
 const ID = new RegExp(ID_PATTERN)
-const SAFE_HREF = [/^https?:\/\//i, /^mailto:/i]
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
@@ -60,11 +60,6 @@ function check(schema: TSchema, value: unknown) {
     else errors.push(`${e.instancePath || '/'} ${e.message}`)
   }
   return { errors, unknown }
-}
-
-export function hrefIssue(href: string): 'ok' | 'internal' | 'unsafe' {
-  if (href.startsWith('#')) return ID.test(href.slice(1)) ? 'internal' : 'unsafe'
-  return SAFE_HREF.some((re) => re.test(href)) ? 'ok' : 'unsafe'
 }
 
 export function parseBoard(text: string, migrations?: Record<number, Migration>): LoadResult {
@@ -211,7 +206,7 @@ function repairReferences(board: Board, dropped: string[], warn: Warn) {
     changed = false
     for (const el of Object.values(elements)) {
       const path = `/elements/${el.id}`
-      if (el.type === 'link' && hrefIssue(el.href) === 'unsafe') warn('unsafe-href', `${path}/href`, el.href)
+      if (el.type === 'link' && hrefKind(el.href) === 'unsafe') warn('unsafe-href', `${path}/href`, el.href)
       else if (el.type === 'stroke' && el.points.length % 2 !== 0) warn('bad-stroke', `${path}/points`, 'odd number of coordinates')
       else if (el.type === 'arrow') {
         const broken = [el.from, el.to].find(
@@ -229,7 +224,7 @@ function repairReferences(board: Board, dropped: string[], warn: Warn) {
     const path = `/elements/${el.id}`
 
     if (el.href !== undefined) {
-      const kind = hrefIssue(el.href)
+      const kind = hrefKind(el.href)
       if (kind === 'unsafe') {
         warn('unsafe-href', `${path}/href`, el.href)
         delete el.href

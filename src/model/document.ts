@@ -1,0 +1,108 @@
+import type { Board, Element } from '../format/types'
+import { SECTION_TITLE_BAND, rotatedBounds, union, type Rect } from '../geometry/bounds'
+import { routeArrow } from '../geometry/arrow-route'
+import { camera, type Camera } from './camera'
+
+export type OpenDocument = {
+  board: Board
+  name: string
+  // Files from a zipped board, keyed by their path in the zip.
+  files: Record<string, Uint8Array>
+  readOnly: boolean
+}
+
+type State = { doc: OpenDocument | null; pageId: string | null }
+
+const state: State = { doc: null, pageId: null }
+const listeners = new Set<() => void>()
+// The camera of each page visited in this session, so switching back returns to the same view.
+const pageCameras = new Map<string, Camera>()
+
+const emit = () => {
+  for (const fn of listeners) fn()
+}
+
+export const documentStore = {
+  get: () => state,
+  subscribe(fn: () => void): () => void {
+    listeners.add(fn)
+    return () => listeners.delete(fn)
+  },
+}
+
+export function elementBox(el: Element): Rect | null {
+  if (el.type === 'arrow') return null
+  return { x: el.x, y: el.y, w: el.w, h: el.h }
+}
+
+// Everything an element draws, in world units: rotation, a section's title band and an arrow's route.
+export function elementBounds(board: Board, el: Element): Rect | null {
+  if (el.type === 'arrow') {
+    const route = routeArrow(el, (id) => {
+      const target = board.elements[id]
+      return target ? elementBox(target) : null
+    })
+    return route?.bounds ?? null
+  }
+  const box = { x: el.x, y: el.y, w: el.w, h: el.h }
+  if (el.type === 'container') return { ...box, y: box.y - SECTION_TITLE_BAND, h: box.h + SECTION_TITLE_BAND }
+  return rotatedBounds(box, el.rotation)
+}
+
+export function pageBounds(board: Board, pageId: string): Rect | null {
+  const page = board.pages.find((p) => p.id === pageId)
+  if (!page) return null
+  return union(page.order.flatMap((id) => elementBounds(board, board.elements[id]) ?? []))
+}
+
+export function pageOf(board: Board, id: string): string | null {
+  return board.pages.find((p) => p.order.includes(id))?.id ?? null
+}
+
+export function currentBounds(): Rect | null {
+  const { doc, pageId } = state
+  return doc && pageId ? pageBounds(doc.board, pageId) : null
+}
+
+export function openDocument(doc: OpenDocument): void {
+  state.doc = doc
+  state.pageId = doc.board.pages[0].id
+  pageCameras.clear()
+  camera.clearHistory()
+  emit()
+  camera.show(camera.fitting(pageBounds(doc.board, state.pageId)))
+}
+
+// The first visit to a page fits its content; later visits restore the last view.
+export function showPage(pageId: string, keepCamera = false): void {
+  const { doc } = state
+  if (!doc || pageId === state.pageId || !doc.board.pages.some((p) => p.id === pageId)) return
+  if (state.pageId) pageCameras.set(state.pageId, camera.get())
+  state.pageId = pageId
+  emit()
+  if (keepCamera) return
+  camera.show(pageCameras.get(pageId) ?? camera.fitting(pageBounds(doc.board, pageId)))
+}
+
+camera.setHistoryScope({
+  current: () => state.pageId ?? undefined,
+  restore: (pageId) => showPage(pageId, true),
+})
+
+// Flies to an element, switching page first if needed. Returns the flight time in ms, or null.
+export function flyToElement(id: string): number | null {
+  const { doc } = state
+  if (!doc) return null
+  const el = doc.board.elements[id]
+  const pageId = pageOf(doc.board, id)
+  const bounds = el ? elementBounds(doc.board, el) : null
+  if (!el || !pageId || !bounds) return null
+  const target = camera.fitting(bounds, 160, 1)
+  if (pageId === state.pageId) return camera.flyTo(target)
+  // Record the old page before switching, then fly on from the same coordinates.
+  camera.remember()
+  const here = camera.get()
+  showPage(pageId, true)
+  camera.show(here)
+  return camera.flyTo(target, false)
+}

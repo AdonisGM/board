@@ -1,12 +1,13 @@
 import Type, { type TSchema } from 'typebox'
 import { FILL_COLORS, HEX_COLOR, INK_COLORS, TEXT_SIZES } from './colors'
+import { ID_PATTERN } from './links'
 import { FORMAT_NAME, FORMAT_VERSION } from './version'
 
 // Single source for the .board format: TypeScript types come from Static<>, the
 // published JSON Schema from publishedSchema(), and the loader validates against
 // the same objects.
 
-export const ID_PATTERN = '^[A-Za-z0-9_-]{1,64}$'
+export { ID_PATTERN }
 export const SECTION_TITLE_BAND = 28
 
 const Id = Type.String({ pattern: ID_PATTERN })

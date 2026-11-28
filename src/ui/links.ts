@@ -1,0 +1,47 @@
+import { hrefKind } from '../format/links'
+import { documentStore, flyToElement } from '../model/document'
+
+let flash: (id: string) => void = () => {}
+
+export function setFlash(fn: (id: string) => void): void {
+  flash = fn
+}
+
+// `#id` flies to the element (and becomes the page's deep link); http, https and mailto open in a new tab.
+export function followHref(href: string): void {
+  const kind = hrefKind(href)
+  if (kind === 'external') {
+    window.open(href, '_blank', 'noopener,noreferrer')
+    return
+  }
+  if (kind !== 'internal') return
+  const id = href.slice(1)
+  const ms = flyToElement(id)
+  if (ms === null) return
+  history.replaceState(null, '', `#${id}`)
+  window.setTimeout(() => flash(id), ms)
+}
+
+export function installLinks(world: HTMLElement): void {
+  world.addEventListener('click', (e) => {
+    const target = (e.target as Element).closest<HTMLElement>('[data-href]')
+    if (!target || target.closest('iframe')) return
+    e.preventDefault()
+    followHref(target.dataset.href!)
+  })
+
+  // A URL ending in #id opens the board at that element.
+  const followHash = () => {
+    const id = decodeURIComponent(location.hash.slice(1))
+    if (id && documentStore.get().doc?.board.elements[id]) followHref(`#${id}`)
+  }
+  window.addEventListener('hashchange', followHash)
+  let lastDoc: unknown = null
+  documentStore.subscribe(() => {
+    const { doc } = documentStore.get()
+    if (doc === lastDoc) return
+    lastDoc = doc
+    // Wait a frame so the first page is laid out before flying.
+    requestAnimationFrame(followHash)
+  })
+}

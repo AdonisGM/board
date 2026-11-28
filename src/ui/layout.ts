@@ -1,34 +1,54 @@
 import { createBrandMark } from './brand/brand'
+import { createEmptyState } from './empty'
 import { createMenubar } from './menubar'
 import { createNavbar } from './navbar'
+import { createPageTabs } from './pages'
 import { createSearch } from './search'
 import { createToolbar } from './toolbar'
+import { view } from './view-settings'
 
-type DockPosition = 'top-left' | 'bottom-center' | 'bottom-right'
+type DockPosition = 'top-left' | 'bottom-left' | 'bottom-center' | 'bottom-right'
+
+export type LayoutHooks = { onSearchMatches(ids: Set<string>): void }
 
 // Layout boxes are called panels so they are never confused with card elements on the board.
-export function mountLayout(root: HTMLElement): void {
+export function mountLayout(root: HTMLElement, hooks: LayoutHooks): void {
   const ui = document.createElement('div')
   ui.className = 'ui'
 
   const topLeft = createDock('top-left', { fade: true })
   // Keep the dock lit while a menu is open, even if the pointer wanders off.
   const menubar = createMenubar((open) => topLeft.classList.toggle('is-active', open))
-  topLeft.append(
-    createPanel('ui-panel--brand', createBrandMark()),
-    createPanel('ui-panel--bar', menubar),
+  topLeft.append(createPanel('ui-panel--brand', createBrandMark()), createPanel('ui-panel--bar', menubar))
+
+  const bottomLeft = createDock('bottom-left', { fade: true })
+  let hasBoard = false
+  const syncPages = () => bottomLeft.toggleAttribute('hidden', !hasBoard || !view.get().pages)
+  bottomLeft.append(
+    createPanel(
+      'ui-panel--bar',
+      createPageTabs((visible) => {
+        hasBoard = visible
+        syncPages()
+      }),
+    ),
   )
 
   const bottomCenter = createDock('bottom-center', { fade: true })
-  bottomCenter.append(
-    createPanel('ui-panel--bar', createToolbar()),
-    createPanel('ui-panel--bar ui-panel--search', createSearch()),
-  )
+  const toolbar = createPanel('ui-panel--bar', createToolbar())
+  bottomCenter.append(toolbar, createPanel('ui-panel--bar ui-panel--search', createSearch(hooks.onSearchMatches)))
 
   const bottomRight = createDock('bottom-right', { fade: true })
   bottomRight.append(createPanel('ui-panel--column', createNavbar()))
 
-  ui.append(topLeft, bottomCenter, bottomRight)
+  const syncView = () => {
+    toolbar.toggleAttribute('hidden', !view.get().toolbar)
+    syncPages()
+  }
+  view.subscribe(syncView)
+  syncView()
+
+  ui.append(createEmptyState(), topLeft, bottomLeft, bottomCenter, bottomRight)
   root.append(ui)
 }
 

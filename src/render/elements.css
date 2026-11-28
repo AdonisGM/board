@@ -1,0 +1,336 @@
+.el {
+  position: absolute;
+  box-sizing: border-box;
+  transform-origin: center;
+  color: var(--ink-ink);
+  font-family: 'Inter Variable', Inter, system-ui, sans-serif;
+  line-height: 1.4;
+}
+
+.el[data-href] {
+  cursor: pointer;
+}
+
+/* Rich text, built from the Markdown subset. */
+.md p,
+.md li {
+  margin: 0;
+}
+
+.md ul,
+.md ol {
+  margin: 0;
+  padding-left: 1.3em;
+}
+
+.md code {
+  padding: 0.05em 0.3em;
+  font-family: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.88em;
+  background: var(--el-code-bg);
+  border-radius: 4px;
+}
+
+.md a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+
+.md-nowrap {
+  white-space: pre;
+}
+
+.md-empty::before {
+  content: '\200b';
+}
+
+/* Shapes and notes */
+.el--shape svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.el-shape-outline {
+  fill: var(--el-fill);
+  stroke: var(--el-stroke, none);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.el-shape-detail {
+  fill: none;
+  stroke: var(--el-stroke, rgba(31, 33, 36, 0.35));
+  stroke-width: 1.5;
+}
+
+.el--hollow .el-shape-outline {
+  fill: none;
+}
+
+.el--note svg {
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.18)) drop-shadow(0 6px 10px rgba(0, 0, 0, 0.18));
+}
+
+.el-label {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  color: var(--on-fill);
+  overflow-wrap: break-word;
+}
+
+.el--hollow .el-label {
+  color: var(--ink-ink);
+}
+
+.el--note .el-label {
+  justify-content: flex-start;
+}
+
+/* Text */
+.el--text {
+  overflow-wrap: anywhere;
+}
+
+.el-placeholder {
+  color: var(--el-muted);
+}
+
+/* Sections: tinted frame, title in the band above it. */
+.el--container {
+  background: color-mix(in srgb, var(--el-fill) 9%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--el-fill) 55%, transparent);
+  border-radius: 12px;
+}
+
+.el-section-title {
+  position: absolute;
+  bottom: 100%;
+  left: 2px;
+  right: 0;
+  height: 28px;
+  padding-bottom: 6px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-ink);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Arrows and strokes */
+.el--arrow,
+.el--stroke {
+  overflow: visible;
+  pointer-events: none;
+}
+
+.el--arrow svg,
+.el--stroke svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.el-arrow-line {
+  fill: none;
+  stroke: var(--el-ink);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.el-arrow-head {
+  fill: var(--el-ink);
+  stroke: var(--el-ink);
+  stroke-linejoin: round;
+}
+
+.el-arrow-label {
+  position: absolute;
+  padding: 1px 6px;
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--el-ink);
+  background: var(--bg);
+  border-radius: 4px;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+}
+
+.el-stroke-path {
+  fill: none;
+  stroke: var(--el-ink);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Images */
+.el--image {
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.el--image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.el-missing {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 8px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--el-muted);
+  background: var(--el-surface-2);
+  border: 1.5px dashed var(--el-line);
+  border-radius: 6px;
+}
+
+/* Tables */
+.el--table {
+  display: grid;
+  overflow: hidden;
+  background: var(--el-surface);
+  border: 1px solid var(--el-line);
+  border-radius: 8px;
+  box-shadow: var(--el-shadow);
+}
+
+.el-cell {
+  min-height: 36px;
+  padding: 7px 10px;
+  overflow-wrap: anywhere;
+  border-right: 1px solid var(--el-line);
+  border-bottom: 1px solid var(--el-line);
+}
+
+.el-cell--head {
+  font-weight: 600;
+  background: var(--el-surface-2);
+}
+
+.el-cell--filled {
+  color: var(--on-fill);
+}
+
+/* HTML embeds */
+.el--html {
+  border: 0;
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: var(--el-shadow);
+}
+
+/* Link cards */
+.el--link {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 14px;
+  color: var(--ink-ink);
+  text-decoration: none;
+  background: var(--el-surface);
+  border: 1px solid var(--el-line);
+  border-radius: 10px;
+  box-shadow: var(--el-shadow);
+}
+
+.el-link-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  color: var(--el-accent);
+  background: var(--el-surface-2);
+  border-radius: 8px;
+}
+
+.el-link-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.el-link-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.el-link-title {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.el-link-sub {
+  overflow: hidden;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--el-muted);
+}
+
+/* Stickers and vote counts */
+.el--sticker {
+  display: grid;
+  place-items: center;
+  line-height: 1;
+  user-select: none;
+}
+
+.el-votes {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  color: var(--el-surface);
+  background: var(--ink-ink);
+  border-radius: 9px;
+}
+
+/* Search matches and the flash after a flight. */
+.el.is-match {
+  outline: 2px solid var(--el-accent);
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+.el.is-flash {
+  animation: el-flash 1.4s ease-out;
+}
+
+@keyframes el-flash {
+  0%,
+  40% {
+    outline: 3px solid var(--el-accent);
+    outline-offset: 6px;
+  }
+  100% {
+    outline: 3px solid transparent;
+    outline-offset: 14px;
+  }
+}
