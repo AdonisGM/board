@@ -95,6 +95,29 @@ describe('loadBoard', () => {
     )
   })
 
+  it('leaves no reference to an element dropped later in the same pass', () => {
+    const doc = showcase()
+    doc.elements['st-underline'].points.push(1)
+    doc.elements['l-portfolio'].href = 'javascript:alert(1)'
+    // Listed first, so they are visited before the elements they point to are dropped.
+    doc.elements = {
+      'a-first': { id: 'a-first', type: 'arrow', from: 't-title', to: 'st-underline' },
+      'sk-first': { id: 'sk-first', type: 'sticker', x: 0, y: 0, w: 28, h: 28, emoji: '😀', on: 'l-portfolio' },
+      ...doc.elements,
+    }
+    doc.pages[0].order.push('a-first', 'sk-first')
+    const result = loadBoard(doc)
+    if (!result.ok) throw new Error('expected ok')
+    const { elements } = result.board
+    expect(result.dropped).toEqual(expect.arrayContaining(['st-underline', 'l-portfolio', 'a-first']))
+    expect(elements['sk-first'].type === 'sticker' && elements['sk-first'].on).toBeUndefined()
+    for (const el of Object.values(elements)) {
+      if (el.type === 'arrow') for (const end of [el.from, el.to]) if (typeof end === 'string') expect(elements[end]).toBeDefined()
+      if (el.type === 'sticker' && el.on) expect(elements[el.on]).toBeDefined()
+      if (el.parent) expect(elements[el.parent]).toBeDefined()
+    }
+  })
+
   it('breaks parent cycles and lifts children above their section', () => {
     const doc = showcase()
     doc.elements['c-later'].parent = 'c-nested'

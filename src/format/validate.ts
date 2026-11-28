@@ -205,6 +205,26 @@ function repairReferences(board: Board, dropped: string[], warn: Warn) {
     for (const page of board.pages) page.order = page.order.filter((x) => x !== id)
   }
 
+  // Dropping one element can break a reference held by another, so repeat until
+  // nothing more goes. Only then run the repairs that keep elements.
+  for (let changed = true; changed; ) {
+    changed = false
+    for (const el of Object.values(elements)) {
+      const path = `/elements/${el.id}`
+      if (el.type === 'link' && hrefIssue(el.href) === 'unsafe') warn('unsafe-href', `${path}/href`, el.href)
+      else if (el.type === 'stroke' && el.points.length % 2 !== 0) warn('bad-stroke', `${path}/points`, 'odd number of coordinates')
+      else if (el.type === 'arrow') {
+        const broken = [el.from, el.to].find(
+          (end) => typeof end === 'string' && (!elements[end] || pageOf.get(end) !== pageOf.get(el.id)),
+        )
+        if (broken === undefined) continue
+        warn('missing-endpoint', path, String(broken))
+      } else continue
+      remove(el.id)
+      changed = true
+    }
+  }
+
   for (const el of Object.values(elements)) {
     const path = `/elements/${el.id}`
 
@@ -212,10 +232,6 @@ function repairReferences(board: Board, dropped: string[], warn: Warn) {
       const kind = hrefIssue(el.href)
       if (kind === 'unsafe') {
         warn('unsafe-href', `${path}/href`, el.href)
-        if (el.type === 'link') {
-          remove(el.id)
-          continue
-        }
         delete el.href
       } else if (kind === 'internal' && !elements[el.href.slice(1)]) {
         warn('missing-link-target', `${path}/href`, el.href)
@@ -231,15 +247,6 @@ function repairReferences(board: Board, dropped: string[], warn: Warn) {
     }
 
     switch (el.type) {
-      case 'arrow': {
-        const ends = [el.from, el.to]
-        const broken = ends.find((end) => typeof end === 'string' && (!elements[end] || pageOf.get(end) !== pageOf.get(el.id)))
-        if (broken !== undefined) {
-          warn('missing-endpoint', path, String(broken))
-          remove(el.id)
-        }
-        break
-      }
       case 'sticker':
         if (el.on !== undefined && !elements[el.on]) {
           warn('missing-sticker-target', `${path}/on`, el.on)
@@ -250,10 +257,7 @@ function repairReferences(board: Board, dropped: string[], warn: Warn) {
         if (!board.assets[el.src]) warn('missing-asset', `${path}/src`, el.src)
         break
       case 'stroke':
-        if (el.points.length % 2 !== 0) {
-          warn('bad-stroke', `${path}/points`, 'odd number of coordinates')
-          remove(el.id)
-        } else if (el.pressure && el.pressure.length !== el.points.length / 2) {
+        if (el.pressure && el.pressure.length !== el.points.length / 2) {
           warn('bad-stroke', `${path}/pressure`, 'one value per point expected')
           delete el.pressure
         }

@@ -358,7 +358,7 @@ Any element may carry `href`, and Markdown text may contain `[label](url)`. Only
 - `mailto:…`;
 - `#id`, which flies the camera to that element, switching page if needed.
 
-Anything else, such as `javascript:` or `data:`, is removed when the file is loaded. Board files are shared between people, so a file must never be able to run code in the app.
+Anything else, such as `javascript:` or `data:`, is never followed. An element `href` with another scheme is removed when the file is loaded; a Markdown link with another scheme is drawn as plain text, and the text itself is left unchanged. Board files are shared between people, so a file must never be able to run code in the app.
 
 ## 11. Versions and migration
 
@@ -394,7 +394,7 @@ A loader checks a file in three tiers.
 | A comment's element or page is missing | The comment is dropped. |
 | An asset has neither or both of `data` and `path` | The asset is dropped. |
 
-Fields the schema does not know are reported as warnings but kept, and written back on save. A file edited by hand or by a newer tool therefore loses nothing.
+Fields the schema does not know are reported as warnings but kept, and written back on save. A file edited by hand or by a newer tool therefore loses nothing. The published JSON Schema is deliberately stricter (`additionalProperties: false`) so that editors flag typos while a file is being written; readers stay lenient.
 
 Every dropped entry and every repair is listed for the user. If anything was dropped, the first save over the original file asks for confirmation.
 
