@@ -2,6 +2,8 @@ const en = {
   menubar: 'Main menu',
   navigation: 'Navigation',
   tools: 'Tools',
+  searchPlaceholder: 'Search this board',
+  clearSearch: 'Clear search',
   menu: {
     file: 'File',
     edit: 'Edit',
@@ -79,6 +81,8 @@ const vi: Strings = {
   menubar: 'Menu chính',
   navigation: 'Điều hướng',
   tools: 'Công cụ',
+  searchPlaceholder: 'Tìm trong board',
+  clearSearch: 'Xoá nội dung tìm',
   menu: {
     file: 'Tệp',
     edit: 'Sửa',

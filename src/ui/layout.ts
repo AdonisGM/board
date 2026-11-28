@@ -1,6 +1,7 @@
 import { createBrandMark } from './brand/brand'
 import { createMenubar } from './menubar'
 import { createNavbar } from './navbar'
+import { createSearch } from './search'
 import { createToolbar } from './toolbar'
 
 type DockPosition = 'top-left' | 'bottom-center' | 'bottom-right'
@@ -19,7 +20,10 @@ export function mountLayout(root: HTMLElement): void {
   )
 
   const bottomCenter = createDock('bottom-center', { fade: true })
-  bottomCenter.append(createPanel('ui-panel--bar', createToolbar()))
+  bottomCenter.append(
+    createPanel('ui-panel--bar', createToolbar()),
+    createPanel('ui-panel--bar ui-panel--search', createSearch()),
+  )
 
   const bottomRight = createDock('bottom-right', { fade: true })
   bottomRight.append(createPanel('ui-panel--column', createNavbar()))

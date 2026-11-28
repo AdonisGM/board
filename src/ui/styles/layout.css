@@ -26,6 +26,14 @@
   translate: -50% 0;
 }
 
+/* Search hangs off the toolbar's right edge, outside the dock's flow, so the
+   toolbar stays centred while the field grows. */
+.ui-dock--bottom-center .ui-panel--search {
+  position: absolute;
+  bottom: 0;
+  left: calc(100% + var(--ui-dock-gap));
+}
+
 .ui-dock--bottom-right {
   right: var(--ui-gap);
   bottom: var(--ui-gap);
@@ -326,4 +334,91 @@
 
 .ui-dock--bottom-right [data-tip]:is(:hover, :focus-visible)::after {
   translate: 0 -50%;
+}
+
+.ui-search {
+  display: flex;
+  align-items: center;
+}
+
+.ui-search-input {
+  width: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  color: inherit;
+  background: none;
+  border: 0;
+  outline: none;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    width 0.2s ease,
+    padding 0.2s ease,
+    opacity 0.15s ease,
+    visibility 0s linear 0.2s;
+}
+
+.ui-search.is-open .ui-search-input {
+  width: 220px;
+  padding: 0 6px 0 4px;
+  opacity: 1;
+  visibility: visible;
+  transition:
+    width 0.2s ease,
+    padding 0.2s ease,
+    opacity 0.15s ease 0.05s;
+}
+
+.ui-search-input::placeholder {
+  color: var(--ui-ink-muted);
+}
+
+.ui-search-input::-webkit-search-cancel-button,
+.ui-search-input::-webkit-search-decoration {
+  appearance: none;
+}
+
+.ui-panel--search:has(.ui-search-input:focus) {
+  border-color: var(--ui-line-strong);
+}
+
+.ui-search.is-open .ui-search-toggle::after {
+  display: none;
+}
+
+.ui-search-clear {
+  display: none;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-right: 4px;
+  padding: 0;
+  color: var(--ui-ink-muted);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: default;
+}
+
+.ui-search-clear:hover {
+  color: var(--ui-ink);
+  background: var(--ui-hover);
+}
+
+.ui-search-clear svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2;
+}
+
+/* The clear button keeps its space while hidden so the field does not jump as you type. */
+.ui-search.is-open .ui-search-clear {
+  display: grid;
+  visibility: hidden;
+}
+
+.ui-search.is-open .ui-search-input:not(:placeholder-shown) + .ui-search-clear {
+  visibility: visible;
 }

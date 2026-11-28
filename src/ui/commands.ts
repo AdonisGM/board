@@ -2,6 +2,7 @@ import type { CommandId } from './i18n'
 import type { Shortcut } from './shortcut'
 
 // One table so menus, tooltips and (later) key handling never disagree.
+// Single-key shortcuts are reserved for tools; everything else needs a modifier.
 export const SHORTCUTS: Partial<Record<CommandId, Shortcut>> = {
   open: 'mod+o',
   save: 'mod+s',
@@ -24,7 +25,7 @@ export const SHORTCUTS: Partial<Record<CommandId, Shortcut>> = {
   centerView: 'shift+0',
   showGrid: "mod+'",
   snapGrid: "shift+mod+'",
-  darkMode: 't',
+  darkMode: 'alt+shift+d',
   fullScreen: { mac: 'ctrl+mod+f', other: 'f11' },
   bringToFront: 'alt+mod+]',
   bringForward: 'mod+]',
@@ -38,6 +39,7 @@ export const SHORTCUTS: Partial<Record<CommandId, Shortcut>> = {
   toolHand: 'h',
   toolNote: 'n',
   toolShape: 'r',
+  toolText: 't',
   toolSection: 'f',
   toolArrow: 'a',
   toolPen: 'p',
