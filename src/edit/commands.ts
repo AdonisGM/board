@@ -66,6 +66,14 @@ function paste(fragment: Fragment): void {
       dy = snap(view.y + view.h / 2 - box.h / 2) - box.y + PASTE_OFFSET * (count - 1)
     }
   }
+  // Never land exactly on an earlier copy, even after copying the same thing again.
+  const first = fragment.elements.find((el) => el.type !== 'arrow')
+  const order = pageOrder(c.board, c.pageId)
+  const taken = (x: number, y: number) => order.some((id) => c.board.elements[id]?.type !== 'arrow' && c.board.elements[id]?.x === x && c.board.elements[id]?.y === y)
+  for (let i = 0; first && 'x' in first && first.x !== undefined && i < 50 && taken(first.x + dx, first.y + dy); i++) {
+    dx += PASTE_OFFSET
+    dy += PASTE_OFFSET
+  }
   let added: string[] = []
   editor.transact('Paste', (tx) => {
     added = pasteFragment(tx, fragment, c.pageId, dx, dy)

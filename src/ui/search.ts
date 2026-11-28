@@ -150,6 +150,8 @@ export function createSearch(onMatches: (ids: Set<string>) => void): HTMLElement
 
   input.addEventListener('input', update)
   input.addEventListener('keydown', (e) => {
+    // Keys pressed while an input method is composing a word are its own.
+    if (e.isComposing) return
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       if (!results.length) return
       e.preventDefault()

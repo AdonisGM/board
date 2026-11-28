@@ -129,7 +129,8 @@ export function createPropertiesBar(measure: Measure, onVisible: (visible: boole
     const els = selected()
     const stickerTool = tools.get() === 'toolSticker'
     const editable = !!doc && !doc.readOnly
-    const sig = JSON.stringify([editable, stickerTool, stickerChoice.get(), els])
+    // Only what the bar shows: positions change on every frame of a drag and must not rebuild it.
+    const sig = JSON.stringify([editable, stickerTool, stickerChoice.get(), els.map(styleOf)])
     if (sig === signature) return
     signature = sig
     closeMenu()
@@ -357,6 +358,17 @@ export function createPropertiesBar(measure: Measure, onVisible: (visible: boole
   })
   render()
   return root
+}
+
+const GEOMETRY = new Set(['x', 'y', 'w', 'h', 'rotation', 'points', 'pressure', 'from', 'to', 'bends', 'text', 'label', 'title', 'state', 'updatedAt', 'createdAt', 'parent', 'groups', 'cells'])
+
+// An element without the fields that change while it is dragged or typed into.
+function styleOf(el: Element): unknown {
+  const out: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(el)) if (!GEOMETRY.has(key)) out[key] = value
+  // A table's rows and columns matter only by count.
+  if (el.type === 'table') Object.assign(out, { rows: Object.keys(el.rows).length, cols: Object.keys(el.cols).length })
+  return out
 }
 
 function freshKey(map: Record<string, unknown>, prefix: string): string {

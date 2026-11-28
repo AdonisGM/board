@@ -70,6 +70,8 @@ export function createBoardTitle(onVisibility: (visible: boolean) => void): HTML
 
   title.addEventListener('click', startRename)
   input.addEventListener('keydown', (e) => {
+    // Enter and Escape belong to the input method while a word is being composed (Vietnamese Telex, say).
+    if (e.isComposing) return
     if (e.key === 'Enter') {
       e.preventDefault()
       finish(true)

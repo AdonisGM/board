@@ -94,7 +94,8 @@ tools.subscribe((tool) => {
   if (tool !== 'toolImage') return
   const doc = documentStore.get().doc
   if (doc && !doc.readOnly) pickImages()
-  else tools.set('toolSelect')
+  // Switched back after the other listeners have seen this change, so none is left behind.
+  else queueMicrotask(() => tools.set('toolSelect'))
 })
 
 // The editor works on the open board; undo returns to the page a change was made on.
