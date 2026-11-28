@@ -1,3 +1,4 @@
+import { createBoardTitle } from './board-title'
 import { createBrandMark } from './brand/brand'
 import { createEmptyState } from './empty'
 import { createMenubar } from './menubar'
@@ -7,7 +8,7 @@ import { createSearch } from './search'
 import { createToolbar } from './toolbar'
 import { view } from './view-settings'
 
-type DockPosition = 'top-left' | 'bottom-left' | 'bottom-center' | 'bottom-right'
+type DockPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-center' | 'bottom-right'
 
 export type LayoutHooks = { onSearchMatches(ids: Set<string>): void }
 
@@ -20,6 +21,9 @@ export function mountLayout(root: HTMLElement, hooks: LayoutHooks): void {
   // Keep the dock lit while a menu is open, even if the pointer wanders off.
   const menubar = createMenubar((open) => topLeft.classList.toggle('is-active', open))
   topLeft.append(createPanel('ui-panel--brand', createBrandMark()), createPanel('ui-panel--bar', menubar))
+
+  const topRight = createDock('top-right', { fade: true })
+  topRight.append(createPanel('ui-panel--bar', createBoardTitle((visible) => topRight.toggleAttribute('hidden', !visible))))
 
   const bottomLeft = createDock('bottom-left', { fade: true })
   let hasBoard = false
@@ -48,7 +52,7 @@ export function mountLayout(root: HTMLElement, hooks: LayoutHooks): void {
   view.subscribe(syncView)
   syncView()
 
-  ui.append(createEmptyState(), topLeft, bottomLeft, bottomCenter, bottomRight)
+  ui.append(createEmptyState(), topLeft, topRight, bottomLeft, bottomCenter, bottomRight)
   root.append(ui)
 }
 

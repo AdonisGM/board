@@ -11,16 +11,17 @@ import './ui/styles/card.css'
 import './ui/styles/dialog.css'
 import './ui/styles/viewer.css'
 import { camera } from './model/camera'
-import { currentBounds, documentStore } from './model/document'
+import { currentBounds, documentStore, newBoardDocument, openDocument } from './model/document'
 import { TOOL_IDS, tools } from './model/tools'
 import { mountScene } from './render/scene'
 import { mountViewport } from './render/viewport'
 import { installDrop, openExample, pickAndOpen } from './storage/open'
 import { registerAbout } from './ui/about'
 import { registerClaudeSkill } from './ui/claude-skill'
-import { registerCommand } from './ui/commands'
+import { registerCommand, runCommand } from './ui/commands'
 import { disableNativeContextMenu } from './ui/context-menu'
 import { registerFileFormat } from './ui/file-format'
+import { t } from './ui/i18n'
 import { installKeyboard } from './ui/keyboard'
 import { mountLayout } from './ui/layout'
 import { installLinks, setFlash } from './ui/links'
@@ -36,6 +37,11 @@ registerCommand('centerView', () => camera.centerOn(currentBounds()))
 registerCommand('goBack', () => camera.back())
 registerCommand('open', () => void pickAndOpen())
 registerCommand('openExample', () => void openExample())
+// A new board opens straight into renaming, so its first act is to get a name.
+registerCommand('newBoard', () => {
+  openDocument(newBoardDocument(t.viewer.untitled, t.viewer.firstPage))
+  runCommand('rename')
+})
 for (const id of TOOL_IDS) registerCommand(id, () => tools.set(id))
 registerAbout()
 registerShortcutsHelp()

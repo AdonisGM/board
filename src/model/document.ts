@@ -9,6 +9,9 @@ export type OpenDocument = {
   // Files from a zipped board, keyed by their path in the zip.
   files: Record<string, Uint8Array>
   readOnly: boolean
+  // Size of the file in bytes as opened, or of the serialized board when it has never been saved.
+  size: number
+  saved: boolean
 }
 
 type State = { doc: OpenDocument | null; pageId: string | null }
@@ -71,6 +74,31 @@ export function openDocument(doc: OpenDocument): void {
   camera.clearHistory()
   emit()
   camera.show(camera.fitting(pageBounds(doc.board, state.pageId)))
+}
+
+export function newBoardDocument(title: string, pageTitle: string): OpenDocument {
+  const now = new Date().toISOString()
+  const board: Board = {
+    format: 'board',
+    version: 1,
+    meta: { title, created: now, updated: now },
+    pages: [{ id: 'p-1', title: pageTitle, order: [] }],
+    elements: {},
+    assets: {},
+    comments: {},
+  }
+  const size = new TextEncoder().encode(JSON.stringify(board)).length
+  return { board, name: 'untitled.board', files: {}, readOnly: false, size, saved: false }
+}
+
+// Renames the open board. A blank title keeps the old one.
+export function renameBoard(title: string): void {
+  const { doc } = state
+  const next = title.trim()
+  if (!doc || !next || next === doc.board.meta.title) return
+  doc.board.meta.title = next
+  doc.board.meta.updated = new Date().toISOString()
+  emit()
 }
 
 // The first visit to a page fits its content; later visits restore the last view.

@@ -28,7 +28,7 @@ export async function openBytes(bytes: Uint8Array, name: string): Promise<boolea
       (id): Issue => ({ level: 'warning', code: 'missing-asset', path: `/assets/${id}` }),
     ),
   ]
-  openDocument({ board: result.board, name, files: decoded.files, readOnly: result.readOnly })
+  openDocument({ board: result.board, name, files: decoded.files, readOnly: result.readOnly, size: bytes.length, saved: true })
 
   const problems = issues.filter((i) => i.code !== 'newer-version')
   const parts = [t.notices.opened(name)]

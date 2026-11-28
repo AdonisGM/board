@@ -1,9 +1,8 @@
-import { createElement, FolderOpen, LayoutDashboard } from 'lucide'
+import { createElement, FilePlus, FolderOpen } from 'lucide'
 import { documentStore } from '../model/document'
-import { runCommand } from './commands'
+import { runCommand, SHORTCUTS } from './commands'
 import { t } from './i18n'
 import { formatShortcut } from './shortcut'
-import { SHORTCUTS } from './commands'
 
 // Shown in the middle of the board while nothing is open.
 export function createEmptyState(): HTMLElement {
@@ -33,8 +32,8 @@ export function createEmptyState(): HTMLElement {
     return b
   }
   actions.append(
+    button(t.viewer.newBoard, FilePlus, () => runCommand('newBoard')),
     button(t.viewer.open, FolderOpen, () => runCommand('open'), SHORTCUTS.open && formatShortcut(SHORTCUTS.open)),
-    button(t.viewer.openExample, LayoutDashboard, () => runCommand('openExample')),
   )
   box.append(title, body, actions)
 
