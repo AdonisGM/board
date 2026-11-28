@@ -83,3 +83,20 @@ test('arrows on one side of a box spread out', async ({ app }) => {
     { x: 536, y: 204 },
   ])
 })
+
+test('resizing snaps an edge to another element, and not with Shift (grid) held', async ({ app, page }) => {
+  await app.board([shape('a', 100, 100), shape('b', 400, 100, { w: 200, h: 150 })])
+  await app.select('a')
+  const handle = page.locator('[data-handle="e"]')
+  const box = (await handle.boundingBox())!
+  const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  // The right edge brought to 4 px short of b's left edge (x 400): it snaps there.
+  await app.drag(from, { x: 400 - 4 - 220, y: 0 })
+  expect(await app.el('a')).toMatchObject({ x: 100, w: 300 })
+  await page.keyboard.press('ControlOrMeta+z')
+  // With Shift, the edge goes to the nearest grid line instead: 396 → 408 (17 × 24).
+  await page.keyboard.down('Shift')
+  await app.drag(from, { x: 400 - 4 - 220, y: 0 })
+  await page.keyboard.up('Shift')
+  expect(await app.el('a')).toMatchObject({ x: 100, w: 308 })
+})

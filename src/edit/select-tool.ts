@@ -20,7 +20,7 @@ type Drag =
   | { kind: 'pending'; start: Point; screen: Point; hit: string | null; shift: boolean; deselect?: string[] }
   | { kind: 'move'; start: Point; tx: Transaction; applied: Point; startBox: Rect; targets: { xs: number[]; ys: number[]; boxes: Rect[] } }
   | { kind: 'marquee'; start: Point; base: string[] }
-  | { kind: 'resize'; handle: Handle; tx: Transaction; frame: Frame; originals: Map<string, Element> }
+  | { kind: 'resize'; handle: Handle; tx: Transaction; frame: Frame; originals: Map<string, Element>; targets: Targets }
   | { kind: 'rotate'; tx: Transaction; frame: Frame; startAngle: number; original: number }
   | { kind: 'arrow'; id: string; part: 'from' | 'to' | 'bend'; index: number; tx: Transaction }
   | { kind: 'column'; id: string; col: string; startX: number; startW: number; tx: Transaction }
@@ -172,6 +172,46 @@ function snapMove(box: Rect, dx: number, dy: number, targets: Targets, keys: { f
   if (onX) guides.push(...onX.marks(final))
   if (onY) guides.push(...onY.marks(final))
   return { dx, dy, guides }
+}
+
+// Resizing snaps each moving edge to the edges and centres of other elements
+// nearby, as moving does, with the same guides. Not while keeping proportions or
+// resizing from the centre, where one edge decides another.
+function snapResize(box: Rect, handle: Handle, targets: Targets): { box: Rect; guides: Guide[] } {
+  const guides: Guide[] = []
+  if (!view.get().snapObjects) return { box, guides }
+  const limit = SNAP_PX / camera.get().z
+  const nearest = (v: number, lines: number[]) => {
+    let best: number | null = null
+    for (const t of lines) if (Math.abs(t - v) <= limit && (best === null || Math.abs(t - v) < Math.abs(best - v))) best = t
+    return best
+  }
+  let x0 = box.x
+  let y0 = box.y
+  let x1 = right(box)
+  let y1 = bottom(box)
+  const xs: number[] = []
+  const ys: number[] = []
+  const tx0 = handle.includes('w') ? nearest(x0, targets.xs) : null
+  const tx1 = handle.includes('e') ? nearest(x1, targets.xs) : null
+  const ty0 = handle.includes('n') ? nearest(y0, targets.ys) : null
+  const ty1 = handle.includes('s') ? nearest(y1, targets.ys) : null
+  if (tx0 !== null && x1 - tx0 >= MIN_SIZE) xs.push((x0 = tx0))
+  if (tx1 !== null && tx1 - x0 >= MIN_SIZE) xs.push((x1 = tx1))
+  if (ty0 !== null && y1 - ty0 >= MIN_SIZE) ys.push((y0 = ty0))
+  if (ty1 !== null && ty1 - y0 >= MIN_SIZE) ys.push((y1 = ty1))
+  const out = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }
+  // Each guide runs along the snapped edge, across this box and the ones it lines up with.
+  const on = (t: number, o: Rect, axis: 'x' | 'y') => (axis === 'x' ? [o.x, o.x + o.w / 2, right(o)] : [o.y, o.y + o.h / 2, bottom(o)]).some((v) => Math.abs(v - t) < 0.01)
+  for (const t of xs) {
+    const span = [out.y, bottom(out), ...targets.boxes.filter((o) => on(t, o, 'x')).flatMap((o) => [o.y, bottom(o)])]
+    guides.push({ x1: t, y1: Math.min(...span), x2: t, y2: Math.max(...span) })
+  }
+  for (const t of ys) {
+    const span = [out.x, right(out), ...targets.boxes.filter((o) => on(t, o, 'y')).flatMap((o) => [o.x, right(o)])]
+    guides.push({ x1: Math.min(...span), y1: t, x2: Math.max(...span), y2: t })
+  }
+  return { box: out, guides }
 }
 
 // New box for a frame when one handle is dragged to `p`, keeping the opposite side fixed.
@@ -334,7 +374,7 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
         const c = { x: frame.x + frame.w / 2, y: frame.y + frame.h / 2 }
         drag = { kind: 'rotate', tx: editor.begin('Rotate'), frame, startAngle: Math.atan2(p.y - c.y, p.x - c.x), original: frame.rotation }
       } else {
-        drag = { kind: 'resize', handle, tx: editor.begin('Resize'), frame, originals }
+        drag = { kind: 'resize', handle, tx: editor.begin('Resize'), frame, originals, targets: snapTargets(new Set(ids)) }
       }
       return
     }
@@ -435,9 +475,10 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
       overlay.setMarquee(r)
       selection.set([...drag.base, ...elementsIn(doc.board, pageOrder(), r)])
     } else if (drag.kind === 'resize') {
-      // Resizing is free. Shift steps the moving edges along the grid; ⌘ (Ctrl elsewhere),
-      // or Ctrl+Shift, keeps the proportions; Alt resizes from the centre.
-      // Images and stickers always keep their proportions.
+      // Resizing snaps to other elements' edges and centres. Shift steps the moving
+      // edges along the grid instead; ⌘ (Ctrl elsewhere), or Ctrl+Shift, keeps the
+      // proportions; Alt resizes from the centre. Images and stickers always keep
+      // their proportions.
       const ratio = e.metaKey || e.ctrlKey
       const keep = ratio || drag.frame.single?.type === 'image' || drag.frame.single?.type === 'sticker'
       let box = resizedFrame(drag.frame, drag.handle, p, keep, e.altKey)
@@ -447,7 +488,12 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
         const x0 = drag.handle.includes('w') ? snap(box.x) : box.x
         const y0 = drag.handle.includes('n') ? snap(box.y) : box.y
         box = { x: x0, y: y0, w: Math.max(MIN_SIZE, x1 - x0), h: Math.max(MIN_SIZE, y1 - y0) }
-      }
+        overlay.setGuides([])
+      } else if (!drag.frame.rotation && !keep && !e.altKey) {
+        const snapped = snapResize(box, drag.handle, drag.targets)
+        box = snapped.box
+        overlay.setGuides(snapped.guides)
+      } else overlay.setGuides([])
       applyResize(drag.tx, drag.frame, drag.originals, box)
     } else if (drag.kind === 'rotate') {
       const c = { x: drag.frame.x + drag.frame.w / 2, y: drag.frame.y + drag.frame.h / 2 }
