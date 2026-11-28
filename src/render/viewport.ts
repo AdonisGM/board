@@ -1,6 +1,7 @@
 import { camera, type Point } from '../model/camera'
 import { tools } from '../model/tools'
 import { drawGrid, type GridColors } from './grid'
+import { boardInput, type GesturePhase, type WheelInput } from './input'
 
 const WHEEL_ZOOM = 0.002
 // Below this zoom, body text is under 4 px on screen; skipping it keeps large boards fluid.
@@ -90,12 +91,22 @@ function isEditable(target: EventTarget | null): boolean {
 
 // Chrome and Safari report a trackpad scroll with wheelDeltaY = -3 × deltaY; a
 // mouse wheel reports notches of 120. Firefox mice scroll in lines.
-function isMouseWheel(e: WheelEvent): boolean {
+function isMouseWheel(e: WheelInput): boolean {
   if (e.deltaMode !== WheelEvent.DOM_DELTA_PIXEL) return true
-  const legacy = (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY
+  const legacy = e.wheelDeltaY
   if (legacy) return Math.abs(legacy + 3 * e.deltaY) > 1
   return e.deltaX === 0 && Number.isInteger(e.deltaY) && Math.abs(e.deltaY) >= 50
 }
+
+const pick = (e: WheelEvent): WheelInput => ({
+  deltaX: e.deltaX,
+  deltaY: e.deltaY,
+  deltaMode: e.deltaMode,
+  ctrlKey: e.ctrlKey,
+  metaKey: e.metaKey,
+  clientX: e.clientX,
+  clientY: e.clientY,
+})
 
 function installGestures(board: HTMLElement): void {
   const pointers = new Map<number, Point>()
@@ -165,6 +176,29 @@ function installGestures(board: HTMLElement): void {
   board.addEventListener('pointerup', release)
   board.addEventListener('pointercancel', release)
 
+  const applyWheel = (e: WheelInput) => {
+    if (safariGesture !== null) return
+    const scale = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? board.clientHeight : 1
+    const dx = e.deltaX * scale
+    const dy = e.deltaY * scale
+    const at = { x: e.clientX, y: e.clientY }
+    if (e.ctrlKey || e.metaKey) camera.zoomAt(at, Math.exp(-dy * (isMouseWheel(e) ? WHEEL_ZOOM : PINCH_ZOOM)))
+    else if (isMouseWheel(e)) camera.zoomAt(at, Math.exp(-dy * WHEEL_ZOOM))
+    else camera.panBy(-dx, -dy)
+  }
+
+  // Safari sends its own gesture events for a trackpad pinch.
+  const applyGesture = (phase: GesturePhase, scale: number, x: number, y: number) => {
+    if (phase === 'start') safariGesture = 1
+    else if (phase === 'end') safariGesture = null
+    else if (safariGesture !== null) {
+      camera.zoomAt({ x, y }, scale / safariGesture)
+      safariGesture = scale
+    }
+  }
+  boardInput.wheel = applyWheel
+  boardInput.gesture = applyGesture
+
   // On the window so a pinch over a panel still zooms the board, never the page.
   window.addEventListener(
     'wheel',
@@ -172,34 +206,17 @@ function installGestures(board: HTMLElement): void {
       const overUi = e.target instanceof Element && e.target.closest('.ui-panel, .ui-menu, dialog')
       if (overUi && !e.ctrlKey) return
       e.preventDefault()
-      if (safariGesture !== null) return
-      const scale = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : e.deltaMode === WheelEvent.DOM_DELTA_PAGE ? board.clientHeight : 1
-      const dx = e.deltaX * scale
-      const dy = e.deltaY * scale
-      const at = { x: e.clientX, y: e.clientY }
-      if (e.ctrlKey || e.metaKey) camera.zoomAt(at, Math.exp(-dy * (isMouseWheel(e) ? WHEEL_ZOOM : PINCH_ZOOM)))
-      else if (isMouseWheel(e)) camera.zoomAt(at, Math.exp(-dy * WHEEL_ZOOM))
-      else camera.panBy(-dx, -dy)
+      applyWheel({ ...pick(e), wheelDeltaY: (e as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY })
     },
     { passive: false },
   )
-
-  // Safari sends its own gesture events for a trackpad pinch.
-  window.addEventListener('gesturestart', (e) => {
-    e.preventDefault()
-    safariGesture = 1
-  })
-  window.addEventListener('gesturechange', (e) => {
-    e.preventDefault()
-    const g = e as GestureEvent
-    if (safariGesture === null) return
-    camera.zoomAt({ x: g.clientX, y: g.clientY }, g.scale / safariGesture)
-    safariGesture = g.scale
-  })
-  window.addEventListener('gestureend', (e) => {
-    e.preventDefault()
-    safariGesture = null
-  })
+  for (const phase of ['start', 'change', 'end'] as const) {
+    window.addEventListener(`gesture${phase}`, (e) => {
+      e.preventDefault()
+      const g = e as GestureEvent
+      applyGesture(phase, g.scale, g.clientX, g.clientY)
+    })
+  }
 
   window.addEventListener('keydown', (e) => {
     if (e.code !== 'Space' || isEditable(e.target) || document.querySelector('dialog[open]')) return
