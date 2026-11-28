@@ -125,6 +125,22 @@ function installGestures(board: HTMLElement): void {
     return { mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, dist: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)) }
   }
 
+  // A press on the board leaves any field of the panels (the board title being
+  // renamed, the search box). The tools cancel the press's default action, and in
+  // Safari that alone would keep the field focused, so keys and pastes went to it.
+  board.addEventListener(
+    'pointerdown',
+    () => {
+      const field = document.activeElement
+      if (field instanceof HTMLElement && field.closest('.ui')) field.blur()
+      // Safari keeps aiming copy and paste at a panel field whose text stays selected.
+      const selected = window.getSelection()
+      const at = selected?.anchorNode
+      if ((at instanceof Element ? at : at?.parentElement)?.closest('.ui')) selected?.removeAllRanges()
+    },
+    true,
+  )
+
   // Middle or right drag pans anywhere; left drag pans with the Hand tool or while
   // Space is held; touch always pans, and two fingers pinch.
   board.addEventListener('pointerdown', (e) => {

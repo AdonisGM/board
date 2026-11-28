@@ -1,5 +1,5 @@
 import { importCanvas, isJsonCanvas } from '../canvas'
-import { importClaude, isClaudeBoard } from './claude'
+import { clipboardElements, importClaude, isClaudeBoard, isClaudeClipboard } from './claude'
 import { importExcalidraw, isExcalidraw } from './excalidraw'
 import type { RawBoard } from './shared'
 
@@ -11,5 +11,6 @@ export function importForeign(value: unknown, title: string): { board: RawBoard;
   if (isExcalidraw(value)) return { board: importExcalidraw(value, title), source: 'excalidraw' }
   if (isJsonCanvas(value)) return { board: importCanvas(value, title), source: 'canvas' }
   if (isClaudeBoard(value)) return { board: importClaude(value as Record<string, unknown>, title), source: 'claude' }
+  if (isClaudeClipboard(value)) return { board: importClaude(clipboardElements(value), title), source: 'claude' }
   return null
 }

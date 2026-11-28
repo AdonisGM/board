@@ -402,6 +402,8 @@ Every dropped entry and every repair is listed for the user. If anything was dro
 
 Version 1 differs from the first written specification in these places. The importer for the Claude whiteboard element JSON applies the same mapping.
 
+Elements copied in the Claude whiteboard itself reach the clipboard as HTML with a `data-appifact-object` attribute: base64 of `{ "appifact": 1, "kind": "whiteboard-elements", "data": [ …elements ] }`. Pasting reads that array with the same importer, plus what the copied elements show of the whiteboard's own shape: a section's title is its `text`, an arrow's heads are one word in `head` (`"end"`, `"start"`, `"both"` or `"none"`), text has no box (one is estimated from its words, `size` and `wrap`), and sections carry no `children` (an element lying wholly inside a section becomes its child).
+
 | Original | Version 1 | Why |
 | --- | --- | --- |
 | `page` on every element | Removed; `pages[].order` decides the page | One source of truth for page membership and drawing order. |

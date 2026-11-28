@@ -42,8 +42,13 @@ const editable = () => {
   return { ...c, ids }
 }
 
+// Typing means a focused field. Safari sends clipboard events to a field that still
+// holds a text selection after losing focus, and those belong to the board.
 function isTyping(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && (target.isContentEditable || !!target.closest('input, textarea, select'))
+  if (!(target instanceof HTMLElement) || !(target.isContentEditable || target.closest('input, textarea, select'))) return false
+  const focused = document.activeElement
+  if (!focused || focused === document.body || focused === document.documentElement) return false
+  return target === focused || target.contains(focused) || focused.contains(target)
 }
 
 // Pastes a fragment just below and right of where it was copied when that spot is in view,
@@ -90,6 +95,14 @@ function paste(fragment: Fragment): void {
       return !el.parent || !added.includes(el.parent)
     }),
   )
+}
+
+// Elements copied in the Claude whiteboard travel inside the clipboard's HTML.
+async function whiteboardFragment(html: string): Promise<Fragment | null> {
+  if (!html.includes('data-appifact-object')) return null
+  const { claudeClipboard } = await import('../format/import/claude')
+  const clip = claudeClipboard(html)
+  return clip ? foreignFragment(clip) : null
 }
 
 // Another app's clipboard content as a fragment, through the same importer and loader as a file.
@@ -159,6 +172,11 @@ export function registerEditCommands(text: TextEditor): void {
           await insertImages([new File([blob], '', { type })])
           return
         }
+        // Then elements from the Claude whiteboard, which also leave their words as plain text.
+        if (item.types.includes('text/html')) {
+          const copied = await whiteboardFragment(await (await item.getType('text/html')).text())
+          if (copied) return paste(copied)
+        }
       }
       text = await navigator.clipboard.readText()
       const parsed = JSON.parse(text || 'null')
@@ -222,6 +240,14 @@ export function registerEditCommands(text: TextEditor): void {
     if (files.length) {
       e.preventDefault()
       void insertImages(files)
+      return
+    }
+    // Elements from the Claude whiteboard; their words are on the clipboard too, as plain text.
+    const html = e.clipboardData?.getData('text/html') ?? ''
+    if (html.includes('data-appifact-object')) {
+      e.preventDefault()
+      const textOnly = e.clipboardData?.getData('text/plain') ?? ''
+      void whiteboardFragment(html).then((fragment) => (fragment ? paste(fragment) : textOnly.trim() && insertText(textOnly)))
       return
     }
     const textData = e.clipboardData?.getData('text/plain') ?? ''

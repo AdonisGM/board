@@ -1,3 +1,4 @@
+import { TEXT_SIZES } from '../colors'
 import { SHAPE_KINDS } from '../schema'
 import { dataUriAsset, emptyBoard, hexColor, idMaker, num, parentsFirst, type RawBoard, type RawElement } from './shared'
 
@@ -15,6 +16,34 @@ const isObject = (v: unknown): v is Raw => typeof v === 'object' && v !== null &
 const str = (v: unknown) => (typeof v === 'string' ? v : undefined)
 const colour = (v: unknown) => (typeof v === 'string' && /^[a-z]+$/.test(v) ? v : hexColor(v))
 const point = (v: unknown): [number, number] | undefined => (Array.isArray(v) && v.length === 2 && v.every((n) => typeof n === 'number') ? [v[0], v[1]] : undefined)
+
+// What the whiteboard puts on the clipboard: its elements as an array, wrapped
+// in { appifact: 1, kind: "whiteboard-elements", data }, base64-encoded in a
+// data-appifact-object attribute of the copied HTML.
+type Clipboard = { appifact: number; kind: string; data: unknown[] }
+export const isClaudeClipboard = (v: unknown): v is Clipboard =>
+  isObject(v) && typeof v.appifact === 'number' && v.kind === 'whiteboard-elements' && Array.isArray(v.data)
+
+export function claudeClipboard(html: string): Clipboard | null {
+  const match = /data-appifact-object="([A-Za-z0-9+/=\s]+)"/.exec(html)
+  if (!match) return null
+  try {
+    const bytes = Uint8Array.from(atob(match[1].replace(/\s+/g, '')), (c) => c.charCodeAt(0))
+    const value: unknown = JSON.parse(new TextDecoder().decode(bytes))
+    return isClaudeClipboard(value) ? value : null
+  } catch {
+    return null
+  }
+}
+
+// The clipboard's array as the element map the importer reads.
+export function clipboardElements(clip: Clipboard): Raw {
+  const map: Raw = {}
+  clip.data.forEach((el, i) => {
+    if (isObject(el)) map[typeof el.id === 'string' && el.id ? el.id : `e${i + 1}`] = el
+  })
+  return map
+}
 
 export function isClaudeBoard(value: unknown): boolean {
   if (!isObject(value) || 'format' in value) return false
@@ -70,13 +99,25 @@ export function importClaude(source: Raw, fallbackTitle: string): RawBoard {
         if (colour(src.stroke)) el.stroke = colour(src.stroke)
         if (src.hollow === true) el.hollow = true
         break
-      case 'text':
+      case 'text': {
         el.text = str(src.text) ?? ''
         for (const f of ['size', 'wrap', 'textAlign', 'placeholder'] as const) if (src[f] !== undefined) el[f] = src[f]
         if (colour(src.color)) el.color = colour(src.color)
+        // Text sizes itself to its words there; here it needs a box, so one is estimated
+        // (the drawn size takes over for hits once it is on screen).
+        const size = typeof src.size === 'number' ? src.size : (TEXT_SIZES[String(src.size) as keyof typeof TEXT_SIZES] ?? TEXT_SIZES.body)
+        const lines = String(el.text).split('\n')
+        const longest = Math.max(1, ...lines.map((l) => l.replace(/[*_`#]/g, '').length))
+        const wrap = typeof src.wrap === 'number' ? src.wrap : 0
+        const perLine = Math.max(1, Math.floor((wrap || Infinity) / (size * 0.55)))
+        const rows = wrap ? lines.reduce((n, l) => n + Math.max(1, Math.ceil(l.length / perLine)), 0) : lines.length
+        el.w ??= Math.ceil(wrap || longest * size * 0.55)
+        el.h ??= Math.ceil(rows * size * 1.4)
         break
+      }
       case 'container':
-        el.title = str(src.title) ?? str(src.label) ?? ''
+        // The section's title was its `text` in the whiteboard itself.
+        el.title = str(src.title) ?? str(src.label) ?? str(src.text) ?? ''
         if (colour(src.color)) el.color = colour(src.color)
         // `children` on the section became `parent` on each child.
         if (Array.isArray(src.children)) for (const child of src.children) if (ref(child)) parents.set(ref(child)!, id)
@@ -90,6 +131,10 @@ export function importClaude(source: Raw, fallbackTitle: string): RawBoard {
         if (Array.isArray(src.bends)) el.bends = src.bends.map(point).filter(Boolean)
         if (src.dash === true) el.dash = true
         if (Array.isArray(src.heads) && src.heads.length === 2) el.heads = src.heads
+        // The whiteboard itself says which ends have a head in one word.
+        else if (src.head === 'start') el.heads = ['arrow', 'none']
+        else if (src.head === 'both') el.heads = ['arrow', 'arrow']
+        else if (src.head === 'none') el.heads = ['none', 'none']
         if (colour(src.color)) el.color = colour(src.color)
         break
       }
@@ -157,14 +202,39 @@ export function importClaude(source: Raw, fallbackTitle: string): RawBoard {
         if (ref(src.on)) el.on = ref(src.on)
         break
     }
-    // Arrows take their box from their ends; everything else needs one.
+    // Arrows take their box from their ends; everything else needs one. A link card
+    // without one gets the size the Link tool gives a new card.
+    if (el.type === 'link') {
+      el.w ??= 288
+      el.h ??= 72
+    }
     if (type !== 'arrow') for (const f of ['x', 'y', 'w', 'h'] as const) el[f] ??= f === 'w' || f === 'h' ? 100 : 0
     board.elements[id] = el
     pageOf(src.page).order.push(id)
   }
   for (const [child, parent] of parents) if (board.elements[child]) board.elements[child].parent = parent
+  // Without children lists (as on the clipboard), a section holds what lies inside it.
+  if (!parents.size) inferParents(board.elements)
 
   board.pages = pages.size ? [...pages.values()] : board.pages
   for (const page of board.pages) page.order = parentsFirst(page.order, board.elements)
   return board
+}
+
+// Each element that lies wholly inside a section belongs to the smallest such section.
+function inferParents(elements: Record<string, RawElement>): void {
+  const box = (e: RawElement) => ({ x: num(e.x), y: num(e.y), w: num(e.w), h: num(e.h) })
+  const sections = Object.values(elements).filter((e) => e.type === 'container')
+  if (!sections.length) return
+  for (const el of Object.values(elements)) {
+    if (el.type === 'arrow' || el.type === 'container' || el.parent) continue
+    const b = box(el)
+    let best: RawElement | null = null
+    for (const s of sections) {
+      const c = box(s)
+      const inside = b.x >= c.x && b.y >= c.y && b.x + b.w <= c.x + c.w && b.y + b.h <= c.y + c.h
+      if (inside && (!best || c.w * c.h < num(best.w) * num(best.h))) best = s
+    }
+    if (best) el.parent = best.id
+  }
 }
