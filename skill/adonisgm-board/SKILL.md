@@ -39,7 +39,7 @@ p.fit_sections(sections)          # same top and height for every column
 b.save("product-roadmap.board")
 ```
 
-To **edit an uploaded board**, open it with `Board.load(path)`. It keeps every element, id, field and the drawing order exactly as they were, adds what you create (new boxes just below the board's first arrow, new arrows and stickers on top), and updates `meta.updated`. Use `b.find("api gateway")` to get the ids of existing elements by their text (case and accents are ignored); call it before adding elements whose text repeats the query. Change only what the user asked for, place new things in free space next to what is there, and deliver the file under its original name.
+To **edit an uploaded board**, open it with `Board.load(path)`. It keeps every element, id, field and the drawing order exactly as they were, adds what you create (new boxes just below the board's first arrow, new arrows and stickers on top), and updates `meta.updated`. Use `b.find("api gateway")` to get the ids of existing elements by their text (case and accents are ignored); call it before adding elements whose text repeats the query. Change only what the user asked for, place new things in free space next to what is there, and deliver the file under its original name. If the validator reports problems in parts of the uploaded board you did not touch (a field from a newer app version, say), leave them as they are and mention them to the user; only what you added has to be free of errors and warnings.
 
 ```python
 b = Board.load("architecture.board")

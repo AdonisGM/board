@@ -60,7 +60,7 @@ const en = {
     download: 'Download the skill',
     appTitle: 'In claude.ai or the Claude app',
     appSteps: [
-      'Turn on code execution in Settings › Capabilities.',
+      'Turn on Settings › Capabilities › Create and edit files (code execution).',
       'Open Customize › Skills, choose + › Create skill › Upload a skill, and pick the downloaded zip.',
     ],
     codeTitle: 'In Claude Code',
@@ -238,7 +238,7 @@ const vi: Strings = {
     download: 'Tải skill',
     appTitle: 'Trên claude.ai hoặc ứng dụng Claude',
     appSteps: [
-      'Bật chạy code trong Settings › Capabilities.',
+      'Bật Settings › Capabilities › Create and edit files (chạy code).',
       'Mở Customize › Skills, chọn + › Create skill › Upload a skill, rồi chọn file zip vừa tải.',
     ],
     codeTitle: 'Trong Claude Code',
