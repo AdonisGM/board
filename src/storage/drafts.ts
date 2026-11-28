@@ -6,8 +6,11 @@ import { t } from '../ui/i18n'
 import { toast } from '../ui/notices'
 
 // The open board is kept in IndexedDB as it changes, so a closed or crashed tab
-// comes back where it was, unsaved changes included. There is one draft per
-// browser profile: the last tab to change a board writes it.
+// comes back where it was, unsaved changes included.
+//
+// Each tab keeps its own draft. A reload finds its tab's draft again; a new tab
+// takes over the newest draft left by a tab that has closed, never one still open.
+// A tab marks itself as open by holding a Web Lock for as long as it lives.
 
 type Draft = {
   board: Board
@@ -20,12 +23,38 @@ type Draft = {
   dropped: number
   pageId: string | null
   camera: Camera
+  // When the draft was written (ms), to pick the newest one.
+  at?: number
 }
 
 const DB = 'board'
 const STORE = 'drafts'
-const KEY = 'current'
 const DELAY = 800
+const TAB = 'board.tab'
+// Drafts of closed tabs older than this are dropped.
+const KEEP_MS = 30 * 86_400_000
+
+const randomId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`)
+
+// Survives reloads of this tab (sessionStorage), but a duplicated tab copies it; see claimTab().
+let tabId = sessionStorage.getItem(TAB) ?? randomId()
+sessionStorage.setItem(TAB, tabId)
+const keyOf = (id: string) => `tab:${id}`
+const lockOf = (id: string) => `board-tab-${id}`
+
+type Locks = { request(name: string, fn: () => Promise<void>): Promise<void>; query(): Promise<{ held?: { name?: string }[] }> }
+const locks = (navigator as Navigator & { locks?: Locks }).locks
+
+// Takes this tab's lock, first moving to a new id if another tab (a duplicate) already holds it.
+async function claimTab(): Promise<Set<string>> {
+  const held = new Set((await locks?.query().catch(() => null))?.held?.map((l) => l.name ?? '') ?? [])
+  if (held.has(lockOf(tabId))) {
+    tabId = randomId()
+    sessionStorage.setItem(TAB, tabId)
+  }
+  void locks?.request(lockOf(tabId), () => new Promise<void>(() => {}))
+  return held
+}
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -51,7 +80,7 @@ async function run<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) => I
 function write(): void {
   const { doc, pageId } = documentStore.get()
   if (!doc) {
-    void run('readwrite', (s) => s.delete(KEY)).catch(() => {})
+    void run('readwrite', (s) => s.delete(keyOf(tabId))).catch(() => {})
     return
   }
   const draft: Draft = {
@@ -65,9 +94,10 @@ function write(): void {
     dropped: doc.dropped ?? 0,
     pageId,
     camera: camera.get(),
+    at: Date.now(),
   }
   // put() copies the board when it runs. Edits apply in whole synchronous steps, so the copy is never half-changed.
-  void run('readwrite', (s) => s.put(draft, KEY)).catch((e) => console.warn('Draft not saved', e))
+  void run('readwrite', (s) => s.put(draft, keyOf(tabId))).catch((e) => console.warn('Draft not saved', e))
 }
 
 let timer = 0
@@ -97,15 +127,37 @@ export function installDrafts(): void {
   })
 }
 
-// Opens the draft left by the last session, if there is one.
+// Opens this tab's draft after a reload, or else the newest draft of a closed tab.
 export async function restoreDraft(): Promise<boolean> {
-  let draft: Draft | undefined
+  let keys: IDBValidKey[]
+  let drafts: Draft[]
+  let held: Set<string>
   try {
-    draft = await run<Draft | undefined>('readonly', (s) => s.get(KEY) as IDBRequest<Draft | undefined>)
+    held = await claimTab()
+    keys = await run('readonly', (s) => s.getAllKeys())
+    drafts = await run<Draft[]>('readonly', (s) => s.getAll() as IDBRequest<Draft[]>)
   } catch {
     return false
   }
+  const entries = keys.map((key, i) => ({ key: String(key), draft: drafts[i] }))
+  const now = Date.now()
+  // A draft is free when its tab is gone: no lock is held for it (or it predates per-tab drafts).
+  const free = (key: string) => !key.startsWith('tab:') || !held.has(lockOf(key.slice(4)))
+  for (const { key, draft } of entries) {
+    if (key !== keyOf(tabId) && free(key) && now - (draft.at ?? 0) > KEEP_MS) void run('readwrite', (s) => s.delete(key)).catch(() => {})
+  }
+  const own = entries.find((e) => e.key === keyOf(tabId))
+  const orphan = entries
+    .filter((e) => e.key !== keyOf(tabId) && free(e.key) && now - (e.draft.at ?? 0) <= KEEP_MS)
+    .sort((a, b) => (b.draft.at ?? 0) - (a.draft.at ?? 0))[0]
+  const chosen = own ?? orphan
+  const draft = chosen?.draft
   if (!draft?.board || documentStore.get().doc) return false
+  // A closed tab's draft now belongs to this tab.
+  if (chosen !== own) {
+    await run('readwrite', (s) => s.put(draft, keyOf(tabId))).catch(() => {})
+    await run('readwrite', (s) => s.delete(chosen.key)).catch(() => {})
+  }
   openDocument({
     board: draft.board,
     name: draft.name,
