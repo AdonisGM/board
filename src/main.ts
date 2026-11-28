@@ -34,7 +34,7 @@ import { registerClaudeSkill } from './ui/claude-skill'
 import { registerCommand, runCommand } from './ui/commands'
 import { disableNativeContextMenu } from './ui/context-menu'
 import { registerFileFormat } from './ui/file-format'
-import { t } from './ui/i18n'
+import { getLocale, t } from './ui/i18n'
 import { installKeyboard } from './ui/keyboard'
 import { mountLayout } from './ui/layout'
 import { installPanelFading } from './ui/fade'
@@ -68,6 +68,8 @@ registerShortcutsHelp()
 registerFileFormat()
 registerClaudeSkill()
 
+// The page's language follows the one picked in View › Language.
+document.documentElement.lang = getLocale()
 disableNativeContextMenu()
 const viewport = mountViewport(document.body)
 // An embed's saved state is part of the board but not an undo step, and it must

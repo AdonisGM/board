@@ -35,6 +35,7 @@ import { selection } from './selection'
 import { colIds, deleteCol, deleteRow, insertCol, insertRow, rowIds, type Table } from './table'
 import { tableCell } from './table-cell'
 import { sampleFor, STYLED_TOOLS, toolStyles } from './tool-styles'
+import { listen, own } from '../ui/scope'
 
 // The properties bar: the style controls for what is selected or, while a
 // drawing tool is picked, for what that tool will draw next (and the emoji
@@ -381,27 +382,30 @@ export function createPropertiesBar(measure: Measure, onVisible: (visible: boole
   const schedule = () => {
     if (!frame) frame = requestAnimationFrame(render)
   }
-  selection.subscribe(schedule)
-  editor.subscribe(schedule)
-  documentStore.subscribe(schedule)
-  tools.subscribe(schedule)
-  stickerChoice.subscribe(schedule)
-  toolStyles.subscribe(schedule)
-  tableCell.subscribe(() => {
-    signature = ''
-    schedule()
-  })
+  // Taken down with the panels when they are built again (a change of language).
+  for (const store of [selection, editor, documentStore, tools, stickerChoice, toolStyles]) own(store.subscribe(schedule))
+  own(
+    tableCell.subscribe(() => {
+      signature = ''
+      schedule()
+    }),
+  )
   // A press outside the menu closes it. Its own button counts as inside, so a second
   // click on the button closes the menu instead of closing and reopening it.
-  document.addEventListener('pointerdown', (e) => {
+  listen<PointerEvent>(document, 'pointerdown', (e) => {
     if (menu && !menu.parentElement?.contains(e.target as Node)) closeMenu()
   })
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && menu) {
-      e.stopPropagation()
-      closeMenu()
-    }
-  }, true)
+  listen<KeyboardEvent>(
+    document,
+    'keydown',
+    (e) => {
+      if (e.key === 'Escape' && menu) {
+        e.stopPropagation()
+        closeMenu()
+      }
+    },
+    true,
+  )
   render()
   return root
 }

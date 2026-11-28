@@ -156,6 +156,8 @@ const en = {
     friday: ["It's Friday! 🎉", 'Friday. One more board, then the weekend.'] as readonly string[],
     weekend: ["Working on the weekend? I won't tell anyone. 🤫"] as readonly string[],
     back: ["Oh! You're back. 👀", "I wasn't sleeping. Just resting my dots.", 'Welcome back! 👋'] as readonly string[],
+    // Said right after the language is switched to this one.
+    language: ['English it is. Nice to meet you again! 👋', 'Speaking English now. Same logo, new words. 💬'] as readonly string[],
     // Said when a tool is picked: how to use it, with a wink. {n} is a count.
     tools: {
       toolHand: [
@@ -479,6 +481,9 @@ const en = {
     darkMode: 'Dark Mode',
     playfulLogo: 'Playful Logo',
     fullScreen: 'Full Screen',
+    // Each language is named in itself, whatever the language in use.
+    languageEnglish: 'English',
+    languageVietnamese: 'Tiếng Việt',
     bringToFront: 'Bring to Front',
     bringForward: 'Bring Forward',
     sendBackward: 'Send Backward',
@@ -668,6 +673,7 @@ const vi: Strings = {
     friday: ['Thứ Sáu rồi! 🎉', 'Thứ Sáu. Thêm một board nữa là tới cuối tuần.'],
     weekend: ['Cuối tuần mà vẫn làm à? Mình không mách ai đâu. 🤫'],
     back: ['Ồ! Bạn quay lại rồi. 👀', 'Mình không ngủ đâu. Chỉ nghỉ mắt chút thôi.', 'Chào mừng trở lại! 👋'],
+    language: ['Từ giờ mình nói tiếng Việt nhé. Rất vui được gặp lại! 👋', 'Chuyển sang tiếng Việt rồi. Vẫn logo cũ, lời mới. 💬'],
     tools: {
       toolHand: [
         'Bàn tay: kéo để đi lòng vòng. Giữ Space ở đâu cũng được, cùng một chiêu.',
@@ -990,6 +996,8 @@ const vi: Strings = {
     darkMode: 'Chế độ tối',
     playfulLogo: 'Logo tinh nghịch',
     fullScreen: 'Toàn màn hình',
+    languageEnglish: 'English',
+    languageVietnamese: 'Tiếng Việt',
     bringToFront: 'Đưa lên trên cùng',
     bringForward: 'Đưa lên một lớp',
     sendBackward: 'Đưa xuống một lớp',
@@ -1026,4 +1034,44 @@ export const locales = { en, vi }
 export type Locale = keyof typeof locales
 
 export const DEFAULT_LOCALE: Locale = 'en'
-export const t: Strings = locales[DEFAULT_LOCALE]
+const KEY = 'board.locale'
+const isLocale = (v: unknown): v is Locale => typeof v === 'string' && Object.hasOwn(locales, v)
+
+// The language picked in View › Language; English until one is picked, whatever the browser's language.
+function initialLocale(): Locale {
+  try {
+    const stored = localStorage.getItem(KEY)
+    if (isLocale(stored)) return stored
+  } catch {
+    // No storage (tests, private modes): English.
+  }
+  return DEFAULT_LOCALE
+}
+
+let current: Locale = initialLocale()
+const listeners = new Set<(locale: Locale) => void>()
+
+// The strings in use. setLocale swaps their contents in place, so every module
+// that imported `t` reads the new language from then on; what is already on
+// screen is redrawn by whoever listens to onLocaleChange.
+export const t: Strings = { ...locales[current] }
+
+export const getLocale = (): Locale => current
+
+export function setLocale(locale: Locale): void {
+  if (locale === current) return
+  current = locale
+  Object.assign(t, locales[locale])
+  try {
+    localStorage.setItem(KEY, locale)
+  } catch {
+    // Not remembered; the switch still holds until the page closes.
+  }
+  document.documentElement.lang = locale
+  for (const fn of listeners) fn(locale)
+}
+
+export function onLocaleChange(fn: (locale: Locale) => void): () => void {
+  listeners.add(fn)
+  return () => listeners.delete(fn)
+}

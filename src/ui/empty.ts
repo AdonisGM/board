@@ -3,6 +3,7 @@ import { documentStore } from '../model/document'
 import { runCommand, SHORTCUTS } from './commands'
 import { t } from './i18n'
 import { formatShortcut } from './shortcut'
+import { own } from './scope'
 
 // Shown in the middle of the board while nothing is open.
 export function createEmptyState(): HTMLElement {
@@ -38,7 +39,7 @@ export function createEmptyState(): HTMLElement {
   box.append(title, body, actions)
 
   const sync = () => box.toggleAttribute('hidden', !!documentStore.get().doc)
-  documentStore.subscribe(sync)
+  own(documentStore.subscribe(sync))
   sync()
   return box
 }

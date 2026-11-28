@@ -3,6 +3,7 @@ import { inflate, intersects, type Rect } from '../geometry/bounds'
 import { camera } from '../model/camera'
 import { documentStore, elementBounds } from '../model/document'
 import { editor, type Change } from '../model/editor'
+import { onLocaleChange } from '../ui/i18n'
 import { drawnSizes } from './drawn'
 import { countVotes, createElementNode, type RenderContext } from './elements'
 
@@ -155,6 +156,12 @@ export function mountScene(world: HTMLElement, onEmbedSave: (el: HtmlElement, st
   documentStore.subscribe(rebuild)
   editor.subscribe(apply)
   camera.subscribe(schedule)
+  // A few elements carry words of the interface (a missing picture, a link within the board): drawn again in the new language.
+  onLocaleChange(() => {
+    for (const entry of entries) if (entry.el.type === 'image' || entry.el.type === 'link') drop(entry.id)
+    indexEntries()
+    cull()
+  })
   rebuild()
 
   return {

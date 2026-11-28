@@ -18,6 +18,7 @@ import { registerCommand } from './commands'
 import { t } from './i18n'
 import { followHref } from './links'
 import { createIconButton } from './widgets'
+import { own } from './scope'
 
 const ICONS: Partial<Record<SearchResult['type'], IconNode>> = {
   shape: Shapes,
@@ -178,10 +179,12 @@ export function createSearch(onMatches: (ids: Set<string>) => void): HTMLElement
   input.addEventListener('focus', () => {
     if (input.value.trim()) update()
   })
-  documentStore.subscribe(() => {
-    if (input.value.trim() && !panel.hidden) update()
-    else onMatches(new Set())
-  })
+  own(
+    documentStore.subscribe(() => {
+      if (input.value.trim() && !panel.hidden) update()
+      else onMatches(new Set())
+    }),
+  )
 
   root.append(toggle, input, clear, panel)
   return root

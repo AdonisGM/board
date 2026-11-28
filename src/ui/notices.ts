@@ -6,7 +6,8 @@ import { t } from './i18n'
 const TOAST_MS = 8000
 
 // Every issue code must have a message; a missing one fails the type check here.
-const MESSAGES: Record<IssueCode, string> = t.issues
+// Read when shown, so it is in the language in use at that moment.
+const issueMessage = (code: IssueCode): string => (t.issues satisfies Record<IssueCode, string>)[code]
 
 let host: HTMLElement | null = null
 let timer = 0
@@ -59,7 +60,7 @@ function issueList(issues: Issue[]): HTMLElement {
     const item = document.createElement('li')
     item.className = `ui-issue ui-issue--${issue.level}`
     const message = document.createElement('span')
-    message.textContent = MESSAGES[issue.code]
+    message.textContent = issueMessage(issue.code)
     const where = document.createElement('code')
     where.textContent = [issue.path, issue.detail].filter(Boolean).join(' · ')
     item.append(message)

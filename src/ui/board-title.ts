@@ -3,6 +3,7 @@ import { editor } from '../model/editor'
 import { registerCommand } from './commands'
 import { t, DEFAULT_LOCALE } from './i18n'
 import { createDivider } from './widgets'
+import { own } from './scope'
 
 export function formatBytes(bytes: number): string {
   const units = ['B', 'KB', 'MB', 'GB']
@@ -93,12 +94,16 @@ export function createBoardTitle(onVisibility: (visible: boolean) => void): HTML
     badge.textContent = doc.readOnly ? t.viewer.readOnly : doc.saved ? '' : t.viewer.notSaved
     badge.hidden = !badge.textContent
   }
-  documentStore.subscribe(() => {
-    if (!editing) render()
-  })
-  editor.subscribe(() => {
-    if (!editing) render()
-  })
+  own(
+    documentStore.subscribe(() => {
+      if (!editing) render()
+    }),
+  )
+  own(
+    editor.subscribe(() => {
+      if (!editing) render()
+    }),
+  )
   render()
 
   registerCommand('rename', startRename)

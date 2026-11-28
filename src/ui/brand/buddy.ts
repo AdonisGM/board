@@ -2,7 +2,7 @@ import { camera } from '../../model/camera'
 import { documentStore, hasUnsavedWork } from '../../model/document'
 import { editor } from '../../model/editor'
 import { tools, type ToolId } from '../../model/tools'
-import { t } from '../i18n'
+import { onLocaleChange, t } from '../i18n'
 import { formatShortcut, IS_MAC } from '../shortcut'
 import { view } from '../view-settings'
 import { seasonOn, today } from './seasons'
@@ -60,8 +60,9 @@ const keys = (s: string) => s.replace(/\{(mod|shift|alt|undo|save|paste)\}/g, (_
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 let button: HTMLElement
-let panel: HTMLElement
-let dock: HTMLElement
+// Looked up each time: the panels around the logo are built again when the language changes.
+const panel = () => button.parentElement!
+const dock = () => button.closest<HTMLElement>('.ui-dock')!
 let timer = 0
 let lastAct: Act | null = null
 let acting = false
@@ -164,7 +165,7 @@ function say(text: string, delay = 0, quick = false): number {
   const typing = still ? 0 : parts.length * step
   const hold = Math.min(7000, 2400 + text.length * 45)
   later(() => {
-    dock.append(bubble)
+    dock().append(bubble)
     props.push(bubble)
   }, delay)
   later(() => {
@@ -184,7 +185,7 @@ function say(text: string, delay = 0, quick = false): number {
 
 // ---- What it does ----
 
-function prop(className: string, text: string, parent: HTMLElement = panel): HTMLElement {
+function prop(className: string, text: string, parent: HTMLElement = panel()): HTMLElement {
   const el = document.createElement('span')
   el.className = className
   el.setAttribute('aria-hidden', 'true')
@@ -198,17 +199,17 @@ function perform(act: Act): number {
   const from = button.getBoundingClientRect()
   const season = seasonOn()
   if (act === 'chat') return say(chatter())
-  panel.dataset.act = act
+  panel().dataset.act = act
   switch (act) {
     case 'wave':
       // The hand floats out from the logo's corner, over the board.
-      prop('ui-buddy-hand', '👋', dock)
+      prop('ui-buddy-hand', '👋', dock())
       return Math.max(LENGTH.wave, say(hello(), 500))
     case 'hide':
       prop('ui-buddy-eyes', '👀')
       break
     case 'spin':
-      delete panel.dataset.act
+      delete panel().dataset.act
       replay(button, 'is-spinning')
       sparkle(from, season ? season.emoji : ['✨', '⭐'])
       break
@@ -241,7 +242,7 @@ export function playAct(act: Act): void {
   stop()
   acting = true
   lastAct = act
-  dock.classList.add('is-performing')
+  dock().classList.add('is-performing')
   later(() => {
     stop()
     schedule()
@@ -253,8 +254,8 @@ function stop(): void {
   for (const id of timers) clearTimeout(id)
   timers.clear()
   for (const el of props.splice(0)) el.remove()
-  delete panel.dataset.act
-  dock.classList.remove('is-performing')
+  delete panel().dataset.act
+  dock().classList.remove('is-performing')
   acting = false
 }
 
@@ -263,9 +264,9 @@ function stop(): void {
 function sleep(): void {
   stop()
   sleeping = true
-  panel.dataset.act = 'sleep'
-  dock.classList.add('is-performing')
-  for (const i of [0, 1, 2]) prop('ui-buddy-z', i === 1 ? 'Z' : 'z', dock).style.setProperty('--i', String(i))
+  panel().dataset.act = 'sleep'
+  dock().classList.add('is-performing')
+  for (const i of [0, 1, 2]) prop('ui-buddy-z', i === 1 ? 'Z' : 'z', dock()).style.setProperty('--i', String(i))
 }
 
 function wake(): void {
@@ -275,8 +276,8 @@ function wake(): void {
   if (!view.get().playful || reducedMotion()) return schedule()
   acting = true
   lastAct = 'hop'
-  panel.dataset.act = 'wake'
-  dock.classList.add('is-performing')
+  panel().dataset.act = 'wake'
+  dock().classList.add('is-performing')
   later(
     () => {
       stop()
@@ -312,10 +313,10 @@ function talk(text: string | null): void {
   sleeping = false
   acting = true
   lastTalk = Date.now()
-  dock.classList.add('is-performing')
-  if (!reducedMotion()) panel.dataset.act = 'nod'
+  dock().classList.add('is-performing')
+  if (!reducedMotion()) panel().dataset.act = 'nod'
   later(() => {
-    if (panel.dataset.act === 'nod') delete panel.dataset.act
+    if (panel().dataset.act === 'nod') delete panel().dataset.act
   }, 650)
   later(() => {
     stop()
@@ -397,8 +398,8 @@ function onEdit(replayed: boolean): void {
 function busy(): boolean {
   if (document.hidden || pressed) return true
   if (performance.now() - lastInput < QUIET_AFTER_INPUT) return true
-  if (dock.classList.contains('is-active')) return true
-  const r = dock.getBoundingClientRect()
+  if (dock().classList.contains('is-active')) return true
+  const r = dock().getBoundingClientRect()
   if (pointer.x > r.left - NEAR && pointer.x < r.right + NEAR && pointer.y > r.top - NEAR && pointer.y < r.bottom + NEAR) return true
   if (document.querySelector('dialog[open], .ui-board-menu, .board-text-editor, .ui [aria-expanded="true"]')) return true
   const a = document.activeElement
@@ -433,8 +434,6 @@ export function setBuddyGap(min: number, max: number, sleepAfterMs = sleepAfter)
 
 export function installBuddy(brandButton: HTMLElement): void {
   button = brandButton
-  panel = brandButton.parentElement!
-  dock = brandButton.closest<HTMLElement>('.ui-dock')!
 
   const input = () => {
     lastInput = lastSeen = performance.now()
@@ -472,6 +471,11 @@ export function installBuddy(brandButton: HTMLElement): void {
     }
   })
   tools.subscribe(onTool)
+  // A new language: whatever was playing goes, and the logo greets in the new one once its panel is back.
+  onLocaleChange(() => {
+    stop()
+    window.setTimeout(() => talk(pick(t.buddy.language)), 60)
+  })
   editor.subscribe((change) => {
     if (change.content) onEdit(change.replay)
   })

@@ -2,6 +2,7 @@ import type { Rect } from '../geometry/bounds'
 import { camera } from '../model/camera'
 import { documentStore } from '../model/document'
 import { editor } from '../model/editor'
+import { onPanelsRebuilt } from './layout'
 
 // The floating panels dim only when there is something of the board beneath
 // them, so they never get in the way of it; over empty space they stay lit.
@@ -28,6 +29,11 @@ export function installPanelFading(covers: (world: Rect) => boolean): void {
   window.addEventListener('resize', schedule)
   // Docks change size too: the toolbar hides, the search field opens, the page tabs grow.
   const observer = new ResizeObserver(schedule)
-  for (const dock of document.querySelectorAll('.ui-dock')) observer.observe(dock)
-  schedule()
+  const observe = () => {
+    observer.disconnect()
+    for (const dock of document.querySelectorAll('.ui-dock')) observer.observe(dock)
+    schedule()
+  }
+  onPanelsRebuilt(observe)
+  observe()
 }

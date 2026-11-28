@@ -18,6 +18,7 @@ import {
 import { tools, type ToolId } from '../model/tools'
 import { t } from './i18n'
 import { createDivider, createIconButton } from './widgets'
+import { own } from './scope'
 
 type ToolDef = { command: ToolId; icon: IconNode }
 
@@ -74,6 +75,6 @@ export function createToolbar(): HTMLElement {
     bar.append(button)
   }
   sync(tools.get())
-  tools.subscribe(sync)
+  own(tools.subscribe(sync))
   return bar
 }

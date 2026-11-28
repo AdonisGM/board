@@ -4,6 +4,7 @@ import { documentStore, showPage } from '../model/document'
 import { editor } from '../model/editor'
 import { ask } from './confirm'
 import { t } from './i18n'
+import { own } from './scope'
 
 // One tab per page, in file order. On an editable board, + adds a page, a
 // double-click renames one, × deletes it and dragging a tab moves it. Every one
@@ -215,7 +216,7 @@ export function createPageTabs(onVisibility: (visible: boolean) => void): HTMLEl
     )
     bar.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }
-  documentStore.subscribe(render)
+  own(documentStore.subscribe(render))
   render()
   return root
 }

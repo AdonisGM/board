@@ -1,4 +1,5 @@
 import { registerCommand } from './commands'
+import { setLocale } from './i18n'
 
 // View preferences that live in the browser, not in the board file.
 export type ViewSettings = {
@@ -80,4 +81,6 @@ export function registerViewCommands(): void {
   registerCommand('snapObjects', () => view.set({ snapObjects: !settings.snapObjects }))
   registerCommand('playfulLogo', () => view.set({ playful: !settings.playful }))
   registerCommand('fullScreen', toggleFullScreen)
+  registerCommand('languageEnglish', () => setLocale('en'))
+  registerCommand('languageVietnamese', () => setLocale('vi'))
 }

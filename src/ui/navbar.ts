@@ -3,6 +3,7 @@ import { camera } from '../model/camera'
 import { runCommand } from './commands'
 import { t } from './i18n'
 import { createDivider, createIconButton, setTooltip } from './widgets'
+import { own } from './scope'
 
 export function createNavbar(): HTMLElement {
   const bar = document.createElement('div')
@@ -25,7 +26,7 @@ export function createNavbar(): HTMLElement {
     back.setAttribute('aria-disabled', String(!camera.canGoBack))
   }
   sync()
-  camera.subscribe(sync)
+  own(camera.subscribe(sync))
 
   bar.setAttribute('aria-orientation', 'vertical')
   bar.append(

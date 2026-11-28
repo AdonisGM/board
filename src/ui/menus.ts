@@ -1,4 +1,4 @@
-import type { CommandId, MenuId } from './i18n'
+import { getLocale, type CommandId, type MenuId } from './i18n'
 import { isFullScreen, view } from './view-settings'
 
 // `checked` may be a function, read each time the menu opens.
@@ -58,6 +58,9 @@ export const MENUS: MenuDef[] = [
       { command: 'darkMode', checked: () => view.get().theme === 'dark' },
       { command: 'playfulLogo', checked: () => view.get().playful },
       { command: 'fullScreen', checked: isFullScreen },
+      'separator',
+      { command: 'languageEnglish', checked: () => getLocale() === 'en' },
+      { command: 'languageVietnamese', checked: () => getLocale() === 'vi' },
     ],
   },
   {
