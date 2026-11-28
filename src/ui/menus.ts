@@ -56,6 +56,7 @@ export const MENUS: MenuDef[] = [
       { command: 'snapObjects', checked: () => view.get().snapObjects },
       'separator',
       { command: 'darkMode', checked: () => view.get().theme === 'dark' },
+      { command: 'playfulLogo', checked: () => view.get().playful },
       { command: 'fullScreen', checked: isFullScreen },
     ],
   },

@@ -8,11 +8,13 @@ export type ViewSettings = {
   pages: boolean
   snapGrid: boolean
   snapObjects: boolean
+  // The logo plays on its own now and then (brand/buddy.ts).
+  playful: boolean
 }
 
 const KEY = 'board.view'
 // Moving is free by default; elements still snap to each other. Grid snapping is opt-in.
-const DEFAULTS: ViewSettings = { theme: 'dark', grid: true, toolbar: true, pages: true, snapGrid: false, snapObjects: true }
+const DEFAULTS: ViewSettings = { theme: 'dark', grid: true, toolbar: true, pages: true, snapGrid: false, snapObjects: true, playful: true }
 // Bumped when a default changes in a way stored settings should not keep.
 const VERSION = 2
 
@@ -76,5 +78,6 @@ export function registerViewCommands(): void {
   registerCommand('pages', () => view.set({ pages: !settings.pages }))
   registerCommand('snapGrid', () => view.set({ snapGrid: !settings.snapGrid }))
   registerCommand('snapObjects', () => view.set({ snapObjects: !settings.snapObjects }))
+  registerCommand('playfulLogo', () => view.set({ playful: !settings.playful }))
   registerCommand('fullScreen', toggleFullScreen)
 }

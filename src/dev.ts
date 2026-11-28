@@ -1,3 +1,4 @@
+import { playAct, setBuddyGap } from './ui/brand/buddy'
 import { camera } from './model/camera'
 import { documentStore } from './model/document'
 import { selection } from './edit/selection'
@@ -46,6 +47,8 @@ export function install(scene: Scene): void {
       editor,
       // Try a festive day: boardDev.seasonDate('2027-02-07'), or null for today.
       seasonDate: (day: string | null) => setSeasonDate(day ? new Date(`${day}T12:00:00`) : null),
+      // The logo's idle play: boardDev.buddy.play('wave'), or boardDev.buddy.every(2000, 4000).
+      buddy: { play: playAct, every: setBuddyGap },
     },
   })
 }

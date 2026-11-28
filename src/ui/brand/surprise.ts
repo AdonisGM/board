@@ -34,6 +34,10 @@ type Particle = {
   gravity?: number
   // Phase of a slow side-to-side drift, for things that float down.
   sway?: number
+  // How much speed is kept each frame; 1 keeps it all, for things that glide.
+  drag?: number
+  // Turns the particle to face where it flies, plus this angle (for a paper plane).
+  heading?: number
 }
 
 type Ripple = { x: number; y: number; born: number; colors: string[] }
@@ -150,11 +154,12 @@ function drawParticle(c: CanvasRenderingContext2D, p: Particle, now: number): bo
   if (age > p.life || p.y > innerHeight + 60) return false
   p.vy += p.gravity ?? (p.emoji ? 0.12 : 0.22)
   if (p.sway !== undefined) p.vx += Math.sin(age / 420 + p.sway) * 0.035
-  p.vx *= 0.985
-  p.vy *= p.emoji ? 0.995 : 0.985
+  p.vx *= p.drag ?? 0.985
+  p.vy *= p.drag ?? (p.emoji ? 0.995 : 0.985)
   p.x += p.vx
   p.y += p.vy
-  p.angle += p.spin
+  if (p.heading !== undefined) p.angle = Math.atan2(p.vy, p.vx) + p.heading
+  else p.angle += p.spin
   c.globalAlpha = Math.min(1, (p.life - age) / 400)
   const cos = Math.cos(p.angle) * dpr
   const sin = Math.sin(p.angle) * dpr
@@ -342,8 +347,76 @@ function message(lines: readonly string[]): void {
   toast(lines[i])
 }
 
+const any = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]
+
+// Small bursts for the logo's idle play (buddy.ts), all from the logo towards the board.
+export function sparkle(from: DOMRect, emoji: readonly string[] = ['✨'], count = 8): void {
+  const now = performance.now()
+  for (let i = 0; i < count; i++) {
+    const angle = (-30 + Math.random() * 150) * (Math.PI / 180)
+    const speed = 1.6 + Math.random() * 2.4
+    particles.push({
+      x: from.left + from.width / 2,
+      y: from.top + from.height / 2,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      spin: (Math.random() - 0.5) * 0.1,
+      angle: 0,
+      size: 10 + Math.random() * 8,
+      emoji: any(emoji),
+      gravity: 0.015,
+      born: now + Math.random() * 120,
+      life: 900 + Math.random() * 500,
+    })
+  }
+  start()
+}
+
+// Hearts (or the day's emoji) that rise gently out of the logo.
+export function drift(from: DOMRect, emoji: readonly string[], count = 5): void {
+  const now = performance.now()
+  for (let i = 0; i < count; i++) {
+    particles.push({
+      x: from.left + from.width * (0.5 + Math.random() * 0.4),
+      y: from.top + from.height * 0.6,
+      vx: 0.4 + Math.random() * 1.4,
+      vy: -0.2 - Math.random() * 0.8,
+      spin: (Math.random() - 0.5) * 0.04,
+      angle: (Math.random() - 0.5) * 0.4,
+      size: 14 + Math.random() * 7,
+      emoji: any(emoji),
+      gravity: -0.012,
+      sway: Math.random() * Math.PI * 2,
+      born: now + i * 160,
+      life: 1700 + Math.random() * 500,
+    })
+  }
+  start()
+}
+
+// A paper plane thrown from the logo: it dips, then climbs away across the screen.
+export function paperPlane(from: DOMRect): void {
+  particles.push({
+    x: from.right,
+    y: from.bottom + 6,
+    vx: 5.2,
+    vy: 1.4,
+    gravity: -0.018,
+    drag: 1,
+    // The emoji points up and to the right; this turns it to face its path.
+    heading: Math.PI / 4,
+    spin: 0,
+    angle: 0,
+    size: 26,
+    emoji: '✈️',
+    born: performance.now(),
+    life: 4800,
+  })
+  start()
+}
+
 // Restarts a CSS animation even when it is already running.
-function replay(el: Element, className: string): void {
+export function replay(el: Element, className: string): void {
   el.classList.remove(className)
   void (el as HTMLElement).offsetWidth
   el.classList.add(className)

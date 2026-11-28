@@ -1,4 +1,5 @@
 import { createBoardTitle } from './board-title'
+import { installBuddy } from './brand/buddy'
 import { createBrandButton } from './brand/surprise'
 import { createEmptyState } from './empty'
 import { createMenubar } from './menubar'
@@ -24,7 +25,9 @@ export function mountLayout(root: HTMLElement, hooks: LayoutHooks): void {
   const topLeft = createDock('top-left', { fade: true })
   // Keep the dock lit while a menu is open, even if the pointer wanders off.
   const menubar = createMenubar((open) => topLeft.classList.toggle('is-active', open))
-  topLeft.append(createPanel('ui-panel--brand', createBrandButton()), createPanel('ui-panel--bar', menubar))
+  const brand = createBrandButton()
+  topLeft.append(createPanel('ui-panel--brand', brand), createPanel('ui-panel--bar', menubar))
+  installBuddy(brand)
 
   const topRight = createDock('top-right', { fade: true })
   topRight.append(createPanel('ui-panel--bar', createBoardTitle((visible) => topRight.toggleAttribute('hidden', !visible))))
