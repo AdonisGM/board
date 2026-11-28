@@ -157,12 +157,14 @@ export function insertText(text: string, at: Point = viewCentre()): boolean {
     el = { id: newId(doc.board, 'l'), type: 'link', x: snap(at.x - 144), y: snap(at.y - 36), w: 288, h: 72, title: host, href: value, createdAt: now(), updatedAt: now() }
   } else {
     const wrap = value.length > 60 || value.includes('\n') ? 360 : undefined
+    // Centred on `at` by its likely width (the drawn width takes over once it is on screen).
+    const w = wrap ?? Math.min(480, value.length * 9)
     el = {
       id: newId(doc.board, 't'),
       type: 'text',
-      x: snap(at.x - (wrap ?? 200) / 2),
+      x: snap(at.x - w / 2),
       y: snap(at.y - 12),
-      w: wrap ?? Math.min(480, value.length * 9),
+      w,
       h: 24,
       text: value,
       ...(wrap ? { wrap } : {}),

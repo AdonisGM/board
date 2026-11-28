@@ -3,7 +3,7 @@ import { tools } from '../model/tools'
 import { documentStore, elementBounds } from '../model/document'
 import { editor } from '../model/editor'
 import { registerCommand } from '../ui/commands'
-import { union } from '../geometry/bounds'
+import { union, type Point } from '../geometry/bounds'
 import {
   copyFragment,
   deleteElements,
@@ -20,7 +20,7 @@ import {
   type Fragment,
   type OrderMove,
 } from './ops'
-import { canEdit, nudge } from './select-tool'
+import { canEdit, nudge, toWorld } from './select-tool'
 import { selection } from './selection'
 import { insertImages, insertText, isImage } from './insert'
 import type { TextEditor } from './text-editor'
@@ -30,6 +30,20 @@ const PASTE_OFFSET = 24
 let clipboard: Fragment | null = null
 // Pasting the same content again steps a little further each time, so copies never stack.
 let lastPaste: { key: string; count: number } | null = null
+
+// A paste goes where the pointer is on the board, centred on it. Right after a
+// copy with the pointer not moved, though, the copy lands just beside its
+// original, the way ⌘C ⌘V has always worked; and with the pointer elsewhere
+// (over a panel, out of the window) it falls back to that as well.
+let pointer: { x: number; y: number; onBoard: boolean } | null = null
+let copiedAt: { x: number; y: number } | null = null
+const STILL = 4
+
+function pointerTarget(): Point | null {
+  if (!pointer?.onBoard) return null
+  if (copiedAt && Math.hypot(pointer.x - copiedAt.x, pointer.y - copiedAt.y) < STILL) return null
+  return toWorld(pointer.x, pointer.y)
+}
 
 const current = () => {
   const { doc, pageId } = documentStore.get()
@@ -52,9 +66,9 @@ function isTyping(target: EventTarget | null): boolean {
   return target === focused || target.contains(focused) || focused.contains(target)
 }
 
-// Pastes a fragment just below and right of where it was copied when that spot is in view,
-// otherwise in the middle of the screen.
-function paste(fragment: Fragment): void {
+// Pastes a fragment centred on `at`; without it, just below and right of where it
+// was copied when that spot is in view, otherwise in the middle of the screen.
+function paste(fragment: Fragment, at: Point | null = null): void {
   const c = current()
   if (!c || !canEdit()) return
   const key = JSON.stringify(fragment.elements)
@@ -63,7 +77,10 @@ function paste(fragment: Fragment): void {
   const box = fragmentBounds(c.board, fragment)
   let dx = PASTE_OFFSET * count
   let dy = PASTE_OFFSET * count
-  if (box) {
+  if (at && box) {
+    dx = Math.round(at.x - (box.x + box.w / 2))
+    dy = Math.round(at.y - (box.y + box.h / 2))
+  } else if (box) {
     const cam = camera.get()
     const { w, h } = camera.viewport()
     const view = { x: -cam.x / cam.z, y: -cam.y / cam.z, w: w / cam.z, h: h / cam.z }
@@ -113,6 +130,43 @@ async function whiteboardFragment(html: string): Promise<Fragment | null> {
   return clip ? foreignFragment(clip) : null
 }
 
+// Reads the system clipboard (Edit › Paste and right-click › Paste, which have no
+// paste event) and pastes it centred on `at`, or as a paste with the pointer away.
+async function pasteFromClipboard(at: Point | null): Promise<void> {
+  let fragment = clipboard
+  let text = ''
+  try {
+    // Images first: a copied screenshot has no text.
+    for (const item of await navigator.clipboard.read()) {
+      const type = item.types.find((t) => t.startsWith('image/'))
+      if (type) {
+        const blob = await item.getType(type)
+        await insertImages([new File([blob], '', { type })], at ?? undefined)
+        return
+      }
+      // Then elements copied in a board or in the Claude whiteboard, which leave only their words as plain text.
+      if (item.types.includes('text/html')) {
+        const html = await (await item.getType('text/html')).text()
+        const copied = boardFragmentIn(html) ?? (await whiteboardFragment(html))
+        if (copied) return paste(copied, at)
+      }
+    }
+    text = await navigator.clipboard.readText()
+    const parsed = JSON.parse(text || 'null')
+    if (isFragment(parsed)) fragment = parsed
+    else fragment = null
+  } catch {
+    // Reading the clipboard can be refused; the copy made in this tab still works.
+  }
+  if (fragment) paste(structuredClone(fragment), at)
+  else if (text) insertText(text, at ?? undefined)
+}
+
+// Right-click › Paste: right where the menu was opened.
+export function pasteAt(at: Point): void {
+  void pasteFromClipboard(at)
+}
+
 // Another app's clipboard content as a fragment, through the same importer and loader as a file.
 async function foreignFragment(value: unknown): Promise<Fragment | null> {
   const [{ importForeign }, { loadBoard }] = await Promise.all([import('../format/import'), import('../format/validate')])
@@ -130,6 +184,7 @@ function copy(): Fragment | null {
   if (!c || !selection.get().size) return null
   clipboard = copyFragment(c.board, selection.ids(), documentStore.get().doc?.files)
   lastPaste = null
+  copiedAt = pointer ? { x: pointer.x, y: pointer.y } : null
   return clipboard
 }
 
@@ -168,34 +223,19 @@ export function registerEditCommands(text: TextEditor): void {
     void writeClipboard(fragment).catch(() => {})
     editor.transact('Cut', (tx) => deleteElements(tx, e.ids, e.pageId))
   })
-  registerCommand('paste', async () => {
-    let fragment = clipboard
-    let text = ''
-    try {
-      // Images first: a copied screenshot has no text.
-      for (const item of await navigator.clipboard.read()) {
-        const type = item.types.find((t) => t.startsWith('image/'))
-        if (type) {
-          const blob = await item.getType(type)
-          await insertImages([new File([blob], '', { type })])
-          return
-        }
-        // Then elements copied in a board or in the Claude whiteboard, which leave only their words as plain text.
-        if (item.types.includes('text/html')) {
-          const html = await (await item.getType('text/html')).text()
-          const copied = boardFragmentIn(html) ?? (await whiteboardFragment(html))
-          if (copied) return paste(copied)
-        }
-      }
-      text = await navigator.clipboard.readText()
-      const parsed = JSON.parse(text || 'null')
-      if (isFragment(parsed)) fragment = parsed
-      else fragment = null
-    } catch {
-      // Reading the clipboard can be refused; the copy made in this tab still works.
-    }
-    if (fragment) paste(structuredClone(fragment))
-    else if (text) insertText(text)
+  // Edit › Paste: the pointer is on the menu, so this lands like a paste with the pointer away.
+  registerCommand('paste', () => void pasteFromClipboard(pointerTarget()))
+  window.addEventListener(
+    'pointermove',
+    (e) => {
+      const target = e.target as Element | null
+      pointer = { x: e.clientX, y: e.clientY, onBoard: !!target?.closest?.('.board') && !target.closest('.ui, dialog') }
+    },
+    { capture: true, passive: true },
+  )
+  // Back from another window, the pointer has not pointed anywhere here yet.
+  window.addEventListener('blur', () => {
+    if (pointer) pointer.onBoard = false
   })
   registerCommand('group', () => {
     const e = editable()
@@ -245,10 +285,11 @@ export function registerEditCommands(text: TextEditor): void {
   })
   document.addEventListener('paste', (e) => {
     if (isTyping(e.target) || !canEdit()) return
+    const at = pointerTarget()
     const files = [...(e.clipboardData?.files ?? [])].filter(isImage)
     if (files.length) {
       e.preventDefault()
-      void insertImages(files)
+      void insertImages(files, at ?? undefined)
       return
     }
     // Elements copied in a board (in this tab or another), whole.
@@ -256,14 +297,14 @@ export function registerEditCommands(text: TextEditor): void {
     const own = boardFragmentIn(html)
     if (own) {
       e.preventDefault()
-      paste(own)
+      paste(own, at)
       return
     }
     // Elements from the Claude whiteboard; their words are on the clipboard too, as plain text.
     if (html.includes('data-appifact-object')) {
       e.preventDefault()
       const textOnly = e.clipboardData?.getData('text/plain') ?? ''
-      void whiteboardFragment(html).then((fragment) => (fragment ? paste(fragment) : textOnly.trim() && insertText(textOnly)))
+      void whiteboardFragment(html).then((fragment) => (fragment ? paste(fragment, at) : textOnly.trim() && insertText(textOnly, at ?? undefined)))
       return
     }
     const textData = e.clipboardData?.getData('text/plain') ?? ''
@@ -271,13 +312,13 @@ export function registerEditCommands(text: TextEditor): void {
       const parsed = JSON.parse(textData)
       if (isFragment(parsed)) {
         e.preventDefault()
-        paste(parsed)
+        paste(parsed, at)
         return
       }
       // Shapes copied in Excalidraw arrive as its own JSON.
       if (parsed && typeof parsed === 'object' && String((parsed as { type?: unknown }).type).startsWith('excalidraw')) {
         e.preventDefault()
-        void foreignFragment(parsed).then((fragment) => fragment && paste(fragment))
+        void foreignFragment(parsed).then((fragment) => fragment && paste(fragment, at))
         return
       }
     } catch {
@@ -285,10 +326,10 @@ export function registerEditCommands(text: TextEditor): void {
     }
     if (textData.trim()) {
       e.preventDefault()
-      insertText(textData)
+      insertText(textData, at ?? undefined)
     } else if (clipboard) {
       e.preventDefault()
-      paste(structuredClone(clipboard))
+      paste(structuredClone(clipboard), at)
     }
   })
 

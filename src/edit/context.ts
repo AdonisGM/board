@@ -4,6 +4,7 @@ import { tools } from '../model/tools'
 import type { BoardContext } from '../render/viewport'
 import { openBoardMenu, type BoardMenuEntry } from '../ui/board-menu'
 import { t } from '../ui/i18n'
+import { pasteAt } from './commands'
 import { hitTest } from './hit'
 import { groupMates, pageOrder } from './ops'
 import { canEdit, toWorld } from './select-tool'
@@ -28,6 +29,8 @@ export function installBoardContext(board: HTMLElement): void {
     if (hit && !selection.has(hit)) selection.set(groupMates(doc.board, hit))
     if (!hit) selection.clear()
     const editable = canEdit()
+    // Paste lands where the menu was opened.
+    const paste: BoardMenuEntry = { command: 'paste', run: () => pasteAt(toWorld(x, y)) }
     let entries: BoardMenuEntry[]
     if (hit) {
       const ids = selection.ids()
@@ -37,7 +40,7 @@ export function installBoardContext(board: HTMLElement): void {
         ? [
             'cut',
             'copy',
-            'paste',
+            paste,
             'duplicate',
             'separator',
             'bringToFront',
@@ -53,7 +56,7 @@ export function installBoardContext(board: HTMLElement): void {
           ]
         : ['copy', 'separator', 'zoomSelection']
     } else {
-      entries = editable ? ['paste', 'selectAll', 'separator', 'zoomFit'] : ['selectAll', 'separator', 'zoomFit']
+      entries = editable ? [paste, 'selectAll', 'separator', 'zoomFit'] : ['selectAll', 'separator', 'zoomFit']
     }
     openBoardMenu(x, y, entries)
   })

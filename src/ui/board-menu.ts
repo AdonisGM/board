@@ -5,7 +5,9 @@ import { formatShortcut } from './shortcut'
 // The right-click menu on the board. It looks like the menu bar's menus and runs
 // the same commands, so each item shows the shortcut that does the same thing.
 
-export type BoardMenuEntry = CommandId | { command: CommandId; label: string } | 'separator'
+// An entry may name itself, and may do its command its own way (`run`), as Paste
+// does to land where the menu was opened.
+export type BoardMenuEntry = CommandId | { command: CommandId; label?: string; run?: () => void } | 'separator'
 
 let open: { el: HTMLElement; close: () => void } | null = null
 
@@ -39,7 +41,7 @@ export function openBoardMenu(x: number, y: number, entries: BoardMenuEntry[]): 
     item.dataset.command = command
     const label = document.createElement('span')
     label.className = 'ui-menu-label'
-    label.textContent = typeof entry === 'string' ? t.commands[command].replace(/…$/, '') : entry.label
+    label.textContent = typeof entry === 'string' || !entry.label ? t.commands[command].replace(/…$/, '') : entry.label
     item.append(label)
     const keys = SHORTCUTS[command]
     if (keys) {
@@ -53,7 +55,8 @@ export function openBoardMenu(x: number, y: number, entries: BoardMenuEntry[]): 
     })
     item.addEventListener('click', () => {
       close()
-      runCommand(command)
+      if (typeof entry !== 'string' && entry.run) entry.run()
+      else runCommand(command)
     })
     el.append(item)
   }
