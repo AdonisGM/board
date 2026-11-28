@@ -1,3 +1,4 @@
+import { bytesToBase64 } from '../format/codec'
 import type { Board, Element } from '../format/types'
 import { elementBounds } from '../model/document'
 import { newId, type Transaction } from '../model/editor'
@@ -222,7 +223,8 @@ export function reorder(tx: Transaction, ids: string[], pageId: string, move: Or
 // A clipboard fragment: elements plus the assets they use, ready to paste anywhere.
 export type Fragment = { format: 'board-fragment'; version: 1; elements: Element[]; assets: Record<string, unknown> }
 
-export function copyFragment(board: Board, ids: Iterable<string>): Fragment | null {
+// `files` holds a zipped board's images; copied images carry their bytes, so they paste into any board.
+export function copyFragment(board: Board, ids: Iterable<string>, files: Record<string, Uint8Array> = {}): Fragment | null {
   const picked = withDependents(board, ids)
   // Arrows come along when both their ends are copied too.
   for (const arrowId of attachedArrows(board, picked)) {
@@ -233,7 +235,12 @@ export function copyFragment(board: Board, ids: Iterable<string>): Fragment | nu
   if (!order.length) return null
   const elements = order.map((id) => structuredClone(board.elements[id]))
   const assets: Record<string, unknown> = {}
-  for (const el of elements) if (el.type === 'image' && board.assets[el.src]) assets[el.src] = board.assets[el.src]
+  for (const el of elements) {
+    if (el.type !== 'image' || !board.assets[el.src]) continue
+    const { path, ...asset } = board.assets[el.src]
+    const bytes = path !== undefined ? files[path] : undefined
+    assets[el.src] = asset.data !== undefined || !bytes ? board.assets[el.src] : { ...asset, data: bytesToBase64(bytes) }
+  }
   return { format: 'board-fragment', version: 1, elements, assets }
 }
 

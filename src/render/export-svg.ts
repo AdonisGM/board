@@ -1,4 +1,5 @@
 import { createElement, FileText, Globe, LayoutDashboard, Link, Play, type IconNode } from 'lucide'
+import { bytesToBase64 } from '../format/codec'
 import { TEXT_SIZES } from '../format/colors'
 import { hrefKind } from '../format/links'
 import { parseMarkdown } from '../format/markdown'
@@ -17,7 +18,8 @@ import { drawnSize } from './drawn'
 // uses are embedded, so the picture and its PNG look as they do on screen.
 
 export type ExportTheme = 'dark' | 'light'
-export type ExportOptions = { board: Board; pageId: string; ids?: Set<string>; theme: ExportTheme; background: boolean }
+// `files` holds a zipped board's images, which its assets point to by path.
+export type ExportOptions = { board: Board; pageId: string; ids?: Set<string>; theme: ExportTheme; background: boolean; files?: Record<string, Uint8Array> }
 
 const SANS = "'Inter Variable', Inter, system-ui, sans-serif"
 const MONO = "'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace"
@@ -100,7 +102,14 @@ function layout(text: string, base: Omit<Style, 'italic' | 'mono' | 'underline'>
   return { lines, width: widest, height: lines.length * base.size * lineHeight, lineHeight }
 }
 
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+// Also drops the control characters XML 1.0 forbids, which pasted text can carry.
+const esc = (s: string) =>
+  s
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
 
 // Draws laid-out text into a box: `align` across, the first line's top at `top`.
 function textSvg(laid: Laid, box: { x: number; top: number; width: number }, align: string, used: Set<string>): string {
@@ -169,7 +178,7 @@ function arrowHead(kind: string, at: Point, dir: Point, width: number, color: st
   return `<polygon points="${pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')}" fill="${color}" stroke="${color}" stroke-linejoin="round"/>`
 }
 
-type Ctx = { board: Board; pal: Palette; used: Set<string>; votes: Map<string, number>; defs: string[] }
+type Ctx = { board: Board; pal: Palette; used: Set<string>; votes: Map<string, number>; defs: string[]; files: Record<string, Uint8Array> }
 
 const fillOf = (ctx: Ctx, c: string | undefined, fallback: string) => {
   const v = c ?? fallback
@@ -256,9 +265,11 @@ function elementSvg(el: Element, ctx: Ctx): string {
     }
     case 'image': {
       const asset = ctx.board.assets[el.src]
+      const bytes = asset?.path !== undefined ? ctx.files[asset.path] : undefined
+      const data = asset?.data ?? (bytes ? bytesToBase64(bytes) : undefined)
       const clip = `clip-${el.id}`
       ctx.defs.push(`<clipPath id="${esc(clip)}"><rect x="${el.x}" y="${el.y}" width="${el.w}" height="${el.h}" rx="6"/></clipPath>`)
-      if (!asset?.data) {
+      if (!asset || !data) {
         const label = fitLine(el.alt ?? t.viewer.missingImage, { size: 12, weight: 400, color: pal['--el-muted'], spacing: 0 }, el.w - 16)
         for (const ch of label) used.add(ch)
         return frame(el, `<rect x="${el.x}" y="${el.y}" width="${el.w}" height="${el.h}" rx="6" fill="${pal['--el-surface-2']}" stroke="${pal['--el-line']}" stroke-dasharray="4 3"/><text x="${el.x + el.w / 2}" y="${el.y + el.h / 2 + 4}" text-anchor="middle" font-family="${esc(SANS)}" font-size="12" fill="${pal['--el-muted']}">${esc(label)}</text>`)
@@ -273,7 +284,7 @@ function elementSvg(el: Element, ctx: Ctx): string {
       const y = el.y - (h - el.h) * fy
       const ratio = `xMid${'YMid'} slice`
       const align = `x${fx < 0.34 ? 'Min' : fx > 0.66 ? 'Max' : 'Mid'}Y${fy < 0.34 ? 'Min' : fy > 0.66 ? 'Max' : 'Mid'} slice`
-      return frame(el, `<g clip-path="url(#${esc(clip)})"><image href="data:${asset.mime};base64,${asset.data}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="${el.crop ? align : ratio}"/></g>`)
+      return frame(el, `<g clip-path="url(#${esc(clip)})"><image href="data:${asset.mime};base64,${data}" x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="${el.crop ? align : ratio}"/></g>`)
     }
     case 'table': {
       const cols = Object.entries(el.cols).sort((a, b) => a[1].at - b[1].at)
@@ -477,7 +488,7 @@ export async function exportSvg(opts: ExportOptions): Promise<{ svg: string; wid
   const width = Math.ceil(Math.max(...boxes.map((b: Rect) => b.x + b.w)) - x0 + PAD)
   const height = Math.ceil(Math.max(...boxes.map((b: Rect) => b.y + b.h)) - y0 + PAD)
 
-  const ctx: Ctx = { board, pal: readPalette(opts.theme), used: new Set(), votes: countVotes(board, ids), defs: [] }
+  const ctx: Ctx = { board, pal: readPalette(opts.theme), used: new Set(), votes: countVotes(board, ids), defs: [], files: opts.files ?? {} }
   const body = ids.map((id) => (board.elements[id] ? elementSvg(board.elements[id], ctx) : '')).join('')
   const faces = await fontFaces(ctx.used)
   const background = opts.background ? `<rect x="${x0}" y="${y0}" width="${width}" height="${height}" fill="${ctx.pal['--bg']}"/>` : ''

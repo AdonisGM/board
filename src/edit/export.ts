@@ -121,7 +121,7 @@ async function run(kind: Kind): Promise<void> {
       if (skipped) toast(t.exporting.skipped(skipped))
     } else {
       const { exportPng, exportSvg } = await import('../render/export-svg')
-      const opts = { board: doc.board, pageId, ids, theme: choice.theme, background: choice.background }
+      const opts = { board: doc.board, pageId, ids, theme: choice.theme, background: choice.background, files: doc.files }
       if (kind === 'svg') {
         const out = await exportSvg(opts)
         blob = out ? new Blob([out.svg], { type: file.mime }) : null

@@ -107,7 +107,7 @@ async function foreignFragment(value: unknown): Promise<Fragment | null> {
 function copy(): Fragment | null {
   const c = current()
   if (!c || !selection.get().size) return null
-  clipboard = copyFragment(c.board, selection.ids())
+  clipboard = copyFragment(c.board, selection.ids(), documentStore.get().doc?.files)
   lastPaste = null
   return clipboard
 }
@@ -133,7 +133,7 @@ export function registerEditCommands(text: TextEditor): void {
   // Duplicate leaves the clipboard alone.
   registerCommand('duplicate', () => {
     const c = current()
-    const fragment = c && selection.get().size ? copyFragment(c.board, selection.ids()) : null
+    const fragment = c && selection.get().size ? copyFragment(c.board, selection.ids(), documentStore.get().doc?.files) : null
     if (fragment) paste(fragment)
   })
   registerCommand('copy', () => {

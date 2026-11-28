@@ -191,3 +191,18 @@ describe('copy and paste', () => {
     clean(board)
   })
 })
+
+describe('copying images from a zipped board', () => {
+  it('carries the image bytes, so the copy pastes into any board', () => {
+    const asset = Object.keys(board.assets)[0]
+    const { data, ...rest } = board.assets[asset]
+    board.assets[asset] = { ...rest, path: `assets/${asset}.svg` }
+    const files = { [`assets/${asset}.svg`]: new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>') }
+    const image = Object.values(board.elements).find((e) => e.type === 'image')!
+    const fragment = copyFragment(board, [image.id], files)!
+    const copied = fragment.assets[asset] as { data?: string; path?: string }
+    expect(copied.data).toBeTruthy()
+    expect(copied.path).toBeUndefined()
+    void data
+  })
+})
