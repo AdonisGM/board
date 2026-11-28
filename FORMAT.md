@@ -404,6 +404,8 @@ Version 1 differs from the first written specification in these places. The impo
 
 Elements copied in the Claude whiteboard itself reach the clipboard as HTML with a `data-appifact-object` attribute: base64 of `{ "appifact": 1, "kind": "whiteboard-elements", "data": [ …elements ] }`. Pasting reads that array with the same importer, plus what the copied elements show of the whiteboard's own shape: a section's title is its `text`, an arrow's heads are one word in `head` (`"end"`, `"start"`, `"both"` or `"none"`), text has no box (one is estimated from its words, `size` and `wrap`), and sections carry no `children` (an element lying wholly inside a section becomes its child).
 
+Copying in the board writes the same clipboard shape, so the copy pastes into the whiteboard: plain text with the elements' words, and HTML whose span carries `data-appifact-object` with the elements in that shape (and the original specification's fields where the whiteboard's copy shows nothing else: `note: true`, `target`, rows holding their cells, `span`, `state` as a JSON string, images as data URIs). The same span carries `data-board-fragment` with the elements unchanged, which another board reads instead, so nothing is lost between boards.
+
 | Original | Version 1 | Why |
 | --- | --- | --- |
 | `page` on every element | Removed; `pages[].order` decides the page | One source of truth for page membership and drawing order. |

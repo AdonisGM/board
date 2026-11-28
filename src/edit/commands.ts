@@ -24,6 +24,7 @@ import { canEdit, nudge } from './select-tool'
 import { selection } from './selection'
 import { insertImages, insertText, isImage } from './insert'
 import type { TextEditor } from './text-editor'
+import { boardFragmentIn, clipboardContent, writeClipboard } from './clipboard'
 
 const PASTE_OFFSET = 24
 let clipboard: Fragment | null = null
@@ -97,6 +98,13 @@ function paste(fragment: Fragment): void {
   )
 }
 
+// A copy goes out as the words and as HTML carrying the elements (clipboard.ts).
+function put(data: DataTransfer | null, fragment: Fragment): void {
+  const { text, html } = clipboardContent(fragment)
+  data?.setData('text/plain', text)
+  data?.setData('text/html', html)
+}
+
 // Elements copied in the Claude whiteboard travel inside the clipboard's HTML.
 async function whiteboardFragment(html: string): Promise<Fragment | null> {
   if (!html.includes('data-appifact-object')) return null
@@ -151,13 +159,13 @@ export function registerEditCommands(text: TextEditor): void {
   })
   registerCommand('copy', () => {
     const fragment = copy()
-    if (fragment) void navigator.clipboard?.writeText(JSON.stringify(fragment)).catch(() => {})
+    if (fragment) void writeClipboard(fragment).catch(() => {})
   })
   registerCommand('cut', () => {
     const e = editable()
     const fragment = copy()
     if (!e || !fragment) return
-    void navigator.clipboard?.writeText(JSON.stringify(fragment)).catch(() => {})
+    void writeClipboard(fragment).catch(() => {})
     editor.transact('Cut', (tx) => deleteElements(tx, e.ids, e.pageId))
   })
   registerCommand('paste', async () => {
@@ -172,9 +180,10 @@ export function registerEditCommands(text: TextEditor): void {
           await insertImages([new File([blob], '', { type })])
           return
         }
-        // Then elements from the Claude whiteboard, which also leave their words as plain text.
+        // Then elements copied in a board or in the Claude whiteboard, which leave only their words as plain text.
         if (item.types.includes('text/html')) {
-          const copied = await whiteboardFragment(await (await item.getType('text/html')).text())
+          const html = await (await item.getType('text/html')).text()
+          const copied = boardFragmentIn(html) ?? (await whiteboardFragment(html))
           if (copied) return paste(copied)
         }
       }
@@ -223,7 +232,7 @@ export function registerEditCommands(text: TextEditor): void {
     const fragment = copy()
     if (!fragment) return
     e.preventDefault()
-    e.clipboardData?.setData('text/plain', JSON.stringify(fragment))
+    put(e.clipboardData, fragment)
   })
   document.addEventListener('cut', (e) => {
     const ed = editable()
@@ -231,7 +240,7 @@ export function registerEditCommands(text: TextEditor): void {
     const fragment = copy()
     if (!fragment) return
     e.preventDefault()
-    e.clipboardData?.setData('text/plain', JSON.stringify(fragment))
+    put(e.clipboardData, fragment)
     editor.transact('Cut', (tx) => deleteElements(tx, ed.ids, ed.pageId))
   })
   document.addEventListener('paste', (e) => {
@@ -242,8 +251,15 @@ export function registerEditCommands(text: TextEditor): void {
       void insertImages(files)
       return
     }
-    // Elements from the Claude whiteboard; their words are on the clipboard too, as plain text.
+    // Elements copied in a board (in this tab or another), whole.
     const html = e.clipboardData?.getData('text/html') ?? ''
+    const own = boardFragmentIn(html)
+    if (own) {
+      e.preventDefault()
+      paste(own)
+      return
+    }
+    // Elements from the Claude whiteboard; their words are on the clipboard too, as plain text.
     if (html.includes('data-appifact-object')) {
       e.preventDefault()
       const textOnly = e.clipboardData?.getData('text/plain') ?? ''
