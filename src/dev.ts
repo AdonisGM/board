@@ -9,7 +9,8 @@ import { openBytes } from './storage/open'
 
 // Development-only helpers, reachable from the console and from CDP tests.
 
-function stressBoard(count: number): string {
+// `arrows` joins most items to the next one in their row, like a big flow diagram.
+function stressBoard(count: number, arrows = false): string {
   const kinds = ['rect', 'rounded', 'ellipse', 'diamond', 'pill', 'note']
   const colors = ['yellow', 'peach', 'pink', 'green', 'blue', 'purple']
   const elements: Record<string, unknown> = {}
@@ -25,6 +26,13 @@ function stressBoard(count: number): string {
         : { id, type: 'shape', kind: kinds[i % kinds.length], x, y, w: 160, h: 96, color: colors[i % colors.length], text: `Item ${i}` }
     order.push(id)
   }
+  if (arrows)
+    for (let i = 0; i < count - 1; i++) {
+      if (i % columns === columns - 1 || i % 3 === 2) continue
+      const id = `a${i}`
+      elements[id] = { id, type: 'arrow', from: `e${i}`, to: `e${i + 1}`, ...(i % 2 ? { label: `step ${i}` } : {}) }
+      order.push(id)
+    }
   const now = new Date().toISOString()
   return JSON.stringify({
     format: 'board',
@@ -39,7 +47,7 @@ export function install(scene: Scene): void {
   Object.assign(window, {
     boardDev: {
       openText: (text: string, name = 'dev.board') => openBytes(new TextEncoder().encode(text), name),
-      stress: (count = 5000) => openBytes(new TextEncoder().encode(stressBoard(count)), `stress-${count}.board`),
+      stress: (count = 5000, arrows = false) => openBytes(new TextEncoder().encode(stressBoard(count, arrows)), `stress-${count}.board`),
       mounted: () => scene.mountedCount(),
       camera,
       document: documentStore,

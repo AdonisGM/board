@@ -11,6 +11,7 @@ import { visibleBounds } from '../edit/hit'
 import { t } from '../ui/i18n'
 import { arrowRoute, countVotes } from './elements'
 import { drawnSize } from './drawn'
+import { part, slicer, type Progress } from './pause'
 
 // Exports a page, or part of it, as a standalone SVG of real SVG shapes and text
 // (no HTML inside), so it opens in browsers and drawing apps alike. Text is laid
@@ -19,7 +20,17 @@ import { drawnSize } from './drawn'
 
 export type ExportTheme = 'dark' | 'light'
 // `files` holds a zipped board's images, which its assets point to by path.
-export type ExportOptions = { board: Board; pageId: string; ids?: Set<string>; theme: ExportTheme; background: boolean; files?: Record<string, Uint8Array> }
+// `progress` hears how far the export is, 0 to 1; `signal` cancels it between slices.
+export type ExportOptions = {
+  board: Board
+  pageId: string
+  ids?: Set<string>
+  theme: ExportTheme
+  background: boolean
+  files?: Record<string, Uint8Array>
+  progress?: Progress
+  signal?: AbortSignal
+}
 
 const SANS = "'Inter Variable', Inter, system-ui, sans-serif"
 const MONO = "'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace"
@@ -489,8 +500,20 @@ export async function exportSvg(opts: ExportOptions): Promise<{ svg: string; wid
   const height = Math.ceil(Math.max(...boxes.map((b: Rect) => b.y + b.h)) - y0 + PAD)
 
   const ctx: Ctx = { board, pal: readPalette(opts.theme), used: new Set(), votes: countVotes(board, ids), defs: [], files: opts.files ?? {} }
-  const body = ids.map((id) => (board.elements[id] ? elementSvg(board.elements[id], ctx) : '')).join('')
+  // Drawn in slices, so a big board does not freeze the page.
+  const parts: string[] = []
+  const breathe = slicer(opts.signal)
+  for (let i = 0; i < ids.length; i++) {
+    const el = board.elements[ids[i]]
+    if (el) parts.push(elementSvg(el, ctx))
+    if (i % 32 === 31) {
+      opts.progress?.((0.9 * i) / ids.length)
+      await breathe()
+    }
+  }
+  const body = parts.join('')
   const faces = await fontFaces(ctx.used)
+  opts.progress?.(1)
   const background = opts.background ? `<rect x="${x0}" y="${y0}" width="${width}" height="${height}" fill="${ctx.pal['--bg']}"/>` : ''
   const shadow = '<filter id="note-shadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1" stdDeviation="0.5" flood-color="#000" flood-opacity="0.18"/><feDropShadow dx="0" dy="6" stdDeviation="5" flood-color="#000" flood-opacity="0.18"/></filter>'
   const svg =
@@ -512,20 +535,23 @@ export async function rasterize(
   scale: number,
   maxPixels = 268_000_000,
 ): Promise<{ canvas: HTMLCanvasElement; width: number; height: number; background: string } | null> {
-  const out = await exportSvg(opts)
+  const out = await exportSvg({ ...opts, progress: part(opts.progress, 0, 0.55) })
   if (!out) return null
   const url = URL.createObjectURL(new Blob([out.svg], { type: 'image/svg+xml' }))
   try {
     const img = new Image()
     img.src = url
     await img.decode()
+    opts.progress?.(0.75)
     // Fonts inside an SVG image can settle a moment after it decodes.
     await new Promise((r) => setTimeout(r, 60))
+    opts.signal?.throwIfAborted()
     const canvas = document.createElement('canvas')
     const fit = Math.min(scale, 16384 / out.width, 16384 / out.height, Math.sqrt(maxPixels / (out.width * out.height)))
     canvas.width = Math.max(1, Math.round(out.width * fit))
     canvas.height = Math.max(1, Math.round(out.height * fit))
     canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height)
+    opts.progress?.(1)
     return { canvas, width: out.width, height: out.height, background: out.background }
   } finally {
     URL.revokeObjectURL(url)
@@ -533,6 +559,9 @@ export async function rasterize(
 }
 
 export async function exportPng(opts: ExportOptions, scale: number): Promise<Blob | null> {
-  const drawn = await rasterize(opts, scale)
-  return drawn ? new Promise((resolve) => drawn.canvas.toBlob(resolve, 'image/png')) : null
+  const drawn = await rasterize({ ...opts, progress: part(opts.progress, 0, 0.8) }, scale)
+  if (!drawn) return null
+  const png = await new Promise<Blob | null>((resolve) => drawn.canvas.toBlob(resolve, 'image/png'))
+  opts.progress?.(1)
+  return png
 }

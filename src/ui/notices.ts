@@ -53,6 +53,70 @@ export function toast(message: string, action?: { label: string; run(): void }):
   timer = window.setTimeout(() => box.remove(), TOAST_MS)
 }
 
+// A card for a long job: what it is, how far along (a bar and a percentage), and
+// a way to stop it. It shows only if the job lasts a moment, so quick ones never
+// flash it. `signal` is aborted by Cancel.
+export type ProgressCard = { set(fraction: number): void; signal: AbortSignal; close(): void }
+
+export function progressCard(title: string): ProgressCard {
+  const stop = new AbortController()
+  const box = document.createElement('div')
+  box.className = 'ui-panel ui-toast ui-progress'
+  const text = document.createElement('span')
+  text.className = 'ui-toast-text'
+  text.textContent = title
+  const percent = document.createElement('span')
+  percent.className = 'ui-progress-percent'
+  percent.textContent = '0%'
+  const bar = document.createElement('span')
+  bar.className = 'ui-progress-bar'
+  bar.setAttribute('role', 'progressbar')
+  bar.setAttribute('aria-label', title)
+  bar.setAttribute('aria-valuemin', '0')
+  bar.setAttribute('aria-valuemax', '100')
+  const fill = document.createElement('span')
+  fill.className = 'ui-progress-fill'
+  bar.append(fill)
+  const cancel = document.createElement('button')
+  cancel.type = 'button'
+  cancel.className = 'ui-toast-action'
+  cancel.textContent = t.save.cancel
+  cancel.addEventListener('click', () => {
+    stop.abort()
+    box.remove()
+  })
+  box.append(text, percent, cancel, bar)
+  // A toast shown meanwhile replaces the host's content; the card puts itself back.
+  const show = () => {
+    if (!box.isConnected && !stop.signal.aborted) toastHost().append(box)
+  }
+  show()
+  let shown = -1
+  let frame = 0
+  let latest = 0
+  const paint = () => {
+    frame = 0
+    const value = Math.round(latest * 100)
+    if (value === shown) return
+    shown = value
+    show()
+    percent.textContent = `${value}%`
+    fill.style.width = `${value}%`
+    bar.setAttribute('aria-valuenow', String(value))
+  }
+  return {
+    set(fraction) {
+      latest = Math.min(1, Math.max(0, fraction))
+      if (!frame) frame = requestAnimationFrame(paint)
+    },
+    signal: stop.signal,
+    close() {
+      cancelAnimationFrame(frame)
+      box.remove()
+    },
+  }
+}
+
 function issueList(issues: Issue[]): HTMLElement {
   const list = document.createElement('ul')
   list.className = 'ui-issues'

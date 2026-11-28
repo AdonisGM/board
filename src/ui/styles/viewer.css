@@ -256,6 +256,53 @@
   height: 14px;
 }
 
+/* A long job (an export): its title, a percentage, Cancel, and a thin bar along
+   the bottom. It fades in after a moment, so quick jobs never flash it. */
+.ui-progress {
+  position: relative;
+  overflow: hidden;
+  animation: ui-progress-in 0.2s ease 0.3s both;
+}
+
+.ui-progress-percent {
+  min-width: 3.2em;
+  color: var(--ui-ink-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.ui-progress-bar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--ui-hover);
+}
+
+.ui-progress-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--ui-ink);
+  transition: width 0.2s ease;
+}
+
+@keyframes ui-progress-in {
+  from {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-progress,
+  .ui-progress-fill {
+    animation: none;
+    transition: none;
+  }
+}
+
 /* Load problems */
 .ui-issues-dialog {
   width: min(560px, calc(100vw - 32px));

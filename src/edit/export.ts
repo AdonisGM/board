@@ -5,7 +5,7 @@ import { chooseTarget } from '../storage/export-file'
 import { fileName } from '../storage/save'
 import { createDialog } from '../ui/dialog'
 import { t } from '../ui/i18n'
-import { toast } from '../ui/notices'
+import { progressCard, toast } from '../ui/notices'
 import { registerCommand } from '../ui/commands'
 import { selection } from './selection'
 
@@ -123,30 +123,42 @@ async function run(kind: Kind): Promise<void> {
     toast(t.exporting.failed)
     return
   }
+  // Exports run in slices and the board stays editable meanwhile, so they work
+  // on a copy of it as it was (images are shared: edits never change them).
+  const board = { ...doc.board, elements: structuredClone(doc.board.elements), pages: structuredClone(doc.board.pages) }
+  const job = progressCard(t.exporting.working[kind])
+  const common = { theme: choice.theme, files: doc.files, progress: (f: number) => job.set(f * 0.97), signal: job.signal }
   try {
     let blob: Blob | null = null
     if (kind === 'canvas') {
       const { exportCanvas } = await import('../format/canvas')
-      const { canvas, skipped } = exportCanvas(doc.board, pageId, ids)
+      const { canvas, skipped } = exportCanvas(board, pageId, ids)
       blob = new Blob([JSON.stringify(canvas)], { type: file.mime })
       if (skipped) toast(t.exporting.skipped(skipped))
     } else if (kind === 'pdf') {
       const { exportPdf } = await import('../render/export-pdf')
-      const pages = choice.scope === 'all' ? doc.board.pages.filter((p) => p.order.length).map((p) => p.id) : [pageId]
-      const each = pages.map((id) => ({ board: doc.board, pageId: id, ids, theme: choice.theme, background: true, files: doc.files }))
-      blob = await exportPdf(each, { scale: choice.scale, paper: choice.paper, title: doc.board.meta.title })
+      const pages = choice.scope === 'all' ? board.pages.filter((p) => p.order.length).map((p) => p.id) : [pageId]
+      const each = pages.map((id) => ({ ...common, board, pageId: id, ids, background: true }))
+      blob = await exportPdf(each, { scale: choice.scale, paper: choice.paper, title: board.meta.title })
     } else {
       const { exportPng, exportSvg } = await import('../render/export-svg')
-      const opts = { board: doc.board, pageId, ids, theme: choice.theme, background: choice.background, files: doc.files }
+      const opts = { ...common, board, pageId, ids, background: choice.background }
       if (kind === 'svg') {
         const out = await exportSvg(opts)
         blob = out ? new Blob([out.svg], { type: file.mime }) : null
       } else blob = await exportPng(opts, choice.scale)
     }
     if (!blob) throw new Error('nothing drawn')
+    job.signal.throwIfAborted()
     await target.write(blob)
+    job.close()
     toast(t.exporting.done(target.name))
   } catch (e) {
+    job.close()
+    if (job.signal.aborted) {
+      toast(t.exporting.cancelled)
+      return
+    }
     console.error(e)
     toast(t.exporting.failed)
   }

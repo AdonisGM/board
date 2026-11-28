@@ -306,6 +306,8 @@ const en = {
     title: { png: 'Export as PNG', svg: 'Export as SVG', pdf: 'Export as PDF', canvas: 'Export as JSON Canvas' } as Record<string, string>,
     // The items of File › Export.
     menu: { png: 'PNG Image…', svg: 'SVG Image…', pdf: 'PDF Document…', canvas: 'JSON Canvas…' },
+    working: { png: 'Exporting PNG…', svg: 'Exporting SVG…', pdf: 'Exporting PDF…', canvas: 'Exporting JSON Canvas…' } as Record<string, string>,
+    cancelled: 'Export cancelled',
     what: 'What',
     page: 'This page',
     allPages: (n: number) => `All pages (${n})`,
@@ -831,6 +833,8 @@ const vi: Strings = {
   exporting: {
     title: { png: 'Xuất ảnh PNG', svg: 'Xuất SVG', pdf: 'Xuất PDF', canvas: 'Xuất JSON Canvas' } as Record<string, string>,
     menu: { png: 'Ảnh PNG…', svg: 'Ảnh SVG…', pdf: 'Tài liệu PDF…', canvas: 'JSON Canvas…' },
+    working: { png: 'Đang xuất PNG…', svg: 'Đang xuất SVG…', pdf: 'Đang xuất PDF…', canvas: 'Đang xuất JSON Canvas…' } as Record<string, string>,
+    cancelled: 'Đã huỷ xuất',
     what: 'Phạm vi',
     page: 'Cả trang',
     allPages: (n: number) => `Tất cả các trang (${n})`,
