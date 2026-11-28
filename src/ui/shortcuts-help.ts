@@ -59,9 +59,8 @@ function renderRow(row: Row): HTMLElement {
 }
 
 export function registerShortcutsHelp(): void {
-  const dialog = createDialog(t.shortcutsHelp.title, 'ui-shortcuts')
-
-  const head = el('header', 'ui-shortcuts-head')
+  const dialog = createDialog(t.shortcutsHelp.title, { className: 'ui-shortcuts', header: true })
+  const head = dialog.header!
   head.append(el('h2', 'ui-dialog-title', t.shortcutsHelp.title), el('p', 'ui-shortcuts-note', t.shortcutsHelp.note))
 
   const grid = el('div', 'ui-shortcuts-grid')
@@ -73,7 +72,7 @@ export function registerShortcutsHelp(): void {
     grid.append(section)
   }
 
-  dialog.body.append(head, grid)
+  dialog.body.append(grid)
   // The note talks about ⌘; on other platforms the keycaps already say Ctrl.
   if (!IS_MAC) head.querySelector('.ui-shortcuts-note')?.remove()
   registerCommand('shortcuts', dialog.open)

@@ -70,9 +70,8 @@ function issueList(issues: Issue[]): HTMLElement {
 }
 
 export function showIssues(title: string, note: string, issues: Issue[]): void {
-  const dialog = createDialog(title, 'ui-issues-dialog')
-  const head = document.createElement('header')
-  head.className = 'ui-issues-head'
+  const dialog = createDialog(title, { className: 'ui-issues-dialog', header: true })
+  const head = dialog.header!
   const icon = document.createElement('span')
   icon.className = 'ui-issues-icon'
   icon.append(createElement(TriangleAlert, { 'aria-hidden': 'true' }))
@@ -80,7 +79,6 @@ export function showIssues(title: string, note: string, issues: Issue[]): void {
   heading.className = 'ui-dialog-title'
   heading.textContent = title
   head.append(icon, heading)
-  dialog.body.append(head)
   if (note) {
     const p = document.createElement('p')
     p.className = 'ui-issues-note'
@@ -90,5 +88,5 @@ export function showIssues(title: string, note: string, issues: Issue[]): void {
   dialog.body.append(issueList(issues))
   dialog.open()
   // One-off dialogs remove themselves once closed.
-  dialog.body.closest('dialog')?.addEventListener('close', (e) => (e.currentTarget as HTMLElement).remove(), { once: true })
+  dialog.element.addEventListener('close', () => dialog.element.remove(), { once: true })
 }

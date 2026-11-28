@@ -20,12 +20,11 @@ function icon(node: IconNode): SVGElement {
 }
 
 export function registerAbout(): void {
-  const dialog = createDialog(t.commands.about, 'ui-about')
+  const dialog = createDialog(t.commands.about, { className: 'ui-about', header: true, footer: true })
   const built = new Date(APP.builtAt)
   const builtAt = new Intl.DateTimeFormat(DEFAULT_LOCALE, { dateStyle: 'medium', timeStyle: 'short' }).format(built)
 
-  const head = el('header', 'ui-about-head')
-  head.append(createBrandLockup(APP.name))
+  dialog.header!.append(createBrandLockup(APP.name))
 
   const intro = el('div', 'ui-about-intro')
   for (const paragraph of t.about.intro) intro.append(el('p', '', paragraph))
@@ -66,8 +65,7 @@ export function registerAbout(): void {
   const main = el('div', 'ui-about-main')
   main.append(intro, build)
 
-  const foot = el('footer', 'ui-about-foot', `© ${built.getFullYear()} AdonisGM`)
-
-  dialog.body.append(head, main, foot)
+  dialog.body.append(main)
+  dialog.footer!.append(el('span', 'ui-about-foot', `© ${built.getFullYear()} AdonisGM`))
   registerCommand('about', dialog.open)
 }

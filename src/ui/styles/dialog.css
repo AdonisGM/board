@@ -2,7 +2,7 @@
   width: min(380px, calc(100vw - 32px));
   max-height: calc(100vh - 32px);
   padding: 0;
-  overflow: auto;
+  overflow: hidden;
   color: var(--ui-ink);
   background: var(--ui-surface);
   border: 1px solid var(--ui-line);
@@ -48,15 +48,13 @@
   }
 }
 
-.ui-dialog-body {
-  padding: 16px 24px 18px;
+.ui-dialog > .ui-card {
+  max-height: calc(100vh - 34px);
 }
 
 .ui-dialog-close {
-  position: absolute;
-  top: 17px;
-  right: 16px;
   display: grid;
+  flex: none;
   place-items: center;
   width: 30px;
   height: 30px;
@@ -66,6 +64,12 @@
   border: 0;
   border-radius: 8px;
   cursor: default;
+}
+
+.ui-dialog-close--floating {
+  position: absolute;
+  top: 16px;
+  right: 16px;
 }
 
 .ui-dialog-close:hover {
@@ -128,18 +132,10 @@
   width: min(680px, calc(100vw - 32px));
 }
 
-.ui-about-head {
-  display: flex;
-  align-items: center;
-  height: 32px;
-  padding-right: 40px;
-}
-
 .ui-about-main {
   display: grid;
   grid-template-columns: 1fr 272px;
   gap: 24px;
-  margin-top: 18px;
 }
 
 .ui-about-intro p {
@@ -208,11 +204,8 @@
 }
 
 .ui-about-foot {
-  margin-top: 18px;
-  padding-top: 12px;
   font-size: 12px;
   color: var(--ui-ink-muted);
-  border-top: 1px solid var(--ui-line);
 }
 
 @media (max-width: 600px) {
@@ -237,14 +230,6 @@
   width: min(900px, calc(100vw - 32px));
 }
 
-.ui-shortcuts-head {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-height: 32px;
-  padding-right: 40px;
-}
-
 .ui-shortcuts-note {
   margin: 4px 0 0;
   font-size: 12.5px;
@@ -252,7 +237,7 @@
 }
 
 .ui-shortcuts-grid {
-  margin-top: 18px;
+  margin-top: 8px;
   columns: 3 250px;
   column-gap: 32px;
 }
@@ -324,12 +309,8 @@
   width: min(560px, calc(100vw - 32px));
 }
 
-.ui-skill-head {
-  padding-right: 40px;
-}
-
 .ui-skill-intro {
-  margin: 8px 0 0;
+  margin: 0;
   font-size: 13.5px;
   line-height: 1.6;
   color: var(--ui-ink-muted);
@@ -338,10 +319,10 @@
 
 .ui-skill-download {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 8px;
   height: 36px;
-  margin-top: 16px;
   padding: 0 14px;
   font-size: 13px;
   font-weight: 600;
@@ -395,9 +376,9 @@
 }
 
 .ui-skill-open {
-  margin: 18px 0 0;
-  padding-top: 12px;
+  flex: 1;
+  min-width: 200px;
+  margin: 0;
   font-size: 12.5px;
   color: var(--ui-ink-muted);
-  border-top: 1px solid var(--ui-line);
 }

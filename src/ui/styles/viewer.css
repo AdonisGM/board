@@ -186,12 +186,11 @@
   width: min(560px, calc(100vw - 32px));
 }
 
-.ui-issues-head {
-  display: flex;
+.ui-issues-dialog .ui-card-title {
+  flex-direction: row;
   align-items: center;
+  justify-content: flex-start;
   gap: 10px;
-  min-height: 32px;
-  padding-right: 40px;
 }
 
 .ui-issues-icon svg {
@@ -202,7 +201,7 @@
 }
 
 .ui-issues-note {
-  margin: 6px 0 0;
+  margin: 0;
   font-size: 13px;
   color: var(--ui-ink-muted);
 }
@@ -310,6 +309,10 @@
 .ui-doc-dialog {
   width: min(860px, calc(100vw - 32px));
   height: min(86vh, 900px);
+}
+
+.ui-doc-dialog > .ui-card {
+  height: 100%;
 }
 
 .ui-doc {

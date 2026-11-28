@@ -19,11 +19,10 @@ function steps(title: string, items: readonly string[], ordered = true): HTMLEle
 }
 
 export function registerClaudeSkill(): void {
-  const dialog = createDialog(t.skill.title, 'ui-skill')
+  const dialog = createDialog(t.skill.title, { className: 'ui-skill', header: true, footer: true })
   const s = t.skill
 
-  const head = el('header', 'ui-skill-head')
-  head.append(el('h2', 'ui-dialog-title', s.title), el('p', 'ui-skill-intro', s.intro))
+  dialog.header!.append(el('h2', 'ui-dialog-title', s.title))
 
   const download = el('a', 'ui-skill-download')
   download.href = `./${__SKILL_FILE__}`
@@ -33,13 +32,8 @@ export function registerClaudeSkill(): void {
   const examples = steps(s.askTitle, s.examples, false)
   examples.classList.add('ui-skill-examples')
 
-  dialog.body.append(
-    head,
-    download,
-    steps(s.appTitle, s.appSteps),
-    steps(s.codeTitle, s.codeSteps),
-    examples,
-    el('p', 'ui-skill-open', s.open),
-  )
+  dialog.body.append(el('p', 'ui-skill-intro', s.intro), steps(s.appTitle, s.appSteps), steps(s.codeTitle, s.codeSteps), examples)
+  // The download stays in reach in the footer however far the steps scroll.
+  dialog.footer!.append(download, el('p', 'ui-skill-open', s.open))
   registerCommand('claudeSkill', dialog.open)
 }
