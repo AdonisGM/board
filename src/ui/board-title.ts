@@ -1,4 +1,5 @@
 import { documentStore, renameBoard } from '../model/document'
+import { editor } from '../model/editor'
 import { registerCommand } from './commands'
 import { t, DEFAULT_LOCALE } from './i18n'
 import { createDivider } from './widgets'
@@ -91,6 +92,9 @@ export function createBoardTitle(onVisibility: (visible: boolean) => void): HTML
     badge.hidden = !badge.textContent
   }
   documentStore.subscribe(() => {
+    if (!editing) render()
+  })
+  editor.subscribe(() => {
     if (!editing) render()
   })
   render()

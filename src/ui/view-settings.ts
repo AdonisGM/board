@@ -1,10 +1,17 @@
 import { registerCommand } from './commands'
 
 // View preferences that live in the browser, not in the board file.
-export type ViewSettings = { theme: 'dark' | 'light'; grid: boolean; toolbar: boolean; pages: boolean }
+export type ViewSettings = {
+  theme: 'dark' | 'light'
+  grid: boolean
+  toolbar: boolean
+  pages: boolean
+  snapGrid: boolean
+  snapObjects: boolean
+}
 
 const KEY = 'board.view'
-const DEFAULTS: ViewSettings = { theme: 'dark', grid: true, toolbar: true, pages: true }
+const DEFAULTS: ViewSettings = { theme: 'dark', grid: true, toolbar: true, pages: true, snapGrid: true, snapObjects: true }
 
 function read(): ViewSettings {
   try {
@@ -43,4 +50,6 @@ export function registerViewCommands(): void {
   registerCommand('showGrid', () => view.set({ grid: !settings.grid }))
   registerCommand('toolbar', () => view.set({ toolbar: !settings.toolbar }))
   registerCommand('pages', () => view.set({ pages: !settings.pages }))
+  registerCommand('snapGrid', () => view.set({ snapGrid: !settings.snapGrid }))
+  registerCommand('snapObjects', () => view.set({ snapObjects: !settings.snapObjects }))
 }

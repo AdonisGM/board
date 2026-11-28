@@ -1,0 +1,213 @@
+import { camera } from '../model/camera'
+import { documentStore, elementBounds } from '../model/document'
+import { editor } from '../model/editor'
+import { registerCommand } from '../ui/commands'
+import { union } from '../geometry/bounds'
+import {
+  copyFragment,
+  deleteElements,
+  fragmentBounds,
+  group,
+  isFragment,
+  pageOrder,
+  pasteFragment,
+  reorder,
+  reparent,
+  setLocked,
+  snap,
+  ungroup,
+  type Fragment,
+  type OrderMove,
+} from './ops'
+import { canEdit, nudge } from './select-tool'
+import { selection } from './selection'
+import type { TextEditor } from './text-editor'
+
+const PASTE_OFFSET = 24
+let clipboard: Fragment | null = null
+
+const current = () => {
+  const { doc, pageId } = documentStore.get()
+  return doc && pageId ? { board: doc.board, pageId } : null
+}
+
+const editable = () => {
+  const ids = selection.ids()
+  const c = current()
+  if (!c || !canEdit() || !ids.length) return null
+  return { ...c, ids }
+}
+
+function isTyping(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && (target.isContentEditable || !!target.closest('input, textarea, select'))
+}
+
+// Pastes a fragment at the same place when it came from this page and that spot is still in view,
+// otherwise in the middle of the screen.
+function paste(fragment: Fragment): void {
+  const c = current()
+  if (!c || !canEdit()) return
+  const box = fragmentBounds(c.board, fragment)
+  let dx = PASTE_OFFSET
+  let dy = PASTE_OFFSET
+  if (box) {
+    const cam = camera.get()
+    const { w, h } = camera.viewport()
+    const view = { x: -cam.x / cam.z, y: -cam.y / cam.z, w: w / cam.z, h: h / cam.z }
+    const visible = box.x < view.x + view.w && box.y < view.y + view.h && box.x + box.w > view.x && box.y + box.h > view.y
+    if (!visible) {
+      dx = snap(view.x + view.w / 2 - box.w / 2) - box.x
+      dy = snap(view.y + view.h / 2 - box.h / 2) - box.y
+    }
+  }
+  let added: string[] = []
+  editor.transact('Paste', (tx) => {
+    added = pasteFragment(tx, fragment, c.pageId, dx, dy)
+    // Pasted elements join whatever section they land in.
+    reparent(tx, added.filter((id) => { const el = tx.element(id); return el && el.type !== 'sticker' && !(el.parent && added.includes(el.parent)) }), c.pageId)
+  })
+  // The next paste of the same fragment lands a step further along.
+  fragment.elements = fragment.elements.map((el) =>
+    el.type === 'arrow'
+      ? { ...el, from: typeof el.from === 'string' ? el.from : [el.from[0] + dx, el.from[1] + dy], to: typeof el.to === 'string' ? el.to : [el.to[0] + dx, el.to[1] + dy] }
+      : { ...el, x: el.x + dx, y: el.y + dy },
+  )
+  // Select the pasted top-level elements; their contents and stickers come along when moved.
+  selection.set(
+    added.filter((id) => {
+      const el = c.board.elements[id]
+      if (!el) return false
+      if (el.type === 'sticker' && el.on && added.includes(el.on)) return false
+      return !el.parent || !added.includes(el.parent)
+    }),
+  )
+}
+
+function copy(): Fragment | null {
+  const c = current()
+  if (!c || !selection.get().size) return null
+  clipboard = copyFragment(c.board, selection.ids())
+  return clipboard
+}
+
+export function registerEditCommands(text: TextEditor): void {
+  registerCommand('undo', () => {
+    if (canEdit()) editor.undo()
+  })
+  registerCommand('redo', () => {
+    if (canEdit()) editor.redo()
+  })
+  registerCommand('delete', () => {
+    const e = editable()
+    if (!e) return
+    const ids = e.ids.filter((id) => !e.board.elements[id]?.locked)
+    if (ids.length) editor.transact('Delete', (tx) => deleteElements(tx, ids, e.pageId))
+  })
+  registerCommand('selectAll', () => {
+    const c = current()
+    // Select All also reaches locked elements, which is the way back to unlocking them.
+    if (c) selection.set(pageOrder(c.board, c.pageId))
+  })
+  registerCommand('duplicate', () => {
+    const fragment = copy()
+    if (fragment) paste(structuredClone(fragment))
+  })
+  registerCommand('copy', () => {
+    const fragment = copy()
+    if (fragment) void navigator.clipboard?.writeText(JSON.stringify(fragment)).catch(() => {})
+  })
+  registerCommand('cut', () => {
+    const e = editable()
+    const fragment = copy()
+    if (!e || !fragment) return
+    void navigator.clipboard?.writeText(JSON.stringify(fragment)).catch(() => {})
+    editor.transact('Cut', (tx) => deleteElements(tx, e.ids, e.pageId))
+  })
+  registerCommand('paste', async () => {
+    let fragment = clipboard
+    try {
+      const parsed = JSON.parse((await navigator.clipboard.readText()) || 'null')
+      if (isFragment(parsed)) fragment = parsed
+    } catch {
+      // Reading the clipboard can be refused; the copy made in this tab still works.
+    }
+    if (fragment) paste(structuredClone(fragment))
+  })
+  registerCommand('group', () => {
+    const e = editable()
+    if (e && e.ids.length > 1) editor.transact('Group', (tx) => group(tx, e.ids))
+  })
+  registerCommand('ungroup', () => {
+    const e = editable()
+    if (e) editor.transact('Ungroup', (tx) => ungroup(tx, e.ids))
+  })
+  registerCommand('lock', () => {
+    const e = editable()
+    if (!e) return
+    const lock = !e.ids.every((id) => e.board.elements[id]?.locked)
+    editor.transact(lock ? 'Lock' : 'Unlock', (tx) => setLocked(tx, e.ids, lock))
+  })
+  const order = (move: OrderMove) => () => {
+    const e = editable()
+    if (e) editor.transact('Reorder', (tx) => reorder(tx, e.ids, e.pageId, move))
+  }
+  registerCommand('bringToFront', order('front'))
+  registerCommand('bringForward', order('forward'))
+  registerCommand('sendBackward', order('backward'))
+  registerCommand('sendToBack', order('back'))
+  registerCommand('zoomSelection', () => {
+    const c = current()
+    if (!c || !selection.get().size) return
+    const box = union(selection.ids().flatMap((id) => (c.board.elements[id] ? (elementBounds(c.board, c.board.elements[id]) ?? []) : [])))
+    if (box) camera.fit(box, 120)
+  })
+
+  // The system clipboard carries fragments between tabs; ⌘C, ⌘X and ⌘V use the native events.
+  document.addEventListener('copy', (e) => {
+    if (isTyping(e.target) || !selection.get().size) return
+    const fragment = copy()
+    if (!fragment) return
+    e.preventDefault()
+    e.clipboardData?.setData('text/plain', JSON.stringify(fragment))
+  })
+  document.addEventListener('cut', (e) => {
+    const ed = editable()
+    if (isTyping(e.target) || !ed) return
+    const fragment = copy()
+    if (!fragment) return
+    e.preventDefault()
+    e.clipboardData?.setData('text/plain', JSON.stringify(fragment))
+    editor.transact('Cut', (tx) => deleteElements(tx, ed.ids, ed.pageId))
+  })
+  document.addEventListener('paste', (e) => {
+    if (isTyping(e.target) || !canEdit()) return
+    const textData = e.clipboardData?.getData('text/plain') ?? ''
+    try {
+      const parsed = JSON.parse(textData)
+      if (isFragment(parsed)) {
+        e.preventDefault()
+        paste(parsed)
+        return
+      }
+    } catch {
+      // Not a fragment; other kinds of paste arrive with the remaining tools.
+    }
+    if (clipboard && !textData) {
+      e.preventDefault()
+      paste(structuredClone(clipboard))
+    }
+  })
+
+  window.addEventListener('keydown', (e) => {
+    if (isTyping(e.target) || e.isComposing || document.querySelector('dialog[open]') || e.metaKey || e.ctrlKey) return
+    const arrows: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+    if (arrows[e.key] && selection.get().size) {
+      e.preventDefault()
+      nudge(arrows[e.key][0], arrows[e.key][1], e.shiftKey)
+    } else if (e.key === 'Escape' && selection.get().size && !text.active()) {
+      selection.clear()
+    } else if (e.key === 'Enter' && selection.get().size === 1) {
+      if (text.start(selection.ids()[0])) e.preventDefault()
+    }
+  })
+}

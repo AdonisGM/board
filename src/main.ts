@@ -11,8 +11,14 @@ import './ui/styles/card.css'
 import './ui/styles/dialog.css'
 import './ui/styles/viewer.css'
 import { camera } from './model/camera'
-import { currentBounds, documentStore, newBoardDocument, openDocument } from './model/document'
+import { currentBounds, documentStore, newBoardDocument, openDocument, showPage } from './model/document'
 import { TOOL_IDS, tools } from './model/tools'
+import { registerEditCommands } from './edit/commands'
+import { installCreateTools } from './edit/create-tool'
+import { mountOverlay } from './edit/overlay'
+import { installSelectTool } from './edit/select-tool'
+import { mountTextEditor } from './edit/text-editor'
+import { editor } from './model/editor'
 import { mountScene } from './render/scene'
 import { mountViewport } from './render/viewport'
 import { installDrop, openExample, pickAndOpen } from './storage/open'
@@ -57,6 +63,26 @@ const scene = mountScene(viewport.world, (el, state) => {
 view.subscribe((s) => viewport.setGridVisible(s.grid))
 viewport.setGridVisible(view.get().grid)
 setFlash(scene.flash)
+const overlay = mountOverlay(viewport.board)
+const textEditor = mountTextEditor(viewport.board, scene)
+installSelectTool(viewport.board, overlay, (id) => textEditor.start(id))
+installCreateTools(viewport.board, { editText: (id) => textEditor.start(id) })
+registerEditCommands(textEditor)
+
+// The editor works on the open board; undo returns to the page a change was made on.
+let editing: unknown = null
+documentStore.subscribe(() => {
+  const doc = documentStore.get().doc
+  if (doc === editing) return
+  editing = doc
+  editor.setBoard(doc?.board ?? null)
+})
+editor.pageOf = () => documentStore.get().pageId
+editor.onPage = (pageId) => showPage(pageId)
+editor.subscribe((change) => {
+  const doc = documentStore.get().doc
+  if (doc && (change.ids.size || change.pages.size)) doc.saved = false
+})
 installLinks(viewport.world)
 mountLayout(document.body, { onSearchMatches: scene.setMatches })
 installDrop(document.body)

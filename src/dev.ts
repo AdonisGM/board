@@ -1,5 +1,6 @@
 import { camera } from './model/camera'
 import { documentStore } from './model/document'
+import { selection } from './edit/selection'
 import type { Scene } from './render/scene'
 import { openBytes } from './storage/open'
 
@@ -39,6 +40,7 @@ export function install(scene: Scene): void {
       mounted: () => scene.mountedCount(),
       camera,
       document: documentStore,
+      selection,
     },
   })
 }

@@ -47,11 +47,14 @@ function isEditable(target: EventTarget | null): boolean {
 }
 
 // Only commands that have a handler take their key, so unwired shortcuts like ⌘S keep the browser default.
+// Copy, cut and paste stay with the browser so its clipboard events fire; the editor listens to those.
+const NATIVE = new Set<CommandId>(['copy', 'cut', 'paste'])
+
 export function installKeyboard(): void {
   window.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing || isEditable(e.target) || isModalOpen()) return
     for (const [id, shortcut] of Object.entries(SHORTCUTS) as [CommandId, Shortcut][]) {
-      if (!hasCommand(id) || !matches(e, shortcut)) continue
+      if (NATIVE.has(id) || !hasCommand(id) || !matches(e, shortcut)) continue
       e.preventDefault()
       runCommand(id)
       return

@@ -18,6 +18,8 @@
   top: 0;
   left: 0;
   transform-origin: 0 0;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .board[data-tool='toolHand'],
@@ -27,4 +29,115 @@
 
 .board.is-panning {
   cursor: grabbing;
+}
+
+/* Editing overlay: selection, handles, marquee and snap guides, in screen space. */
+.board-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ov-frame,
+.ov-member,
+.ov-hover {
+  fill: none;
+  stroke: var(--el-accent);
+  vector-effect: non-scaling-stroke;
+}
+
+.ov-frame {
+  stroke-width: 1.5;
+}
+
+.ov-member {
+  stroke-width: 1;
+  stroke-opacity: 0.7;
+}
+
+.ov-hover {
+  stroke-width: 1.5;
+  stroke-opacity: 0.45;
+}
+
+polyline.ov-member,
+polyline.ov-hover {
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ov-handle {
+  fill: var(--el-surface);
+  stroke: var(--el-accent);
+  stroke-width: 1.5;
+  pointer-events: all;
+}
+
+.ov-rotate {
+  cursor: grab;
+}
+
+.ov-stem {
+  stroke: var(--el-accent);
+  stroke-width: 1;
+}
+
+.ov-marquee {
+  fill: color-mix(in srgb, var(--el-accent) 10%, transparent);
+  stroke: var(--el-accent);
+  stroke-width: 1;
+}
+
+.ov-guide {
+  stroke: var(--ink-terracotta);
+  stroke-width: 1;
+  stroke-dasharray: 4 3;
+}
+
+.board[data-creating='true'] {
+  cursor: crosshair;
+}
+
+/* Inline text editing. */
+.board-text-editor {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 24px;
+  margin: 0;
+  padding: 0;
+  font-family: 'Inter Variable', Inter, system-ui, sans-serif;
+  line-height: 1.4;
+  color: var(--ink-ink);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  outline: none;
+  caret-color: var(--el-accent);
+  cursor: text;
+}
+
+.board-text-editor--arrow {
+  padding: 1px 6px;
+  background: var(--bg);
+  border-radius: 4px;
+}
+
+.el.is-editing .el-label,
+.el.is-editing.el--text > *,
+.el.is-editing .el-section-title,
+.el.is-editing .el-arrow-label,
+.el.is-editing .el-link-title {
+  visibility: hidden;
+}
+
+/* Embeds take clicks only after a double-click makes them live. */
+.el--html:not(.is-live) {
+  pointer-events: none;
 }

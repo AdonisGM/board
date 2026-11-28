@@ -2,6 +2,7 @@ import type { Element, HtmlElement } from '../format/types'
 import { inflate, intersects, type Rect } from '../geometry/bounds'
 import { camera } from '../model/camera'
 import { documentStore, elementBounds } from '../model/document'
+import { editor, type Change } from '../model/editor'
 import { countVotes, createElementNode, type RenderContext } from './elements'
 
 type Entry = { id: string; index: number; el: Element; bounds: Rect | null }
@@ -10,16 +11,22 @@ export type Scene = {
   setMatches(ids: Set<string>): void
   flash(id: string): void
   mountedCount(): number
+  node(id: string): HTMLElement | null
+  // Elements whose label is hidden while the inline editor covers them.
+  setEditing(id: string | null): void
 }
 
-// Only elements near the viewport are in the DOM. Bounds are computed once per
-// page, so culling on every camera move is a cheap rectangle test per element.
+// Only elements near the viewport are in the DOM. Bounds are kept per element
+// and recomputed only for what changed, so culling on every camera move and
+// re-rendering after every edit stay cheap.
 export function mountScene(world: HTMLElement, onEmbedSave: (el: HtmlElement, state: unknown) => void): Scene {
   let entries: Entry[] = []
   let ctx: RenderContext | null = null
   const nodes = new Map<string, HTMLElement | null>()
+  const bounds = new Map<string, Rect | null>()
   const mounted = new Set<string>()
   let matches = new Set<string>()
+  let editing: string | null = null
   let frame = 0
   let shown: unknown = null
 
@@ -36,10 +43,18 @@ export function mountScene(world: HTMLElement, onEmbedSave: (el: HtmlElement, st
       if (node) {
         node.style.zIndex = String(entry.index)
         if (matches.has(entry.id)) node.classList.add('is-match')
+        if (editing === entry.id) node.classList.add('is-editing')
       }
       nodes.set(entry.id, node)
     }
     return nodes.get(entry.id) ?? null
+  }
+
+  const drop = (id: string) => {
+    nodes.get(id)?.remove()
+    nodes.delete(id)
+    mounted.delete(id)
+    bounds.delete(id)
   }
 
   const cull = () => {
@@ -66,6 +81,21 @@ export function mountScene(world: HTMLElement, onEmbedSave: (el: HtmlElement, st
     if (!frame) frame = requestAnimationFrame(cull)
   }
 
+  const indexEntries = () => {
+    const { doc, pageId } = documentStore.get()
+    if (!doc || !pageId) return
+    const page = doc.board.pages.find((p) => p.id === pageId)!
+    entries = page.order.map((id, index) => {
+      const el = doc.board.elements[id]
+      if (!bounds.has(id)) bounds.set(id, elementBounds(doc.board, el))
+      return { id, index, el, bounds: bounds.get(id)! }
+    })
+    for (const entry of entries) {
+      const node = nodes.get(entry.id)
+      if (node && node.style.zIndex !== String(entry.index)) node.style.zIndex = String(entry.index)
+    }
+  }
+
   const rebuild = () => {
     const { doc, pageId } = documentStore.get()
     const key = doc && pageId ? `${pageId}` : null
@@ -73,6 +103,7 @@ export function mountScene(world: HTMLElement, onEmbedSave: (el: HtmlElement, st
     shown = doc
     world.replaceChildren()
     nodes.clear()
+    bounds.clear()
     mounted.clear()
     entries = []
     ctx = null
@@ -83,14 +114,32 @@ export function mountScene(world: HTMLElement, onEmbedSave: (el: HtmlElement, st
     world.dataset.page = pageId
     const page = doc.board.pages.find((p) => p.id === pageId)!
     ctx = { board: doc.board, votes: countVotes(doc.board, page.order), onEmbedSave }
-    entries = page.order.map((id, index) => {
-      const el = doc.board.elements[id]
-      return { id, index, el, bounds: elementBounds(doc.board, el) }
-    })
+    indexEntries()
+    cull()
+  }
+
+  // Redraw what an edit touched: the elements themselves, arrows attached to them, and vote badges.
+  const apply = (change: Change) => {
+    const { doc, pageId } = documentStore.get()
+    if (!doc || !pageId || !ctx || (!change.ids.size && !change.pages.size)) return
+    const board = doc.board
+    const affected = new Set(change.ids)
+    for (const el of Object.values(board.elements)) {
+      if (el.type !== 'arrow') continue
+      if ((typeof el.from === 'string' && change.ids.has(el.from)) || (typeof el.to === 'string' && change.ids.has(el.to))) affected.add(el.id)
+    }
+    const page = board.pages.find((p) => p.id === pageId)!
+    if ([...change.ids].some((id) => board.elements[id]?.type === 'sticker' || !board.elements[id])) {
+      ctx.votes = countVotes(board, page.order)
+      for (const id of page.order) if (board.elements[id]?.type === 'sticker') affected.add(id)
+    }
+    for (const id of affected) drop(id)
+    indexEntries()
     cull()
   }
 
   documentStore.subscribe(rebuild)
+  editor.subscribe(apply)
   camera.subscribe(schedule)
   rebuild()
 
@@ -108,5 +157,11 @@ export function mountScene(world: HTMLElement, onEmbedSave: (el: HtmlElement, st
       node.classList.add('is-flash')
     },
     mountedCount: () => mounted.size,
+    node: (id) => nodes.get(id) ?? null,
+    setEditing(id) {
+      if (editing) nodes.get(editing)?.classList.remove('is-editing')
+      editing = id
+      if (id) nodes.get(id)?.classList.add('is-editing')
+    },
   }
 }

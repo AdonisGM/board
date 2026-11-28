@@ -1,5 +1,6 @@
 import { hrefKind } from '../format/links'
 import { documentStore, flyToElement } from '../model/document'
+import { tools } from '../model/tools'
 
 let flash: (id: string) => void = () => {}
 
@@ -24,10 +25,12 @@ export function followHref(href: string): void {
   window.setTimeout(() => flash(id), ms)
 }
 
+// With the Select tool a click selects, so links follow on ⌘/Ctrl+click; with the Hand tool a plain click follows them.
 export function installLinks(world: HTMLElement): void {
   world.addEventListener('click', (e) => {
     const target = (e.target as Element).closest<HTMLElement>('[data-href]')
     if (!target || target.closest('iframe')) return
+    if (tools.get() === 'toolSelect' && !e.metaKey && !e.ctrlKey) return
     e.preventDefault()
     followHref(target.dataset.href!)
   })

@@ -22,6 +22,8 @@ export type ArrowPath = {
   end: Point
   label: Point
   bounds: Rect
+  // The route as a polyline (curves are sampled), for hit testing.
+  points: Point[]
 }
 
 const STUB = 24
@@ -164,6 +166,7 @@ export function routeArrow(arrow: ArrowInput, box: (id: string) => Rect | null):
       endDir: unit(lastC2, end.point),
       label: pointAlong(samples, 0.5),
       bounds: pointsBounds(samples, 12),
+      points: samples,
     }
   }
 
@@ -177,5 +180,6 @@ export function routeArrow(arrow: ArrowInput, box: (id: string) => Rect | null):
     endDir: unit(points[points.length - 2], points[points.length - 1]),
     label: pointAlong(points, 0.5),
     bounds: pointsBounds(points, 12),
+    points,
   }
 }
