@@ -38,6 +38,26 @@ function groups(): Group[] {
     ],
   }
 
+  const shift = IS_MAC ? '⇧' : 'Shift'
+  const alt = IS_MAC ? '⌥' : 'Alt'
+  const mod = IS_MAC ? '⌘' : 'Ctrl'
+  const editing: Group = {
+    title: h.editing,
+    rows: [
+      { label: h.addToSelection, keys: [shift], text: `+ ${h.click}` },
+      { label: h.selectArea, text: h.dragEmpty },
+      { label: h.moveFree, keys: [alt], text: `+ ${h.drag}` },
+      { label: h.resizeGrid, keys: [shift], text: `+ ${h.dragHandle}` },
+      { label: h.rotateSteps, keys: [shift], text: `+ ${h.drag}` },
+      { label: h.square, keys: [shift], text: `+ ${h.drag}` },
+      { label: h.nudge, text: h.arrows },
+      { label: h.editText, keys: ['Enter'], text: h.doubleClick },
+      { label: h.nextCell, keys: ['Tab'] },
+      { label: h.openLink, keys: [mod], text: `+ ${h.click}` },
+      { label: h.drawArrow, text: h.connectPoint },
+    ],
+  }
+
   const menus = MENUS.map((menu) =>
     fromCommands(
       t.menu[menu.id],
@@ -45,7 +65,7 @@ function groups(): Group[] {
     ),
   )
 
-  return [fromCommands(h.tools, TOOL_IDS), navigation, ...menus].filter((g) => g.rows.length > 0)
+  return [fromCommands(h.tools, TOOL_IDS), navigation, editing, ...menus].filter((g) => g.rows.length > 0)
 }
 
 function renderRow(row: Row): HTMLElement {
