@@ -11,7 +11,9 @@ export function setFlash(fn: (id: string) => void): void {
 export function followHref(href: string): void {
   const kind = hrefKind(href)
   if (kind === 'external') {
-    window.open(href, '_blank', 'noopener,noreferrer')
+    // A mail link opened in a new tab would leave that tab empty behind the mail app.
+    if (/^mailto:/i.test(href)) location.href = href
+    else window.open(href, '_blank', 'noopener,noreferrer')
     return
   }
   if (kind !== 'internal') return

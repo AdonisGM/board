@@ -48,6 +48,8 @@ export function mountScene(world: HTMLElement, onEmbedSave: (el: HtmlElement, st
     for (const entry of entries) {
       const visible = entry.bounds !== null && intersects(entry.bounds, view)
       if (visible === mounted.has(entry.id)) continue
+      // An embed stays mounted once shown: removing its frame would reload the page inside and lose unsaved state.
+      if (!visible && entry.el.type === 'html') continue
       const node = nodeFor(entry)
       if (!node) continue
       if (visible) {
