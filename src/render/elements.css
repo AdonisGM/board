@@ -335,7 +335,19 @@
   }
 }
 
-/* Zoomed far out: text would be a few pixels high, so it is not drawn at all. */
-.board-world[data-lod='far'] :is(.el-label, .el--text, .el-section-title, .el-arrow-label, .el-link-text, .el-cell, .el-votes) {
+/* Zoomed far out, text would be a few pixels high and unreadable. Each line is
+   drawn as a soft bar in the text's own colour instead, so it is plain where the
+   words are without trying to show them: the glyphs are left unpainted and a
+   thick underline is pulled up over where they were. */
+.board-world[data-lod='far'] :is(.el-label, .el--text, .el-section-title, .el-arrow-label, .el-link-text, .el-cell) {
+  -webkit-text-fill-color: transparent;
+  text-decoration-line: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+  text-decoration-thickness: 0.6em;
+  text-underline-offset: -0.48em;
+  text-decoration-skip-ink: none;
+}
+
+.board-world[data-lod='far'] .el-votes {
   visibility: hidden;
 }
