@@ -183,7 +183,8 @@ function applyResize(tx: Transaction, frame: Frame, originals: Map<string, Eleme
 }
 
 export type SelectHooks = {
-  editText(id: string): void
+  // `cell` is the table cell that was double-clicked, if any.
+  editText(id: string, cell?: { row: string; col: string }): void
   measure(id: string): { w: number; h: number } | null
   // Starts drawing an arrow from an element's connection point.
   beginArrow(fromId: string, e: PointerEvent): void
@@ -290,9 +291,10 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
       overlay.setMarquee(r)
       selection.set([...drag.base, ...elementsIn(doc.board, pageOrder(), r)])
     } else if (drag.kind === 'resize') {
-      const keep = e.shiftKey || drag.frame.single?.type === 'image' || drag.frame.single?.type === 'sticker'
+      // Images and stickers keep their proportions. Resizing is free; Shift steps the moving edges along the grid.
+      const keep = drag.frame.single?.type === 'image' || drag.frame.single?.type === 'sticker'
       let box = resizedFrame(drag.frame, drag.handle, p, keep, e.altKey)
-      if (view.get().snapGrid && !drag.frame.rotation && !e.altKey && !keep) {
+      if (e.shiftKey && !drag.frame.rotation && !keep) {
         const x1 = drag.handle.includes('e') ? snap(box.x + box.w) : box.x + box.w
         const y1 = drag.handle.includes('s') ? snap(box.y + box.h) : box.y + box.h
         const x0 = drag.handle.includes('w') ? snap(box.x) : box.x
@@ -357,7 +359,9 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
     if (!doc || tools.get() !== 'toolSelect' || !canEdit()) return
     // Locked embeds can still be used, so the double-click looks at locked elements too.
     const id = hitTest(doc.board, pageOrder(), toWorld(e.clientX, e.clientY), 4 / camera.get().z, true)
-    if (id) hooks.editText(id)
+    const cellNode = (e.target as globalThis.Element).closest?.<HTMLElement>('[data-row][data-col]')
+    const cell = cellNode && cellNode.closest('[data-id]')?.getAttribute('data-id') === id ? { row: cellNode.dataset.row!, col: cellNode.dataset.col! } : undefined
+    if (id) hooks.editText(id, cell)
   })
 
   board.addEventListener('pointerleave', () => overlay.setHover(null))

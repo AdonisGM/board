@@ -259,6 +259,8 @@ function table(el: TableElement): HTMLElement {
     cols.forEach(([colId], c) => {
       if (covered.has(`${r}:${c}`)) return
       const cell = div(`el-cell${r === 0 ? ' el-cell--head' : ''}`)
+      cell.dataset.row = rowId
+      cell.dataset.col = colId
       cell.style.gridRow = String(r + 1)
       cell.style.gridColumn = String(c + 1)
       const span = el.spans?.find((s) => s.row === rowId && s.col === colId)

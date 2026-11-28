@@ -15,7 +15,8 @@ import { selection } from './selection'
 // Markdown. Enter adds a line in notes, shapes and text; elsewhere it commits.
 // Escape, a click outside or ⌘/Ctrl+Enter commit as well.
 
-type Field = 'text' | 'title' | 'label'
+type Field = 'text' | 'title' | 'label' | 'cell'
+export type Cell = { row: string; col: string }
 
 const fieldOf = (el: Element): Field | null => {
   switch (el.type) {
@@ -36,13 +37,49 @@ const fontSize = (size: unknown) => (typeof size === 'number' ? size : (TEXT_SIZ
 
 // `created` is the still-open transaction that made the element: the element and
 // its first text become one undo step, and an empty new text box leaves no trace.
-export type TextEditor = { start(id: string, created?: Transaction): boolean; active(): string | null }
+// `cell` picks a table cell; without it a table opens at its first cell.
+export type TextEditor = { start(id: string, created?: Transaction, cell?: Cell): boolean; active(): string | null }
+
+type Table = Extract<Element, { type: 'table' }>
+const sortedIds = (map: Record<string, { at: number }>) =>
+  Object.entries(map)
+    .sort((a, b) => a[1].at - b[1].at)
+    .map(([id]) => id)
+
+// The cell after (or before) this one, row by row.
+function stepCell(el: Table, cell: Cell, by: 1 | -1): Cell | null {
+  const rows = sortedIds(el.rows)
+  const cols = sortedIds(el.cols)
+  const index = rows.indexOf(cell.row) * cols.length + cols.indexOf(cell.col) + by
+  if (index < 0 || index >= rows.length * cols.length) return null
+  return { row: rows[Math.floor(index / cols.length)], col: cols[index % cols.length] }
+}
 
 export function mountTextEditor(board: HTMLElement, scene: Scene): TextEditor {
-  let current: { id: string; box: HTMLDivElement; field: Field; created?: Transaction; dispose: () => void } | null = null
+  let current: { id: string; box: HTMLDivElement; field: Field; cell?: Cell; created?: Transaction; dispose: () => void } | null = null
 
-  const place = (el: Element, box: HTMLDivElement) => {
+  const place = (el: Element, box: HTMLDivElement, cell?: Cell) => {
     const c = camera.get()
+    if (el.type === 'table' && cell) {
+      // A cell sits wherever the table's grid put it, so its drawn box is the guide.
+      const node = scene.node(el.id)?.querySelector<HTMLElement>(`[data-row="${cell.row}"][data-col="${cell.col}"]`)
+      const r = node?.getBoundingClientRect()
+      const b = board.getBoundingClientRect()
+      if (!r) return
+      Object.assign(box.style, {
+        left: `${r.left - b.left}px`,
+        top: `${r.top - b.top}px`,
+        width: `${r.width}px`,
+        minHeight: `${r.height}px`,
+        padding: `${7 * c.z}px ${10 * c.z}px`,
+        fontSize: `${fontSize(el.size) * c.z}px`,
+        textAlign: el.textAlign ?? 'left',
+        fontWeight: node!.classList.contains('el-cell--head') ? '600' : '',
+        background: 'var(--el-surface)',
+        transform: '',
+      })
+      return
+    }
     const z = c.z
     const doc = documentStore.get().doc!
     let x = 0
@@ -109,7 +146,7 @@ export function mountTextEditor(board: HTMLElement, scene: Scene): TextEditor {
 
   const commit = () => {
     if (!current) return
-    const { id, box, field, created, dispose } = current
+    const { id, box, field, cell, created, dispose } = current
     current = null
     dispose()
     box.remove()
@@ -122,6 +159,21 @@ export function mountTextEditor(board: HTMLElement, scene: Scene): TextEditor {
       return
     }
     const text = (box.innerText ?? '').replace(/\n$/, '')
+    if (field === 'cell' && el.type === 'table' && cell) {
+      const before = el.rows[cell.row]?.cells[cell.col] ?? ''
+      if (text === before && !created) return
+      const tx = created ?? editor.begin('Edit cell')
+      const rows = structuredClone(el.rows)
+      if (rows[cell.row]) {
+        if (text) rows[cell.row].cells[cell.col] = text
+        else delete rows[cell.row].cells[cell.col]
+      }
+      tx.set(id, { rows, updatedAt: new Date().toISOString() })
+      const size = scene.measure(id)
+      if (size) tx.set(id, { h: size.h })
+      tx.commit()
+      return
+    }
     const before = ((el as Record<string, unknown>)[field] as string | undefined) ?? ''
     if (el.type === 'text' && !text.trim()) {
       // An empty text box disappears, like in any drawing app.
@@ -144,7 +196,7 @@ export function mountTextEditor(board: HTMLElement, scene: Scene): TextEditor {
     tx.commit()
   }
 
-  const start = (id: string, created?: Transaction): boolean => {
+  const start = (id: string, created?: Transaction, cell?: Cell): boolean => {
     commit()
     const doc = documentStore.get().doc
     const el = doc?.board.elements[id]
@@ -156,22 +208,37 @@ export function mountTextEditor(board: HTMLElement, scene: Scene): TextEditor {
       return true
     }
     if (doc.readOnly || el.locked) return false
-    const field = fieldOf(el)
-    if (!field) return false
+    if (el.type === 'table') {
+      cell ??= { row: sortedIds(el.rows)[0], col: sortedIds(el.cols)[0] }
+      if (!el.rows[cell.row] || !el.cols[cell.col]) return false
+    }
+    const field: Field | null = el.type === 'table' ? 'cell' : fieldOf(el)
+    if (!field) {
+      created?.commit()
+      return false
+    }
     selection.set([id])
     const box = document.createElement('div')
     box.className = `board-text-editor board-text-editor--${el.type}`
     box.contentEditable = 'plaintext-only'
     if (box.contentEditable !== 'plaintext-only') box.contentEditable = 'true'
     box.spellcheck = false
-    box.innerText = (el as Record<string, unknown>)[field] as string ?? ''
-    place(el, box)
+    box.innerText = el.type === 'table' && cell ? (el.rows[cell.row].cells[cell.col] ?? '') : (((el as Record<string, unknown>)[field] as string) ?? '')
+    place(el, box, cell)
     board.append(box)
     scene.setEditing(id)
     const multiline = field === 'text'
     const onKey = (e: KeyboardEvent) => {
       if (e.isComposing) return
       e.stopPropagation()
+      // Tab walks through a table's cells.
+      if (e.key === 'Tab' && el.type === 'table' && cell) {
+        e.preventDefault()
+        const next = stepCell(el, cell, e.shiftKey ? -1 : 1)
+        commit()
+        if (next) start(id, undefined, next)
+        return
+      }
       // Saving from inside the editor keeps what was typed.
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
         e.preventDefault()
@@ -186,7 +253,7 @@ export function mountTextEditor(board: HTMLElement, scene: Scene): TextEditor {
     }
     const reposition = () => {
       const live = documentStore.get().doc?.board.elements[id]
-      if (live) place(live, box)
+      if (live) place(live, box, cell)
     }
     const offCamera = camera.subscribe(reposition)
     box.addEventListener('keydown', onKey)
@@ -196,6 +263,7 @@ export function mountTextEditor(board: HTMLElement, scene: Scene): TextEditor {
       id,
       box,
       field,
+      cell,
       created,
       dispose: () => {
         offCamera()

@@ -5,7 +5,9 @@ import { documentStore } from '../model/document'
 import { editor, newId, type Transaction } from '../model/editor'
 import { tools, type ToolId } from '../model/tools'
 import { view } from '../ui/view-settings'
+import { askHtml, askLink } from './dialogs'
 import { hitTest } from './hit'
+import { connectable } from './overlay'
 import { normalizeOrder, pageOrder, reparent, snap } from './ops'
 import { canEdit, toWorld } from './select-tool'
 import { selection } from './selection'
@@ -14,7 +16,37 @@ import { selection } from './selection'
 // sets its size. Afterwards the tool returns to Select, except the pen, which
 // keeps drawing until another tool is picked.
 
-const CREATES: Partial<Record<ToolId, true>> = { toolNote: true, toolShape: true, toolText: true, toolSection: true, toolPen: true, toolArrow: true }
+const CREATES: Partial<Record<ToolId, true>> = {
+  toolNote: true,
+  toolShape: true,
+  toolText: true,
+  toolSection: true,
+  toolPen: true,
+  toolArrow: true,
+  toolSticker: true,
+  toolLink: true,
+  toolEmbed: true,
+  toolTable: true,
+}
+// Tools that place a ready-made element where the pointer goes down; dragging does not size them.
+const PLACES: Partial<Record<ToolId, true>> = { toolSticker: true, toolLink: true, toolEmbed: true, toolTable: true }
+
+export const STICKERS = ['👍', '❤️', '😀', '🎉', '🔥', '⭐', '✅', '❌', '❓', '💡', '👀', '🙏']
+
+// The emoji the Sticker tool puts down next.
+let sticker = STICKERS[0]
+const stickerListeners = new Set<() => void>()
+export const stickerChoice = {
+  get: () => sticker,
+  set(emoji: string) {
+    sticker = emoji
+    for (const fn of stickerListeners) fn()
+  },
+  subscribe(fn: () => void): () => void {
+    stickerListeners.add(fn)
+    return () => stickerListeners.delete(fn)
+  },
+}
 
 const now = () => new Date().toISOString()
 
@@ -24,7 +56,11 @@ function gridded(p: Point, free: boolean): Point {
 }
 
 // editText takes over the open transaction and returns true, or returns false and leaves it to the caller.
-export type CreateHooks = { editText(id: string, tx: Transaction): boolean; setTarget(id: string | null): void }
+export type CreateHooks = {
+  editText(id: string, tx: Transaction): boolean
+  setTarget(id: string | null): void
+  measure(id: string): { w: number; h: number } | null
+}
 export type CreateTools = { beginArrow(fromId: string, e: PointerEvent): void }
 
 export function installCreateTools(board: HTMLElement, hooks: CreateHooks): CreateTools {
@@ -68,7 +104,7 @@ export function installCreateTools(board: HTMLElement, hooks: CreateHooks): Crea
     const p = toWorld(e.clientX, e.clientY)
     const z = camera.get().z
     if (Math.hypot(p.x - drag.start.x, p.y - drag.start.y) * z > 3) drag.moved = true
-    if (!drag.moved) return
+    if (!drag.moved || PLACES[drag.tool]) return
 
     if (drag.tool === 'toolPen') {
       const pts = drag.points!
@@ -116,14 +152,14 @@ export function installCreateTools(board: HTMLElement, hooks: CreateHooks): Crea
       return
     }
 
-    // Box tools: the drag sets the rectangle.
-    const a = gridded(drag.start, e.altKey)
-    const b = gridded(p, e.altKey)
+    // Box tools: the drag sets the rectangle, freely; Shift makes it square.
+    const a = drag.start
+    const b = p
     let x = Math.min(a.x, b.x)
     let y = Math.min(a.y, b.y)
     let w = Math.max(24, Math.abs(b.x - a.x))
     let h = Math.max(24, Math.abs(b.y - a.y))
-    if (drag.tool === 'toolNote' && !e.shiftKey) {
+    if (e.shiftKey && drag.tool !== 'toolText') {
       w = h = Math.max(w, h)
       x = b.x < a.x ? a.x - w : a.x
       y = b.y < a.y ? a.y - h : a.y
@@ -143,6 +179,11 @@ export function installCreateTools(board: HTMLElement, hooks: CreateHooks): Crea
     const { doc, pageId } = documentStore.get()
     if (!doc || !pageId || cancel) {
       current.tx.cancel()
+      return
+    }
+    if (PLACES[current.tool]) {
+      current.tx.cancel()
+      place(current.tool, current.start)
       return
     }
     if (!current.moved && current.tool !== 'toolPen' && current.tool !== 'toolArrow') {
@@ -187,12 +228,93 @@ export function installCreateTools(board: HTMLElement, hooks: CreateHooks): Crea
     if (e.key === 'Escape' && drag) finish(true)
   })
 
+  function place(tool: ToolId, p: Point): void {
+    const { doc, pageId } = documentStore.get()
+    if (!doc || !pageId) return
+    if (tool === 'toolSticker') {
+      // A sticker dropped on an element is a vote on it and travels with it. The tool stays on for more votes.
+      const z = camera.get().z
+      const targets = pageOrder(doc.board, pageId).filter((id) => doc.board.elements[id] && connectable(doc.board.elements[id]))
+      const on = hitTest(doc.board, targets, p, 4 / z, true)
+      const el: Element = { id: newId(doc.board, 'sk'), type: 'sticker', x: p.x - 14, y: p.y - 14, w: 28, h: 28, emoji: stickerChoice.get(), ...(on ? { on } : {}), createdAt: now(), updatedAt: now() }
+      editor.transact('Add sticker', (tx) => {
+        tx.add(pageId, el)
+        const parent = on ? doc.board.elements[on].parent : undefined
+        if (on) {
+          if (parent) tx.set(el.id, { parent })
+        } else reparent(tx, [el.id], pageId)
+      })
+      return
+    }
+    tools.set('toolSelect')
+    if (tool === 'toolTable') {
+      const tx = editor.begin('Create')
+      const id = newId(doc.board, 'tbl')
+      const cols = { 'c-1': { at: 0, w: 160 }, 'c-2': { at: 1, w: 160 }, 'c-3': { at: 2, w: 160 } }
+      const rows = { 'r-1': { at: 0, cells: {} }, 'r-2': { at: 1, cells: {} }, 'r-3': { at: 2, cells: {} } }
+      const at = gridded({ x: p.x - 240, y: p.y - 54 }, false)
+      tx.add(pageId, { id, type: 'table', x: at.x, y: at.y, w: 480, h: 108, cols, rows, createdAt: now(), updatedAt: now() })
+      const size = hooks.measure(id)
+      if (size) tx.set(id, { h: size.h })
+      reparent(tx, [id], pageId)
+      if (!hooks.editText(id, tx)) {
+        tx.commit()
+        selection.set([id])
+      }
+      return
+    }
+    // Links and embeds ask for their content first; the board may change meanwhile.
+    void (async () => {
+      const made = tool === 'toolLink' ? await linkElement(p) : await htmlElement(p)
+      const now = documentStore.get()
+      if (!made || now.doc !== doc || now.pageId !== pageId || !canEdit()) return
+      editor.transact('Create', (tx) => {
+        tx.add(pageId, made)
+        reparent(tx, [made.id], pageId)
+      })
+      selection.set([made.id])
+    })()
+  }
+
+  async function linkElement(p: Point): Promise<Element | null> {
+    const input = await askLink()
+    const doc = documentStore.get().doc
+    if (!input || !doc) return null
+    const at = gridded({ x: p.x - 144, y: p.y - 36 }, false)
+    return { id: newId(doc.board, 'l'), type: 'link', x: at.x, y: at.y, w: 288, h: 72, title: input.title || linkTitle(input.href), href: input.href, createdAt: now(), updatedAt: now() }
+  }
+
+  async function htmlElement(p: Point): Promise<Element | null> {
+    const html = await askHtml()
+    const doc = documentStore.get().doc
+    if (html === null || !doc) return null
+    const at = gridded({ x: p.x - 240, y: p.y - 160 }, false)
+    return { id: newId(doc.board, 'h'), type: 'html', x: at.x, y: at.y, w: 480, h: 320, html, createdAt: now(), updatedAt: now() }
+  }
+
   return {
     beginArrow(fromId, e) {
       if (!canEdit() || !documentStore.get().pageId) return
       board.setPointerCapture(e.pointerId)
       drag = { tool: 'toolArrow', start: toWorld(e.clientX, e.clientY), tx: editor.begin('Create'), id: null, moved: false, from: fromId }
     },
+  }
+}
+
+// A link's default title: the element it points to, or the site's name.
+export function linkTitle(href: string): string {
+  const board = documentStore.get().doc?.board
+  if (href.startsWith('#')) {
+    const target = board?.elements[href.slice(1)] as Record<string, unknown> | undefined
+    const page = board?.pages.find((pg) => pg.id === href.slice(1))
+    const text = (target?.title ?? target?.text ?? page?.title) as string | undefined
+    return text?.split('\n')[0].replace(/[#*_`]/g, '').trim().slice(0, 80) || href
+  }
+  if (href.startsWith('mailto:')) return href.slice(7)
+  try {
+    return new URL(href).hostname.replace(/^www\./, '')
+  } catch {
+    return href
   }
 }
 

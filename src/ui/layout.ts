@@ -8,9 +8,13 @@ import { createSearch } from './search'
 import { createToolbar } from './toolbar'
 import { view } from './view-settings'
 
-type DockPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-center' | 'bottom-right'
+type DockPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-center' | 'bottom-right' | 'context'
 
-export type LayoutHooks = { onSearchMatches(ids: Set<string>): void }
+export type LayoutHooks = {
+  onSearchMatches(ids: Set<string>): void
+  // The properties bar for the selection; it reports when it has something to show.
+  createProperties(onVisible: (visible: boolean) => void): HTMLElement
+}
 
 // Layout boxes are called panels so they are never confused with card elements on the board.
 export function mountLayout(root: HTMLElement, hooks: LayoutHooks): void {
@@ -42,6 +46,11 @@ export function mountLayout(root: HTMLElement, hooks: LayoutHooks): void {
   const toolbar = createPanel('ui-panel--bar', createToolbar())
   bottomCenter.append(toolbar, createPanel('ui-panel--bar ui-panel--search', createSearch(hooks.onSearchMatches)))
 
+  // Shown only while there is something to style, so it stays lit instead of fading.
+  const context = createDock('context')
+  context.hidden = true
+  context.append(createPanel('ui-panel--bar ui-panel--props', hooks.createProperties((visible) => (context.hidden = !visible))))
+
   const bottomRight = createDock('bottom-right', { fade: true })
   bottomRight.append(createPanel('ui-panel--column', createNavbar()))
 
@@ -52,7 +61,7 @@ export function mountLayout(root: HTMLElement, hooks: LayoutHooks): void {
   view.subscribe(syncView)
   syncView()
 
-  ui.append(createEmptyState(), topLeft, topRight, bottomLeft, bottomCenter, bottomRight)
+  ui.append(createEmptyState(), topLeft, topRight, bottomLeft, bottomCenter, context, bottomRight)
   root.append(ui)
 }
 

@@ -431,3 +431,122 @@
 .ui-search.is-open .ui-search-input:not(:placeholder-shown) + .ui-search-clear {
   visibility: visible;
 }
+
+/* Properties bar: above the toolbar, while something is selected. */
+.ui-dock--context {
+  bottom: calc(var(--ui-gap) + var(--ui-bar) + 10px);
+  left: 50%;
+  translate: -50% 0;
+}
+
+.ui-props {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ui-props .ui-divider {
+  margin: 0 2px;
+}
+
+.ui-props-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ui-swatch {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0 3px;
+  padding: 0;
+  background: var(--swatch);
+  border: 1px solid var(--ui-line-strong);
+  border-radius: 50%;
+  cursor: default;
+}
+
+.ui-swatch:hover {
+  scale: 1.12;
+}
+
+.ui-swatch[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px var(--ui-surface),
+    0 0 0 3.5px var(--ui-ink);
+}
+
+.ui-swatch:focus-visible {
+  outline: 2px solid var(--ui-ink);
+  outline-offset: 3px;
+}
+
+.ui-props-text {
+  width: auto;
+  min-width: var(--ui-control);
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ui-props-emoji {
+  font-size: 17px;
+  font-weight: 400;
+}
+
+.ui-props-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  padding: 0 6px 0 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.ui-props-menu-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ui-props-width::before {
+  content: '';
+  display: block;
+  width: 16px;
+  height: var(--line);
+  background: currentColor;
+  border-radius: 2px;
+}
+
+.ui-props-popover {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  height: auto;
+  min-width: 168px;
+  padding: 4px;
+}
+
+.ui-props-item {
+  height: 30px;
+  padding: 0 10px;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 8px;
+}
+
+.ui-props-item:hover {
+  background: var(--ui-hover);
+}
+
+.ui-props-item[aria-pressed='true'] {
+  font-weight: 600;
+}

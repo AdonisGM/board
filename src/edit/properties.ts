@@ -1,0 +1,364 @@
+import {
+  AlignCenter,
+  AlignLeft,
+  AlignRight,
+  ArrowLeft,
+  ArrowRight,
+  BetweenHorizontalEnd,
+  BetweenVerticalEnd,
+  ChevronDown,
+  CodeXml,
+  CornerDownRight,
+  createElement,
+  Ellipsis,
+  Link,
+  Lock,
+  LockOpen,
+  Minus,
+  Spline,
+  type IconNode,
+} from 'lucide'
+import { FILL_COLORS, INK_COLORS } from '../format/colors'
+import { SHAPE_KINDS } from '../format/schema'
+import type { Element } from '../format/types'
+import { documentStore } from '../model/document'
+import { editor } from '../model/editor'
+import { tools } from '../model/tools'
+import { runCommand } from '../ui/commands'
+import { t } from '../ui/i18n'
+import { createDivider } from '../ui/widgets'
+import { STICKERS, linkTitle, stickerChoice } from './create-tool'
+import { askHtml, askLink } from './dialogs'
+import { selection } from './selection'
+
+// The properties bar: the style controls for what is selected, plus the emoji
+// choice while the Sticker tool is on. It sits above the toolbar.
+
+type Measure = (id: string) => { w: number; h: number } | null
+
+const SIZES = ['small', 'body', 'large', 'title'] as const
+const SIZE_LABELS: Record<(typeof SIZES)[number], string> = { small: 'S', body: 'M', large: 'L', title: 'XL' }
+// Stored width, and how thick its button draws the line.
+const WIDTHS = [
+  ['thin', 2, 1.5],
+  ['medium', 3, 3],
+  ['thick', 6, 5],
+] as const
+
+const hasFill = (el: Element) => el.type === 'shape' || el.type === 'container'
+const hasInk = (el: Element) => el.type === 'text' || el.type === 'arrow' || el.type === 'stroke'
+const hasText = (el: Element) => el.type === 'shape' || el.type === 'text' || el.type === 'table'
+const hasKind = (el: Element) => el.type === 'shape' && el.kind !== 'note'
+const hasWidth = (el: Element) => el.type === 'arrow' || el.type === 'stroke'
+
+const now = () => new Date().toISOString()
+
+function button(label: string, content: IconNode | string, pressed?: boolean): HTMLButtonElement {
+  const b = document.createElement('button')
+  b.type = 'button'
+  b.className = typeof content === 'string' ? 'ui-icon-btn ui-props-text' : 'ui-icon-btn'
+  b.setAttribute('aria-label', label)
+  b.dataset.tip = label
+  if (typeof content === 'string') b.textContent = content
+  else b.append(createElement(content, { 'aria-hidden': 'true' }))
+  if (pressed !== undefined) b.setAttribute('aria-pressed', String(pressed))
+  return b
+}
+
+function swatch(label: string, cssVar: string, pressed: boolean): HTMLButtonElement {
+  const b = document.createElement('button')
+  b.type = 'button'
+  b.className = 'ui-swatch'
+  b.style.setProperty('--swatch', `var(${cssVar})`)
+  b.setAttribute('aria-label', label)
+  b.dataset.tip = label
+  b.setAttribute('aria-pressed', String(pressed))
+  return b
+}
+
+// The one value all the given elements share, or undefined when they differ.
+function shared<T>(els: Element[], read: (el: Element) => T): T | undefined {
+  const values = new Set(els.map(read))
+  return values.size === 1 ? [...values][0] : undefined
+}
+
+export function createPropertiesBar(measure: Measure, onVisible: (visible: boolean) => void): HTMLElement {
+  const root = document.createElement('div')
+  root.className = 'ui-props'
+  let signature = ''
+  let frame = 0
+  let menu: HTMLElement | null = null
+
+  const closeMenu = () => {
+    menu?.remove()
+    menu = null
+  }
+
+  const selected = (): Element[] => {
+    const board = documentStore.get().doc?.board
+    return board ? selection.ids().flatMap((id) => board.elements[id] ?? []) : []
+  }
+
+  // Applies a change to every selected element it fits; text that changes size is measured again.
+  const apply = (label: string, patch: (el: Element) => Record<string, unknown> | null) => {
+    const els = selected().filter((el) => !el.locked)
+    if (!els.length) return
+    const tx = editor.begin(label)
+    for (const el of els) {
+      const p = patch(el)
+      if (p) tx.set(el.id, { ...p, updatedAt: now() })
+    }
+    for (const el of els) {
+      if (el.type !== 'text' && el.type !== 'table') continue
+      const size = measure(el.id)
+      if (size) tx.set(el.id, el.type === 'text' && !el.wrap ? size : { h: size.h })
+    }
+    tx.commit()
+  }
+
+  const group = (...children: HTMLElement[]) => {
+    const g = document.createElement('div')
+    g.className = 'ui-props-group'
+    g.append(...children)
+    return g
+  }
+
+  const render = () => {
+    frame = 0
+    const doc = documentStore.get().doc
+    const els = selected()
+    const stickerTool = tools.get() === 'toolSticker'
+    const editable = !!doc && !doc.readOnly
+    const sig = JSON.stringify([editable, stickerTool, stickerChoice.get(), els])
+    if (sig === signature) return
+    signature = sig
+    closeMenu()
+    root.replaceChildren()
+    const parts: HTMLElement[] = []
+
+    if (editable && stickerTool) {
+      parts.push(
+        group(
+          ...STICKERS.map((emoji) => {
+            const b = button(t.props.sticker, emoji, emoji === stickerChoice.get())
+            b.classList.add('ui-props-emoji')
+            b.addEventListener('click', () => stickerChoice.set(emoji))
+            return b
+          }),
+        ),
+      )
+    } else if (editable && els.length) {
+      const locked = els.every((el) => el.locked)
+      if (!locked) parts.push(...controls(els))
+      const lock = button(locked ? t.props.unlock : t.props.lock, locked ? Lock : LockOpen, locked)
+      lock.addEventListener('click', () => runCommand('lock'))
+      parts.push(group(lock))
+    }
+
+    parts.forEach((part, i) => {
+      if (i) root.append(createDivider())
+      root.append(part)
+    })
+    onVisible(parts.length > 0)
+  }
+
+  const controls = (els: Element[]): HTMLElement[] => {
+    const parts: HTMLElement[] = []
+
+    const fills = els.filter(hasFill)
+    if (fills.length) {
+      const current = shared(fills, (el) => ('color' in el ? el.color : undefined) ?? (el.type === 'container' ? undefined : 'yellow'))
+      parts.push(
+        group(
+          ...FILL_COLORS.map((name) => {
+            const b = swatch(t.props.colors[name] ?? name, `--fill-${name}`, current === name)
+            b.addEventListener('click', () => apply('Colour', (el) => (hasFill(el) ? { color: name } : null)))
+            return b
+          }),
+        ),
+      )
+    }
+
+    const inks = els.filter(hasInk)
+    if (inks.length) {
+      const current = shared(inks, (el) => ('color' in el ? el.color : undefined) ?? 'ink')
+      parts.push(
+        group(
+          ...INK_COLORS.map((name) => {
+            const b = swatch(t.props.colors[name] ?? name, `--ink-${name}`, current === name)
+            b.classList.add('ui-swatch--ink')
+            b.addEventListener('click', () => apply('Colour', (el) => (hasInk(el) ? { color: name === 'ink' ? undefined : name } : null)))
+            return b
+          }),
+        ),
+      )
+    }
+
+    const shapes = els.filter(hasKind)
+    if (shapes.length) {
+      const current = shared(shapes, (el) => (el.type === 'shape' ? el.kind : undefined))
+      const b = button(t.props.kind, ChevronDown)
+      b.classList.add('ui-props-menu-btn')
+      b.prepend(document.createTextNode(current ? (t.props.kinds[current] ?? current) : '—'))
+      b.addEventListener('click', (e) => {
+        e.stopPropagation()
+        if (menu) return closeMenu()
+        menu = document.createElement('div')
+        menu.className = 'ui-panel ui-props-popover'
+        for (const kind of SHAPE_KINDS) {
+          if (kind === 'note') continue
+          const item = document.createElement('button')
+          item.type = 'button'
+          item.className = 'ui-props-item'
+          item.textContent = t.props.kinds[kind] ?? kind
+          item.setAttribute('aria-pressed', String(kind === current))
+          item.addEventListener('click', () => {
+            closeMenu()
+            apply('Shape', (el) => (hasKind(el) ? { kind } : null))
+          })
+          menu.append(item)
+        }
+        b.parentElement!.append(menu)
+      })
+      parts.push(group(b))
+    }
+
+    const texts = els.filter(hasText)
+    if (texts.length) {
+      const size = shared(texts, (el) => ('size' in el ? el.size : undefined) ?? 'body')
+      const align = shared(texts, (el) => ('textAlign' in el ? el.textAlign : undefined) ?? (el.type === 'shape' && el.kind !== 'note' ? 'center' : 'left'))
+      parts.push(
+        group(
+          ...SIZES.map((s) => {
+            const b = button(t.props.sizes[s], SIZE_LABELS[s], size === s)
+            b.addEventListener('click', () => apply('Text size', (el) => (hasText(el) ? { size: s === 'body' ? undefined : s } : null)))
+            return b
+          }),
+        ),
+        group(
+          ...(
+            [
+              ['left', AlignLeft],
+              ['center', AlignCenter],
+              ['right', AlignRight],
+            ] as const
+          ).map(([a, icon]) => {
+            const b = button(t.props.align[a], icon, align === a)
+            b.addEventListener('click', () => apply('Align', (el) => (hasText(el) ? { textAlign: a } : null)))
+            return b
+          }),
+        ),
+      )
+    }
+
+    const arrows = els.filter((el) => el.type === 'arrow')
+    if (arrows.length) {
+      const route = shared(arrows, (el) => (el.type === 'arrow' ? (el.route ?? 'elbow') : undefined))
+      const heads = (el: Element) => (el.type === 'arrow' ? (el.heads ?? ['none', 'arrow']) : (['none', 'arrow'] as const))
+      const start = shared(arrows, (el) => heads(el)[0] !== 'none')
+      const end = shared(arrows, (el) => heads(el)[1] !== 'none')
+      const dash = shared(arrows, (el) => (el.type === 'arrow' ? !!el.dash : false))
+      const routes = (
+        [
+          ['straight', Minus],
+          ['elbow', CornerDownRight],
+          ['curve', Spline],
+        ] as const
+      ).map(([r, icon]) => {
+        const b = button(t.props.route[r], icon, route === r)
+        // A new route starts clean; bends drawn for the old one would not fit.
+        b.addEventListener('click', () => apply('Arrow', (el) => (el.type === 'arrow' ? { route: r === 'elbow' ? undefined : r, bends: undefined } : null)))
+        return b
+      })
+      const toggleHead = (index: 0 | 1, on: boolean | undefined) => () =>
+        apply('Arrow', (el) => {
+          if (el.type !== 'arrow') return null
+          const next = [...heads(el)] as ['none' | 'arrow' | 'circle', 'none' | 'arrow' | 'circle']
+          next[index] = on ? 'none' : 'arrow'
+          return { heads: next[0] === 'none' && next[1] === 'arrow' ? undefined : next }
+        })
+      const startBtn = button(t.props.startHead, ArrowLeft, !!start)
+      startBtn.addEventListener('click', toggleHead(0, start))
+      const endBtn = button(t.props.endHead, ArrowRight, !!end)
+      endBtn.addEventListener('click', toggleHead(1, end))
+      const dashBtn = button(t.props.dash, Ellipsis, !!dash)
+      dashBtn.addEventListener('click', () => apply('Arrow', (el) => (el.type === 'arrow' ? { dash: dash ? undefined : true } : null)))
+      parts.push(group(...routes), group(startBtn, endBtn, dashBtn))
+    }
+
+    const lines = els.filter(hasWidth)
+    if (lines.length) {
+      const width = shared(lines, (el) => ('width' in el ? el.width : undefined) ?? (el.type === 'arrow' ? 2 : 3))
+      parts.push(
+        group(
+          ...WIDTHS.map(([name, value, drawn]) => {
+            const b = button(t.props.widths[name], '', width === value)
+            b.classList.add('ui-props-width')
+            b.style.setProperty('--line', `${drawn}px`)
+            b.addEventListener('click', () => apply('Line width', (el) => (hasWidth(el) ? { width: value } : null)))
+            return b
+          }),
+        ),
+      )
+    }
+
+    const single = els.length === 1 ? els[0] : null
+    if (single?.type === 'table') {
+      const addRow = button(t.props.addRow, BetweenHorizontalEnd)
+      addRow.addEventListener('click', () =>
+        apply('Add row', (el) => {
+          if (el.type !== 'table') return null
+          const id = freshKey(el.rows, 'r')
+          const at = Math.max(-1, ...Object.values(el.rows).map((r) => r.at)) + 1
+          return { rows: { ...el.rows, [id]: { at, cells: {} } } }
+        }),
+      )
+      const addCol = button(t.props.addColumn, BetweenVerticalEnd)
+      addCol.addEventListener('click', () =>
+        apply('Add column', (el) => {
+          if (el.type !== 'table') return null
+          const id = freshKey(el.cols, 'c')
+          const at = Math.max(-1, ...Object.values(el.cols).map((c) => c.at)) + 1
+          const cols = { ...el.cols, [id]: { at, w: 120 } }
+          return { cols, w: Object.values(cols).reduce((sum, c) => sum + c.w, 0) }
+        }),
+      )
+      parts.push(group(addRow, addCol))
+    }
+    if (single?.type === 'html') {
+      const b = button(t.props.editHtml, CodeXml)
+      b.addEventListener('click', async () => {
+        const html = await askHtml(single.html)
+        if (html !== null && html !== single.html) apply('Edit HTML', (el) => (el.id === single.id ? { html } : null))
+      })
+      parts.push(group(b))
+    }
+    if (single?.type === 'link') {
+      const b = button(t.props.editLink, Link)
+      b.addEventListener('click', async () => {
+        const input = await askLink({ href: single.href, title: single.title })
+        if (input) apply('Edit link', (el) => (el.id === single.id ? { href: input.href, title: input.title || linkTitle(input.href) } : null))
+      })
+      parts.push(group(b))
+    }
+    return parts
+  }
+
+  const schedule = () => {
+    if (!frame) frame = requestAnimationFrame(render)
+  }
+  selection.subscribe(schedule)
+  editor.subscribe(schedule)
+  documentStore.subscribe(schedule)
+  tools.subscribe(schedule)
+  stickerChoice.subscribe(schedule)
+  document.addEventListener('pointerdown', (e) => {
+    if (menu && !menu.contains(e.target as Node)) closeMenu()
+  })
+  render()
+  return root
+}
+
+function freshKey(map: Record<string, unknown>, prefix: string): string {
+  for (let n = Object.keys(map).length + 1; ; n++) if (!map[`${prefix}-${n}`]) return `${prefix}-${n}`
+}

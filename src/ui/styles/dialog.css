@@ -436,3 +436,51 @@
   background: var(--ui-ink);
   opacity: 0.9;
 }
+
+/* Forms in dialogs. */
+.ui-form .ui-dialog-title {
+  margin-bottom: 14px;
+}
+
+.ui-form--wide {
+  width: min(560px, calc(100vw - 32px));
+}
+
+.ui-field {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ui-ink);
+  background: var(--ui-hover);
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+  outline: none;
+}
+
+.ui-field:focus {
+  border-color: var(--ui-line-strong);
+}
+
+.ui-field::placeholder {
+  color: var(--ui-ink-muted);
+}
+
+.ui-field--code {
+  min-height: 220px;
+  font-family: 'JetBrains Mono Variable', ui-monospace, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre;
+  resize: vertical;
+  tab-size: 2;
+}
+
+.ui-form-error {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--ink-terracotta);
+}

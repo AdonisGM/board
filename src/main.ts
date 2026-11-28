@@ -18,6 +18,7 @@ import { installCreateTools } from './edit/create-tool'
 import { mountOverlay } from './edit/overlay'
 import { installSelectTool } from './edit/select-tool'
 import { pickImages, setMeasure } from './edit/insert'
+import { createPropertiesBar } from './edit/properties'
 import { mountTextEditor } from './edit/text-editor'
 import { editor } from './model/editor'
 import { mountScene } from './render/scene'
@@ -77,11 +78,15 @@ setFlash(scene.flash)
 const overlay = mountOverlay(viewport.board)
 const textEditor = mountTextEditor(viewport.board, scene)
 installSelectTool(viewport.board, overlay, {
-  editText: (id) => textEditor.start(id),
+  editText: (id, cell) => textEditor.start(id, undefined, cell),
   measure: scene.measure,
   beginArrow: (id, e) => createTools.beginArrow(id, e),
 })
-const createTools = installCreateTools(viewport.board, { editText: (id, tx) => textEditor.start(id, tx), setTarget: overlay.setTarget })
+const createTools = installCreateTools(viewport.board, {
+  editText: (id, tx) => textEditor.start(id, tx),
+  setTarget: overlay.setTarget,
+  measure: scene.measure,
+})
 registerEditCommands(textEditor)
 setMeasure(scene.measure)
 // The Image tool asks for files straight away; the click or key that chose it allows the picker.
@@ -107,7 +112,10 @@ editor.subscribe((change) => {
   if (change.content) markDirty()
 })
 installLinks(viewport.world)
-mountLayout(document.body, { onSearchMatches: scene.setMatches })
+mountLayout(document.body, {
+  onSearchMatches: scene.setMatches,
+  createProperties: (onVisible) => createPropertiesBar(scene.measure, onVisible),
+})
 installDrop(document.body)
 documentStore.subscribe(() => {
   const title = documentStore.get().doc?.board.meta.title
