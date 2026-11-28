@@ -472,6 +472,17 @@ def arrow_points(arrow, valid):
     return out
 
 
+def point_along(points, t):
+    lengths = [math.hypot(q[0] - p[0], q[1] - p[1]) for p, q in zip(points, points[1:])]
+    remaining = sum(lengths) * t
+    for (p, q), length in zip(zip(points, points[1:]), lengths):
+        if remaining <= length:
+            k = remaining / length if length else 0
+            return (p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k)
+        remaining -= length
+    return points[-1]
+
+
 def segment_hits(p, q, r, inset=2):
     # Liang-Barsky clipping against the box shrunk by `inset`, so touching an edge does not count.
     x0, y0, x1, y1 = r[0] + inset, r[1] + inset, r[0] + r[2] - inset, r[1] + r[3] - inset
@@ -534,17 +545,30 @@ def lint(valid, page_of, warn):
             points = arrow_points(el, valid)
             if points:
                 ends = {e for e in (el["from"], el["to"]) if isinstance(e, str)}
+                around = set(ends)
+                for e in ends:
+                    around |= ancestors(valid[e], valid) if e in valid else set()
+                same_page = [o for o in valid.values() if o["type"] in solid and page_of.get(o["id"]) == page_of.get(id_)]
+                # Boxes block an arrow; for a section only its title band does, unless the arrow starts or ends inside it.
                 blockers = [
-                    o for o in valid.values()
-                    if o["type"] in solid and o["type"] != "container" and o["id"] not in ends and page_of.get(o["id"]) == page_of.get(id_)
+                    (o["id"], (o["x"], o["y"], o["w"], o["h"]) if o["type"] != "container" else (o["x"], o["y"] - SECTION_TITLE_BAND, o["w"], SECTION_TITLE_BAND))
+                    for o in same_page
+                    if o["id"] not in around
                 ]
                 hit = []
                 for p, q in zip(points, points[1:]):
-                    for o in blockers:
-                        if o["id"] not in hit and segment_hits(p, q, (o["x"], o["y"], o["w"], o["h"])):
-                            hit.append(o["id"])
+                    for oid, r in blockers:
+                        if oid not in hit and segment_hits(p, q, r):
+                            hit.append(oid)
                 if hit:
                     warn(path, "runs through %s; pick sides that face each other or add bends to go around" % ", ".join(hit))
+                if el.get("label"):
+                    mx, my = point_along(points, 0.5)
+                    lw, lh = len(el["label"]) * 13 * 0.5 + 12, 20
+                    label = (mx - lw / 2, my - lh / 2, lw, lh)
+                    under = [o["id"] for o in same_page if o["type"] != "container" and o["id"] not in ends and overlap(label, box(o))]
+                    if under:
+                        warn(path, "label sits on top of %s; move the arrow, shorten the label or add a bend so the middle of the route is clear" % ", ".join(under))
 
         if el["type"] in solid and (el["x"] % 12 or el["y"] % 12):
             warn(path, "is off the 24-unit grid (x=%s, y=%s); snapping to multiples of 24 keeps layouts tidy" % (el["x"], el["y"]))

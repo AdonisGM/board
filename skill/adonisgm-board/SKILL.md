@@ -13,7 +13,7 @@ The user opens the result in Board with **File › Open** (⌘O) or by dropping 
 
 1. **Work out the content before the layout.** List the items, how they group, and what connects to what. Pick a structure that fits: a left-to-right flow, columns (retro, kanban), a grid of notes, a tree (mind map, org chart), or a top-to-bottom process.
 2. **Write a Python script with `scripts/boardkit.py`** rather than typing JSON by hand. Compute coordinates in loops from a few constants (column width, row height, gap), so spacing is consistent and nothing overlaps. Every helper returns the element id, which you pass to arrows and as `parent`. Set `sys.dont_write_bytecode = True` before importing it, so Python does not write a `__pycache__` folder into the skill.
-3. **Save and validate.** `Board.save()` writes the file and prints the same report as `python3 scripts/validate.py file.board`. Fix every error. Fix warnings too unless you meant it (an overlap you intended, say): they flag overlapping boxes, text that will not fit, arrows that run through other boxes, and elements sticking out of their section. Re-run until it prints `OK`.
+3. **Save and validate.** `Board.save()` writes the file and runs the validator itself, printing the same report as `python3 scripts/validate.py file.board`, so there is no need to run it again. Fix every error. Fix warnings too unless you meant it (an overlap you intended, say): they flag overlapping boxes, text that will not fit, arrows that run through other boxes, and elements sticking out of their section. Re-run until it prints `OK`.
 4. **Deliver the file** with a short kebab-case name (`login-flow.board`) and tell the user in a sentence or two what is on the board, any assumption you made, and how to open it. When the user gives no title, name the board after its content, in the user's language.
 
 ```python
@@ -22,30 +22,30 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, "<path to this skill>/scripts")
 from boardkit import Board
 
-ideas = {"Went well": ["Deploys were smooth"], "To improve": ["Standups ran long"], "Actions": ["Timebox standups"]}
-colors = {"Went well": "green", "To improve": "pink", "Actions": "blue"}
+roadmap = {"Now": ["Search"], "Next": ["Offline mode", "Comments"], "Later": ["Plugins"]}
+colors = {"Now": "green", "Next": "blue", "Later": "purple"}
 
-b = Board("Sprint 14 retro")
+b = Board("Product roadmap")
 p = b.pages[0]
-p.text("Sprint 14 retro", 0, 0, size="title")
+p.text("Product roadmap", 0, 0, size="title")
 sections = []
-for i, title in enumerate(ideas):
+for i, column in enumerate(roadmap):
     x = i * 264
-    sec = p.section(title, x, 120, 240, 240)
-    for j, idea in enumerate(ideas[title]):
-        p.note(idea, x + 24, 144 + j * 192, color=colors[title], parent=sec)
+    sec = p.section(column, x, 120, 240, 240)   # sized properly by fit_sections below
+    for j, item in enumerate(roadmap[column]):
+        p.note(item, x + 24, 144 + j * 192, color=colors[column], parent=sec)
     sections.append(sec)
 p.fit_sections(sections)          # same top and height for every column
-b.save("sprint-14-retro.board")
+b.save("product-roadmap.board")
 ```
 
-To **edit an uploaded board**, open it with `Board.load(path)`. It keeps every element, id, field and the drawing order exactly as they were, adds what you create (new boxes just below the board's first arrow, new arrows and stickers on top), and updates `meta.updated`. Use `b.find("api gateway")` to get the ids of existing elements by their text (case and accents are ignored). Change only what the user asked for, place new things in free space next to what is there, and deliver the file under its original name.
+To **edit an uploaded board**, open it with `Board.load(path)`. It keeps every element, id, field and the drawing order exactly as they were, adds what you create (new boxes just below the board's first arrow, new arrows and stickers on top), and updates `meta.updated`. Use `b.find("api gateway")` to get the ids of existing elements by their text (case and accents are ignored); call it before adding elements whose text repeats the query. Change only what the user asked for, place new things in free space next to what is there, and deliver the file under its original name.
 
 ```python
 b = Board.load("architecture.board")
 p = b.pages[0]
 gateway = b.find("API Gateway", type="shape")[0]
-risks = p.section("Rủi ro", 1104, 72, 600, 216, color="pink")
+risks = p.section("Rủi ro", 1104, 72, 600, 216)
 ...
 b.save("architecture.board")
 ```
@@ -58,10 +58,10 @@ Positions and sizes are in world units: at 100 % zoom one unit is one pixel. The
 | --- | --- |
 | Sticky note | 168 × 168 (144 × 144 when there are many) |
 | Process step (`rounded`, `rect`) | 192 × 96, or 168 × 72 for short labels |
-| Decision (`diamond`) | 168 × 120 |
-| Database, queue, document, cloud | 168 × 120 |
-| Person | 96 × 120 |
-| Title text | `size: "title"` (48), about 60 tall |
+| Decision (`diamond`) | 192 × 144 |
+| Database, queue, document, cloud | 168 × 144 |
+| Person | 96 × 144 |
+| Title text | `size: "title"` (48), 72 tall |
 | Paragraph text | `size: "body"` with `wrap` 360–480 |
 | Link card | 240 × 72 |
 | Sticker | 28 × 28 to 40 × 40 |
@@ -92,7 +92,7 @@ Every element has `id`, `type`, `x`, `y`, `w`, `h` (arrows omit the box), and ma
 
 Text in shapes, text elements and table cells supports `**bold**`, `*italic*`, `***both***`, `` `code` ``, `[label](url)`, lines starting with `- ` or `1. `, and `\n` for line breaks. Nothing else is interpreted.
 
-**Arrows:** connect them by element id so they follow the boxes. An end on a box attaches at the middle of a side; `auto` picks the side facing the next point (the first bend, or the other end). An `elbow` route leaves that side straight out for 24 units, passes through every point in `bends` in order, and turns only at right angles; `straight` draws straight lines through the bends; `curve` draws a smooth curve. Use `straight` between neighbours on one line, `elbow` for diagrams, `curve` for loose mind-map links. When the validator says an arrow runs through a box, set `fromSide`/`toSide` to sides that face each other or add a bend that goes around (for a loop back, leave from the bottom, run along a free row below, and come up into the target). Keep labels to a word or two.
+**Arrows:** connect them by element id so they follow the boxes. An end on a box attaches at the middle of a side; `auto` picks the side facing the next point (the first bend, or the other end). An `elbow` route leaves that side straight out for 24 units, passes through every point in `bends` in order, and turns only at right angles; `straight` draws straight lines through the bends; `curve` draws a smooth curve. Use `straight` between neighbours on one line, `elbow` for diagrams, `curve` for loose mind-map links. Each bend is a corner the route passes through, so a detour needs one bend per corner: to loop back under a row, leave from the bottom, add a bend below the source and another below the target, then come up into it. `auto` only looks at the next point, so set both sides yourself on loop-backs and on arrows that go backwards. The validator warns when a route or its label crosses another box or a section's title. Keep labels to a word or two; the label sits at the middle of the route.
 
 **Links:** any element's `href`, a link card or a Markdown link can be `https://…`, `mailto:…` or `#element-id`. An `#id` link flies the camera to that element, even on another page, so use link cards to tie pages together.
 
@@ -105,7 +105,7 @@ Use colour tokens, not hex, so the board looks right in both dark and light mode
 - **Fill** (shapes, notes, sections, table cells): `yellow`, `peach`, `pink`, `green`, `blue`, `purple`, `white`, `grey`. Notes default to yellow, other shapes to white, sections to grey.
 - **Ink** (text, outlines, arrows, strokes): `ink` (default), `terracotta`, `blue`, `green`, `purple`.
 
-Give colour a meaning and keep to two or three fills per board, for example one colour per column, per actor, or per status. A column's section and its notes share one colour; leaving sections grey and colouring the notes reads well. When editing, match the colours the board already uses.
+Give colour a meaning and keep to two or three fills per board, for example one colour per column, per actor, or per status. Colour either a section or the notes inside it, not both; grey sections with coloured notes read well. When editing, reuse the colours the board already has, and add a new one only for something different in kind, such as risks on an architecture board.
 
 ## Mistakes to avoid
 

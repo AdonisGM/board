@@ -81,6 +81,7 @@ class Page:
     def text(self, text, x, y, w=None, h=None, size="body", wrap=None, color=None, align=None, parent=None, **extra):
         """A text element. Without wrap each line stays on one line; w and h are estimated if omitted."""
         px = validate.TEXT_SIZES.get(size, 16) if isinstance(size, str) else size
+        # A slightly wider estimate than validate.py's, so an unwrapped line is never cut short.
         width = w or wrap or _up(max(len(validate.plain(l)) for l in text.split("\n")) * px * 0.55)
         lines = validate.estimated_lines(text, px, width) if wrap else len(text.split("\n"))
         height = h or _up(lines * px * 1.4)
@@ -128,15 +129,15 @@ class Page:
         y1 = max(e["y"] + e["h"] for e in kids) + padding
         sec.update(x=x0, y=y0, w=x1 - x0, h=y1 - y0)
 
-    def fit_sections(self, section_ids, padding=24):
-        """Fit several sections, then give them the same top and height (columns, swimlanes)."""
+    def fit_sections(self, section_ids, padding=24, same_height=True):
+        """Fit several sections and align their tops; with same_height they also share one height (columns, swimlanes)."""
         for sid in section_ids:
             self.fit_section(sid, padding)
         secs = [self.board.elements[s] for s in section_ids]
         top = min(s["y"] for s in secs)
         bottom = max(s["y"] + s["h"] for s in secs)
         for s in secs:
-            s.update(y=top, h=bottom - top)
+            s.update(y=top, h=(bottom - top) if same_height else s["h"] + s["y"] - top)
 
 
 class Board:
