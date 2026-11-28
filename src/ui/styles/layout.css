@@ -219,6 +219,28 @@
   white-space: nowrap;
 }
 
+.ui-menu-chevron {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  margin: 0 -4px 0 16px;
+  color: var(--ui-ink-muted);
+}
+
+.ui-menu-chevron svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* The item whose submenu is open stays highlighted while the pointer is in the submenu. */
+.ui-menu-item--sub[aria-expanded='true'] {
+  background: var(--ui-hover);
+}
+
+.ui-submenu {
+  min-width: 200px;
+}
+
 .ui-menu-shortcut {
   margin-left: 28px;
   color: var(--ui-ink-muted);

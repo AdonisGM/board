@@ -471,7 +471,7 @@ function chosen(board: Board, pageId: string, ids?: Set<string>): string[] {
   return order.filter((id) => keep.has(id))
 }
 
-export async function exportSvg(opts: ExportOptions): Promise<{ svg: string; width: number; height: number } | null> {
+export async function exportSvg(opts: ExportOptions): Promise<{ svg: string; width: number; height: number; background: string } | null> {
   const { board, pageId } = opts
   const ids = chosen(board, pageId, opts.ids)
   if (!ids.length) return null
@@ -500,11 +500,18 @@ export async function exportSvg(opts: ExportOptions): Promise<{ svg: string; wid
     background +
     body +
     '</svg>'
-  return { svg, width, height }
+  return { svg, width, height, background: ctx.pal['--bg'] }
 }
 
-// Rasterises the SVG. The image is decoded before drawing so the embedded fonts are in place.
-export async function exportPng(opts: ExportOptions, scale: number): Promise<Blob | null> {
+// The export drawn into a canvas at `scale` pixels per board unit; very large
+// boards are drawn smaller rather than failing, within the browser's canvas
+// limits and `maxPixels`. The SVG is decoded before drawing so its embedded
+// fonts are in place. `background` is the theme's board colour.
+export async function rasterize(
+  opts: ExportOptions,
+  scale: number,
+  maxPixels = 268_000_000,
+): Promise<{ canvas: HTMLCanvasElement; width: number; height: number; background: string } | null> {
   const out = await exportSvg(opts)
   if (!out) return null
   const url = URL.createObjectURL(new Blob([out.svg], { type: 'image/svg+xml' }))
@@ -515,14 +522,17 @@ export async function exportPng(opts: ExportOptions, scale: number): Promise<Blo
     // Fonts inside an SVG image can settle a moment after it decodes.
     await new Promise((r) => setTimeout(r, 60))
     const canvas = document.createElement('canvas')
-    // Browsers cap canvas size; very large boards are drawn at a smaller scale rather than failing.
-    const fit = Math.min(scale, 16384 / out.width, 16384 / out.height, Math.sqrt(268_000_000 / (out.width * out.height)))
+    const fit = Math.min(scale, 16384 / out.width, 16384 / out.height, Math.sqrt(maxPixels / (out.width * out.height)))
     canvas.width = Math.max(1, Math.round(out.width * fit))
     canvas.height = Math.max(1, Math.round(out.height * fit))
-    const g = canvas.getContext('2d')!
-    g.drawImage(img, 0, 0, canvas.width, canvas.height)
-    return await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
+    canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height)
+    return { canvas, width: out.width, height: out.height, background: out.background }
   } finally {
     URL.revokeObjectURL(url)
   }
+}
+
+export async function exportPng(opts: ExportOptions, scale: number): Promise<Blob | null> {
+  const drawn = await rasterize(opts, scale)
+  return drawn ? new Promise((resolve) => drawn.canvas.toBlob(resolve, 'image/png')) : null
 }

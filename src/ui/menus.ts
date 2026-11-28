@@ -1,8 +1,11 @@
-import { getLocale, type CommandId, type MenuId } from './i18n'
+import { getLocale, t, type CommandId, type MenuId, type SubmenuId } from './i18n'
 import { isFullScreen, view } from './view-settings'
 
-// `checked` may be a function, read each time the menu opens.
-export type MenuEntry = { command: CommandId; checked?: boolean | (() => boolean) } | 'separator'
+// `checked` and `label` may be functions, read each time the menu opens; `label`
+// replaces the command's own name where the menu around it already says it.
+export type MenuCommand = { command: CommandId; checked?: boolean | (() => boolean); label?: () => string }
+export type SubmenuEntry = { submenu: SubmenuId; items: (MenuCommand | 'separator')[] }
+export type MenuEntry = MenuCommand | SubmenuEntry | 'separator'
 export type MenuDef = { id: MenuId; items: MenuEntry[] }
 
 // Commands are not wired yet; this is the menu layout only.
@@ -18,9 +21,16 @@ export const MENUS: MenuDef[] = [
       { command: 'rename' },
       'separator',
       { command: 'import' },
-      { command: 'exportPng' },
-      { command: 'exportSvg' },
-      { command: 'exportJsonCanvas' },
+      {
+        submenu: 'export',
+        items: [
+          { command: 'exportPng', label: () => t.exporting.menu.png },
+          { command: 'exportSvg', label: () => t.exporting.menu.svg },
+          { command: 'exportPdf', label: () => t.exporting.menu.pdf },
+          'separator',
+          { command: 'exportJsonCanvas', label: () => t.exporting.menu.canvas },
+        ],
+      },
     ],
   },
   {

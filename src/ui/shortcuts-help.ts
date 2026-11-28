@@ -72,7 +72,9 @@ function groups(): Group[] {
   const menus = MENUS.map((menu) =>
     fromCommands(
       t.menu[menu.id],
-      menu.items.flatMap((entry) => (entry === 'separator' ? [] : [entry.command])),
+      menu.items.flatMap((entry) =>
+        entry === 'separator' ? [] : 'submenu' in entry ? entry.items.flatMap((sub) => (sub === 'separator' ? [] : [sub.command])) : [entry.command],
+      ),
     ),
   )
 

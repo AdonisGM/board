@@ -1,8 +1,13 @@
 import { t } from './i18n'
 import { hasCommand, runCommand, SHORTCUTS } from './commands'
-import { MENUS, type MenuDef } from './menus'
+import { MENUS, type MenuCommand, type MenuDef, type MenuEntry, type SubmenuEntry } from './menus'
 import { formatShortcut } from './shortcut'
 import { createDivider } from './widgets'
+
+const CHEVRON_ICON =
+  '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5l4.5 4.5L6 12.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+
+const isCommand = (entry: MenuEntry): entry is MenuCommand => entry !== 'separator' && 'command' in entry
 
 const CHECK_ICON =
   '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
@@ -41,9 +46,20 @@ export function createMenubar(onOpenChange: (open: boolean) => void): HTMLElemen
     nav.append(trigger)
   })
 
-  function items(): HTMLElement[] {
-    return menuEl ? [...menuEl.querySelectorAll<HTMLElement>('.ui-menu-item')] : []
+  // An open submenu (File › Export): the item that opened it, and its list.
+  let sub: { item: HTMLElement; el: HTMLElement } | null = null
+
+  function closeSub(focusItem = false) {
+    if (!sub) return
+    sub.item.setAttribute('aria-expanded', 'false')
+    sub.el.remove()
+    if (focusItem) sub.item.focus({ preventScroll: true })
+    sub = null
   }
+
+  // The items of a list, without those of a submenu inside it.
+  const listItems = (list: HTMLElement | null): HTMLElement[] => (list ? [...list.querySelectorAll<HTMLElement>(':scope > .ui-menu-item')] : [])
+  const items = () => listItems(menuEl)
 
   function setRoving(i: number) {
     triggers.forEach((trigger, j) => (trigger.tabIndex = j === i ? 0 : -1))
@@ -68,6 +84,7 @@ export function createMenubar(onOpenChange: (open: boolean) => void): HTMLElemen
 
   function teardown() {
     if (openIndex === -1) return
+    closeSub()
     triggers[openIndex].setAttribute('aria-expanded', 'false')
     menuEl?.remove()
     menuEl = null
@@ -115,6 +132,8 @@ export function createMenubar(onOpenChange: (open: boolean) => void): HTMLElemen
   }
 
   function onMenuKey(e: KeyboardEvent) {
+    // Moving along the menu leaves an open submenu behind.
+    if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) closeSub()
     const list = items()
     const current = list.indexOf(document.activeElement as HTMLElement)
     switch (e.key) {
@@ -153,77 +172,160 @@ export function createMenubar(onOpenChange: (open: boolean) => void): HTMLElemen
   }
 
   function renderMenu(menu: MenuDef, trigger: HTMLElement): HTMLElement {
-    const el = document.createElement('div')
-    el.className = 'ui-menu'
-    el.tabIndex = -1
-    el.setAttribute('role', 'menu')
+    const el = renderList(menu.items, false)
     el.setAttribute('aria-labelledby', trigger.id)
     el.style.left = `${trigger.offsetLeft - 5}px`
+    // Leaving the menu clears the highlight, like a native menu.
+    el.addEventListener('pointerleave', () => el.focus({ preventScroll: true }))
+    el.addEventListener('keydown', onMenuKey)
+    return el
+  }
 
-    const hasChecks = menu.items.some((entry) => entry !== 'separator' && entry.checked !== undefined)
+  function renderList(entries: MenuEntry[], inSub: boolean): HTMLElement {
+    const el = document.createElement('div')
+    el.className = inSub ? 'ui-menu ui-submenu' : 'ui-menu'
+    el.tabIndex = -1
+    el.setAttribute('role', 'menu')
+    const hasChecks = entries.some((entry) => isCommand(entry) && entry.checked !== undefined)
     if (hasChecks) el.classList.add('ui-menu--checks')
-
-    for (const entry of menu.items) {
+    for (const entry of entries) {
       if (entry === 'separator') {
         const sep = document.createElement('div')
         sep.className = 'ui-menu-sep'
         sep.setAttribute('role', 'separator')
         el.append(sep)
-        continue
-      }
-      const item = document.createElement('button')
-      item.type = 'button'
-      item.className = 'ui-menu-item'
-      item.tabIndex = -1
-      item.dataset.command = entry.command
-      const checked = typeof entry.checked === 'function' ? entry.checked() : entry.checked
-      if (checked === undefined) {
-        item.setAttribute('role', 'menuitem')
-      } else {
-        item.setAttribute('role', 'menuitemcheckbox')
-        item.setAttribute('aria-checked', String(checked))
-      }
-      if (hasChecks) {
-        const check = document.createElement('span')
-        check.className = 'ui-menu-check'
-        if (checked) check.innerHTML = CHECK_ICON
-        item.append(check)
-      }
-      const label = document.createElement('span')
-      label.className = 'ui-menu-label'
-      label.textContent = t.commands[entry.command]
-      item.append(label)
-      // Commands not built yet show greyed out, marked as coming.
-      const ready = hasCommand(entry.command)
-      if (!ready) {
-        item.setAttribute('aria-disabled', 'true')
-        const soon = document.createElement('span')
-        soon.className = 'ui-menu-shortcut'
-        soon.textContent = t.soon
-        item.append(soon)
-      }
-      const keys = ready ? SHORTCUTS[entry.command] : undefined
-      if (keys) {
-        const shortcut = document.createElement('span')
-        shortcut.className = 'ui-menu-shortcut'
-        shortcut.textContent = formatShortcut(keys)
-        item.append(shortcut)
-      }
-      item.addEventListener('pointermove', () => {
-        if (document.activeElement !== item) item.focus({ preventScroll: true })
-      })
-      item.addEventListener('click', () => {
-        if (!hasCommand(entry.command)) return
-        close()
-        runCommand(entry.command)
-      })
-      el.append(item)
+      } else if (isCommand(entry)) el.append(commandItem(entry, hasChecks, inSub))
+      else el.append(submenuItem(entry, el))
     }
-
-    // Leaving the menu clears the highlight, like a native menu.
-    el.addEventListener('pointerleave', () => el.focus({ preventScroll: true }))
-    el.addEventListener('keydown', onMenuKey)
     return el
+  }
+
+  function commandItem(entry: MenuCommand, hasChecks: boolean, inSub: boolean): HTMLElement {
+    const item = document.createElement('button')
+    item.type = 'button'
+    item.className = 'ui-menu-item'
+    item.tabIndex = -1
+    item.dataset.command = entry.command
+    const checked = typeof entry.checked === 'function' ? entry.checked() : entry.checked
+    if (checked === undefined) {
+      item.setAttribute('role', 'menuitem')
+    } else {
+      item.setAttribute('role', 'menuitemcheckbox')
+      item.setAttribute('aria-checked', String(checked))
+    }
+    if (hasChecks) {
+      const check = document.createElement('span')
+      check.className = 'ui-menu-check'
+      if (checked) check.innerHTML = CHECK_ICON
+      item.append(check)
+    }
+    const label = document.createElement('span')
+    label.className = 'ui-menu-label'
+    label.textContent = entry.label?.() ?? t.commands[entry.command]
+    item.append(label)
+    // Commands not built yet show greyed out, marked as coming.
+    const ready = hasCommand(entry.command)
+    if (!ready) {
+      item.setAttribute('aria-disabled', 'true')
+      const soon = document.createElement('span')
+      soon.className = 'ui-menu-shortcut'
+      soon.textContent = t.soon
+      item.append(soon)
+    }
+    const keys = ready ? SHORTCUTS[entry.command] : undefined
+    if (keys) {
+      const shortcut = document.createElement('span')
+      shortcut.className = 'ui-menu-shortcut'
+      shortcut.textContent = formatShortcut(keys)
+      item.append(shortcut)
+    }
+    item.addEventListener('pointermove', () => {
+      // Another item of the menu takes over from an open submenu.
+      if (!inSub) closeSub()
+      if (document.activeElement !== item) item.focus({ preventScroll: true })
+    })
+    item.addEventListener('click', () => {
+      if (!hasCommand(entry.command)) return
+      close()
+      runCommand(entry.command)
+    })
+    return item
+  }
+
+  // An item that opens a list beside the menu: on hover, click, → or Enter.
+  function submenuItem(entry: SubmenuEntry, menu: HTMLElement): HTMLElement {
+    const item = document.createElement('button')
+    item.type = 'button'
+    item.className = 'ui-menu-item ui-menu-item--sub'
+    item.tabIndex = -1
+    item.dataset.submenu = entry.submenu
+    item.setAttribute('role', 'menuitem')
+    item.setAttribute('aria-haspopup', 'menu')
+    item.setAttribute('aria-expanded', 'false')
+    const label = document.createElement('span')
+    label.className = 'ui-menu-label'
+    label.textContent = t.submenu[entry.submenu]
+    const chevron = document.createElement('span')
+    chevron.className = 'ui-menu-chevron'
+    chevron.innerHTML = CHEVRON_ICON
+    item.append(label, chevron)
+
+    const openSub = (focusFirst: boolean) => {
+      if (sub?.item !== item) {
+        closeSub()
+        const el = renderList(entry.items, true)
+        // Level with the item (5px padding, 1px border), a small gap beside the menu.
+        el.style.top = `${item.offsetTop - 6}px`
+        el.style.left = `${menu.offsetWidth + 4}px`
+        el.addEventListener('keydown', onSubKey)
+        menu.append(el)
+        item.setAttribute('aria-expanded', 'true')
+        sub = { item, el }
+      }
+      if (focusFirst) listItems(sub!.el)[0]?.focus()
+    }
+    item.addEventListener('pointermove', () => {
+      if (document.activeElement !== item && !sub?.el.contains(document.activeElement)) item.focus({ preventScroll: true })
+      openSub(false)
+    })
+    item.addEventListener('click', () => openSub(true))
+    item.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowRight') return
+      e.preventDefault()
+      e.stopPropagation()
+      openSub(true)
+    })
+    return item
+  }
+
+  function onSubKey(e: KeyboardEvent) {
+    if (!sub) return
+    const list = listItems(sub.el)
+    const current = list.indexOf(document.activeElement as HTMLElement)
+    switch (e.key) {
+      case 'ArrowDown':
+        list[step(current, 1, list.length)]?.focus()
+        break
+      case 'ArrowUp':
+        list[current === -1 ? list.length - 1 : step(current, -1, list.length)]?.focus()
+        break
+      case 'Home':
+        list[0]?.focus()
+        break
+      case 'End':
+        list[list.length - 1]?.focus()
+        break
+      case 'ArrowLeft':
+      case 'Escape':
+        closeSub(true)
+        break
+      case 'ArrowRight':
+        break
+      default:
+        return
+    }
+    e.preventDefault()
+    e.stopPropagation()
   }
 
   return wrap

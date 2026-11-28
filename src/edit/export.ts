@@ -1,3 +1,4 @@
+import type { Paper } from '../render/export-pdf'
 import type { ExportTheme } from '../render/export-svg'
 import { documentStore } from '../model/document'
 import { chooseTarget } from '../storage/export-file'
@@ -8,14 +9,17 @@ import { toast } from '../ui/notices'
 import { registerCommand } from '../ui/commands'
 import { selection } from './selection'
 
-// File › Export: PNG, SVG and JSON Canvas, of the current page or the selection.
+// File › Export: PNG, SVG, PDF and JSON Canvas, of the current page or the
+// selection; a PDF can also hold every page, one board page per PDF page.
 
-type Kind = 'png' | 'svg' | 'canvas'
-type Choice = { scope: 'page' | 'selection'; theme: ExportTheme; background: boolean; scale: number }
+type Kind = 'png' | 'svg' | 'pdf' | 'canvas'
+type Scope = 'page' | 'selection' | 'all'
+type Choice = { scope: Scope; theme: ExportTheme; background: boolean; scale: number; paper: Paper }
 
 const FILE: Record<Kind, { mime: string; ext: string; description: string }> = {
   png: { mime: 'image/png', ext: '.png', description: 'PNG image' },
   svg: { mime: 'image/svg+xml', ext: '.svg', description: 'SVG image' },
+  pdf: { mime: 'application/pdf', ext: '.pdf', description: 'PDF document' },
   canvas: { mime: 'application/json', ext: '.canvas', description: 'JSON Canvas' },
 }
 
@@ -49,19 +53,25 @@ function choices<T extends string | number>(label: string, options: [T, string][
   return { row, get: () => current }
 }
 
-function ask(kind: Kind, selected: number, theme: ExportTheme): Promise<Choice | null> {
+function ask(kind: Kind, selected: number, pages: number, theme: ExportTheme): Promise<Choice | null> {
   const e = t.exporting
   const dialog = createDialog(e.title[kind], { className: 'ui-confirm ui-export', footer: true })
   const heading = document.createElement('h2')
   heading.className = 'ui-dialog-title'
   heading.textContent = e.title[kind]
-  const scope = choices<'page' | 'selection'>(e.what, [['page', e.page], ['selection', e.selection(selected)]], selected ? 'selection' : 'page', selected ? [] : ['selection'])
+  const scopes: [Scope, string][] = [['page', e.page], ['selection', e.selection(selected)]]
+  if (kind === 'pdf' && pages > 1) scopes.push(['all', e.allPages(pages)])
+  const scope = choices<Scope>(e.what, scopes, selected ? 'selection' : 'page', selected ? [] : ['selection'])
   const look = choices<ExportTheme>(e.theme, [['dark', e.dark], ['light', e.light]], theme)
   const bg = choices<'on' | 'off'>(e.background, [['on', e.on], ['off', e.off]], 'on')
   const scale = choices<number>(e.scale, [[1, '1×'], [2, '2×'], [3, '3×']], 2)
+  const paper = choices<Paper>(e.paper, [['fit', e.fit], ['a4', 'A4'], ['letter', 'Letter']], 'fit')
   dialog.body.append(heading, scope.row)
-  if (kind !== 'canvas') dialog.body.append(look.row, bg.row)
-  if (kind === 'png') dialog.body.append(scale.row)
+  if (kind !== 'canvas') dialog.body.append(look.row)
+  // A PDF page always has its background: without it, light words would sit on white paper.
+  if (kind === 'png' || kind === 'svg') dialog.body.append(bg.row)
+  if (kind === 'pdf') dialog.body.append(paper.row)
+  if (kind === 'png' || kind === 'pdf') dialog.body.append(scale.row)
   const cancel = document.createElement('button')
   cancel.type = 'button'
   cancel.className = 'ui-button'
@@ -75,7 +85,7 @@ function ask(kind: Kind, selected: number, theme: ExportTheme): Promise<Choice |
     let result: Choice | null = null
     cancel.addEventListener('click', () => dialog.close())
     go.addEventListener('click', () => {
-      result = { scope: scope.get(), theme: look.get(), background: bg.get() === 'on', scale: scale.get() }
+      result = { scope: scope.get(), theme: look.get(), background: bg.get() === 'on', scale: scale.get(), paper: paper.get() }
       dialog.close()
     })
     dialog.element.addEventListener(
@@ -100,10 +110,11 @@ async function run(kind: Kind): Promise<void> {
     return
   }
   const theme = doc.board.meta.theme ?? (document.documentElement.dataset.theme === 'light' ? 'light' : 'dark')
-  const choice = await ask(kind, selection.get().size, theme)
+  const choice = await ask(kind, selection.get().size, doc.board.pages.length, theme)
   if (!choice) return
   const ids = choice.scope === 'selection' ? new Set(selection.ids()) : undefined
-  const base = fileName(`${doc.board.meta.title}${doc.board.pages.length > 1 ? ` - ${page.title}` : ''}`).replace(/\.board$/, '')
+  const named = doc.board.pages.length > 1 && choice.scope !== 'all' ? ` - ${page.title}` : ''
+  const base = fileName(`${doc.board.meta.title}${named}`).replace(/\.board$/, '')
   const file = FILE[kind]
   // The save dialog first, while the click on Export still counts as the user's.
   const target = await chooseTarget(`${base.replace(/[\\/:*?"<>|]+/g, ' ')}${file.ext}`, file.description, file.mime, file.ext)
@@ -119,6 +130,11 @@ async function run(kind: Kind): Promise<void> {
       const { canvas, skipped } = exportCanvas(doc.board, pageId, ids)
       blob = new Blob([JSON.stringify(canvas)], { type: file.mime })
       if (skipped) toast(t.exporting.skipped(skipped))
+    } else if (kind === 'pdf') {
+      const { exportPdf } = await import('../render/export-pdf')
+      const pages = choice.scope === 'all' ? doc.board.pages.filter((p) => p.order.length).map((p) => p.id) : [pageId]
+      const each = pages.map((id) => ({ board: doc.board, pageId: id, ids, theme: choice.theme, background: true, files: doc.files }))
+      blob = await exportPdf(each, { scale: choice.scale, paper: choice.paper, title: doc.board.meta.title })
     } else {
       const { exportPng, exportSvg } = await import('../render/export-svg')
       const opts = { board: doc.board, pageId, ids, theme: choice.theme, background: choice.background, files: doc.files }
@@ -139,5 +155,6 @@ async function run(kind: Kind): Promise<void> {
 export function registerExportCommands(): void {
   registerCommand('exportPng', () => void run('png'))
   registerCommand('exportSvg', () => void run('svg'))
+  registerCommand('exportPdf', () => void run('pdf'))
   registerCommand('exportJsonCanvas', () => void run('canvas'))
 }

@@ -303,9 +303,14 @@ const en = {
     } as Record<string, string>,
   },
   exporting: {
-    title: { png: 'Export as PNG', svg: 'Export as SVG', canvas: 'Export as JSON Canvas' } as Record<string, string>,
+    title: { png: 'Export as PNG', svg: 'Export as SVG', pdf: 'Export as PDF', canvas: 'Export as JSON Canvas' } as Record<string, string>,
+    // The items of File › Export.
+    menu: { png: 'PNG Image…', svg: 'SVG Image…', pdf: 'PDF Document…', canvas: 'JSON Canvas…' },
     what: 'What',
     page: 'This page',
+    allPages: (n: number) => `All pages (${n})`,
+    paper: 'Page size',
+    fit: 'Fit content',
     selection: (n: number) => (n === 1 ? 'Selection (1 item)' : `Selection (${n} items)`),
     theme: 'Theme',
     dark: 'Dark',
@@ -441,6 +446,9 @@ const en = {
     copy: 'Copy build info',
     copied: 'Copied',
   },
+  submenu: {
+    export: 'Export',
+  },
   menu: {
     file: 'File',
     edit: 'Edit',
@@ -458,6 +466,7 @@ const en = {
     import: 'Import…',
     exportPng: 'Export as PNG…',
     exportSvg: 'Export as SVG…',
+    exportPdf: 'Export as PDF…',
     exportJsonCanvas: 'Export as JSON Canvas…',
     undo: 'Undo',
     redo: 'Redo',
@@ -519,6 +528,7 @@ const en = {
 export type Strings = typeof en
 export type CommandId = keyof Strings['commands']
 export type MenuId = keyof Strings['menu']
+export type SubmenuId = keyof Strings['submenu']
 
 const vi: Strings = {
   menubar: 'Menu chính',
@@ -818,9 +828,13 @@ const vi: Strings = {
     } as Record<string, string>,
   },
   exporting: {
-    title: { png: 'Xuất ảnh PNG', svg: 'Xuất SVG', canvas: 'Xuất JSON Canvas' } as Record<string, string>,
+    title: { png: 'Xuất ảnh PNG', svg: 'Xuất SVG', pdf: 'Xuất PDF', canvas: 'Xuất JSON Canvas' } as Record<string, string>,
+    menu: { png: 'Ảnh PNG…', svg: 'Ảnh SVG…', pdf: 'Tài liệu PDF…', canvas: 'JSON Canvas…' },
     what: 'Phạm vi',
     page: 'Cả trang',
+    allPages: (n: number) => `Tất cả các trang (${n})`,
+    paper: 'Khổ giấy',
+    fit: 'Vừa nội dung',
     selection: (n: number) => `Vùng đang chọn (${n})`,
     theme: 'Giao diện',
     dark: 'Tối',
@@ -956,6 +970,9 @@ const vi: Strings = {
     copy: 'Sao chép thông tin',
     copied: 'Đã chép',
   },
+  submenu: {
+    export: 'Xuất',
+  },
   menu: {
     file: 'Tệp',
     edit: 'Sửa',
@@ -973,6 +990,7 @@ const vi: Strings = {
     import: 'Nhập…',
     exportPng: 'Xuất PNG…',
     exportSvg: 'Xuất SVG…',
+    exportPdf: 'Xuất PDF…',
     exportJsonCanvas: 'Xuất JSON Canvas…',
     undo: 'Hoàn tác',
     redo: 'Làm lại',
