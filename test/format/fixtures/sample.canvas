@@ -1,0 +1,14 @@
+{
+  "nodes": [
+    { "id": "g1", "type": "group", "x": -40, "y": -40, "width": 700, "height": 360, "label": "Sprint", "color": "4" },
+    { "id": "8a9b0c1d2e3f4a5b", "type": "text", "x": 0, "y": 0, "width": 250, "height": 120, "text": "# Plan\\n**Ship** the *viewer*", "color": "3" },
+    { "id": "n.2", "type": "text", "x": 360, "y": 0, "width": 250, "height": 120, "text": "Review" },
+    { "id": "file1", "type": "file", "x": 0, "y": 400, "width": 300, "height": 200, "file": "Attachments/diagram.png" },
+    { "id": "web", "type": "link", "x": 400, "y": 400, "width": 300, "height": 200, "url": "https://jsoncanvas.org", "color": "#ff8800" }
+  ],
+  "edges": [
+    { "id": "e1", "fromNode": "8a9b0c1d2e3f4a5b", "fromSide": "right", "toNode": "n.2", "toSide": "left", "label": "then" },
+    { "id": "e2", "fromNode": "n.2", "toNode": "web", "fromEnd": "arrow", "toEnd": "none", "color": "1" },
+    { "id": "e3", "fromNode": "missing", "toNode": "web" }
+  ]
+}
