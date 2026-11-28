@@ -12,14 +12,14 @@ type PickerWindow = Window & {
 export async function openBytes(bytes: Uint8Array, name: string): Promise<boolean> {
   const decoded = await decodeBoardFile(bytes)
   if (!decoded.ok) {
-    showIssues(t.notices.couldNotOpen(name), t.notices.notBoardFile, [{ level: 'error', code: 'not-board', path: '', detail: decoded.reason }])
+    showIssues(t.notices.couldNotOpen(name), '', [{ level: 'error', code: 'not-board', path: '', detail: decoded.reason }])
     return false
   }
   // The schema and its validator only load when a file is opened.
   const { parseBoard } = await import('../format/validate')
   const result = parseBoard(decoded.text)
   if (!result.ok) {
-    showIssues(t.notices.couldNotOpen(name), result.issues.length ? t.issues[result.issues[0].code] : '', result.issues)
+    showIssues(t.notices.couldNotOpen(name), '', result.issues)
     return false
   }
   const issues: Issue[] = [

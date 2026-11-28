@@ -80,10 +80,14 @@ export function showIssues(title: string, note: string, issues: Issue[]): void {
   heading.className = 'ui-dialog-title'
   heading.textContent = title
   head.append(icon, heading)
-  const p = document.createElement('p')
-  p.className = 'ui-issues-note'
-  p.textContent = note
-  dialog.body.append(head, p, issueList(issues))
+  dialog.body.append(head)
+  if (note) {
+    const p = document.createElement('p')
+    p.className = 'ui-issues-note'
+    p.textContent = note
+    dialog.body.append(p)
+  }
+  dialog.body.append(issueList(issues))
   dialog.open()
   // One-off dialogs remove themselves once closed.
   dialog.body.closest('dialog')?.addEventListener('close', (e) => (e.currentTarget as HTMLElement).remove(), { once: true })

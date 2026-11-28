@@ -26,7 +26,6 @@ const en = {
     couldNotOpen: (name: string) => `Couldn't open ${name}`,
     problemsTitle: (name: string) => `Problems in ${name}`,
     problemsNote: 'These parts of the file were fixed or left out so the rest could open.',
-    notBoardFile: 'This is not a Board file.',
   },
   issues: {
     'not-json': 'The file is not valid JSON.',
@@ -184,7 +183,6 @@ const vi: Strings = {
     couldNotOpen: (name: string) => `Không mở được ${name}`,
     problemsTitle: (name: string) => `Các chỗ hỏng trong ${name}`,
     problemsNote: 'Những phần này đã được sửa hoặc bỏ ra để phần còn lại mở được.',
-    notBoardFile: 'Đây không phải file Board.',
   },
   issues: {
     'not-json': 'File không phải JSON hợp lệ.',
