@@ -79,7 +79,7 @@ The browser tests start their own dev server on port 5199, beside any you have r
 | `src/ui` | Panels, menus, dialogs, strings in both languages, the logo |
 | `skill/` | The Claude skill; `pnpm skill` copies the format, schema and example into it |
 | `test/`, `e2e/` | Unit tests and browser tests |
-| `docs/` | Planning notes (in Vietnamese) |
+| `docs/images/` | The screenshots in this README |
 
 ## Development helpers
 
