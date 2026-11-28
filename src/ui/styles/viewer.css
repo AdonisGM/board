@@ -20,10 +20,26 @@
   scrollbar-width: none;
 }
 
+.ui-pages-wrap {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ui-page-add[hidden] {
+  display: none;
+}
+
 .ui-page-tab {
+  position: relative;
+  display: flex;
   flex: none;
+  align-items: center;
+  gap: 2px;
   height: var(--ui-control);
   padding: 0 12px;
+  line-height: var(--ui-control);
+  user-select: none;
   font: inherit;
   font-size: 13px;
   font-weight: 500;
@@ -48,6 +64,65 @@
 .ui-page-tab:focus-visible {
   outline: 2px solid var(--ui-ink);
   outline-offset: -2px;
+}
+
+/* The delete button appears on hover, in place of some of the right padding. */
+.ui-page-close {
+  display: none;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin: 0 -6px 0 2px;
+  padding: 0;
+  color: var(--ui-ink-muted);
+  background: none;
+  border: 0;
+  border-radius: 5px;
+}
+
+.ui-page-tab:hover .ui-page-close,
+.ui-page-tab:focus-within .ui-page-close {
+  display: grid;
+}
+
+.ui-page-close:hover {
+  color: var(--ui-ink);
+  background: var(--ui-hover);
+}
+
+.ui-page-close svg {
+  width: 13px;
+  height: 13px;
+}
+
+.ui-page-tab.is-dragging {
+  opacity: 0.45;
+}
+
+.ui-page-marker {
+  flex: none;
+  width: 2px;
+  height: 18px;
+  margin: 0 -1px;
+  background: var(--ui-ink);
+  border-radius: 1px;
+}
+
+.ui-page-tab.is-renaming {
+  padding: 0 6px;
+}
+
+.ui-page-input {
+  height: 24px;
+  padding: 0 6px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ui-ink);
+  background: var(--ui-surface);
+  border: 1px solid var(--ui-line-strong);
+  border-radius: 6px;
+  outline: none;
 }
 
 /* Empty state */

@@ -155,7 +155,11 @@ export class Transaction {
     if (!this.live) this.editor.emitLive(this, true)
     const after = emptySnapshot()
     for (const id of this.before.elements.keys()) after.elements.set(id, this.board.elements[id] ? clone(this.board.elements[id]) : null)
-    for (const pageId of this.before.orders.keys()) after.orders.set(pageId, [...this.board.pages.find((p) => p.id === pageId)!.order])
+    // A page removed in this step has no order afterwards; the page list snapshot covers it.
+    for (const pageId of this.before.orders.keys()) {
+      const page = this.board.pages.find((p) => p.id === pageId)
+      if (page) after.orders.set(pageId, [...page.order])
+    }
     for (const id of this.before.comments.keys()) after.comments.set(id, this.board.comments[id] ? clone(this.board.comments[id]) : null)
     for (const id of this.before.assets.keys()) after.assets.set(id, this.board.assets[id] ? clone(this.board.assets[id]) : null)
     if (this.before.meta) after.meta = clone(this.board.meta)
