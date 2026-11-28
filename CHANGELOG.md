@@ -36,5 +36,7 @@ The first public release.
 
 ### And
 
+- Works offline once visited, installs as an app, and (installed in Chrome or Edge) opens `.board` files from the desktop.
+- When something goes wrong unexpectedly, the board is kept in the tab's draft and a note offers to reload.
 - A Claude skill that writes `.board` files, downloadable from Help › Use with Claude.
 - A logo with a life of its own: surprises on click, idle play, tips when you pick a tool, festive days. View › Playful Logo turns it off.

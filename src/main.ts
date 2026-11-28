@@ -43,6 +43,7 @@ import { installLinks, setFlash } from './ui/links'
 import { registerShortcutsHelp } from './ui/shortcuts-help'
 import { registerViewCommands, view } from './ui/view-settings'
 import { installErrorNotice } from './ui/crash'
+import { installOffline } from './storage/offline'
 
 registerViewCommands()
 registerCommand('zoomIn', () => camera.zoomStep(1))
@@ -147,6 +148,7 @@ documentStore.subscribe(() => {
 installKeyboard()
 installDrafts()
 installErrorNotice()
+installOffline()
 installSizeEstimate()
 void restoreDraft()
 

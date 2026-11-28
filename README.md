@@ -14,6 +14,7 @@ A whiteboard that runs entirely in the browser. There is no server and no accoun
 - **Files:** open and save `.board` files. In Chrome and Edge, Save writes over the file you opened; elsewhere it downloads a copy. Boards with more than 2 MB of images are saved as a zip. Every tab keeps a draft in the browser, so a reload or a crash loses nothing.
 - **Import:** Excalidraw, JSON Canvas (Obsidian) and the Claude whiteboard, from files or by pasting.
 - **Export:** PNG, SVG, PDF and JSON Canvas, of the current page, the selection, or (PDF) every page. Large exports run in the background with a progress bar and can be cancelled. Copying puts the elements on the clipboard in a form the Claude whiteboard can paste.
+- **Offline and installable:** once visited, the app opens without a network, and it can be installed as an app; installed in Chrome or Edge, it opens `.board` files from the desktop.
 - **Languages:** English and Vietnamese (View › Language).
 - **Claude:** a skill that writes `.board` files ships with the app (Help › Use with Claude).
 
@@ -33,7 +34,9 @@ pnpm build      # type-checks everything, then writes the site to dist/
 pnpm preview    # serves dist/ locally
 ```
 
-`dist/` is plain static files with relative paths, so it can be served from any web server, from a subfolder, or from a static host. Serve it over HTTPS (or `localhost`): browsers only allow writing back to an open file and reading the clipboard on secure origins. Over plain HTTP, for example a LAN address, Save downloads a copy instead.
+`dist/` is plain static files with relative paths, so it can be served from any web server, from a subfolder, or from a static host. Serve it over HTTPS (or `localhost`): browsers only allow writing back to an open file, reading the clipboard, and working offline on secure origins. Over plain HTTP, for example a LAN address, Save downloads a copy instead and the app needs the network.
+
+The build includes a service worker (`sw.js`) that keeps every file of the release, so the app opens offline. A new release is picked up on the next visit with a network; tabs still open on the old one keep its files until they are closed. Serve `sw.js` and `index.html` without long caching so updates are seen.
 
 ## Tests
 
