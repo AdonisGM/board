@@ -72,6 +72,17 @@ describe('Claude skill', () => {
     }
   })
 
+  it.skipIf(!python)('validate.py warns when an arrow runs through another box', () => {
+    const doc = JSON.parse(readText('skill/evals/edit-add-risks/files/architecture.board'))
+    doc.elements['a-x'] = { id: 'a-x', type: 'arrow', from: 's-web-app', to: 's-postgres', fromSide: 'right', toSide: 'left' }
+    doc.pages[0].order.push('a-x')
+    const file = join(mkdtempSync(join(tmpdir(), 'board-')), 'cross.board')
+    writeFileSync(file, JSON.stringify(doc))
+    const result = validate(file)
+    expect(result.code).toBe(0)
+    expect(result.out).toContain('/elements/a-x: runs through s-api-gateway')
+  })
+
   it('keeps the SKILL.md reference list in step with the bundled files', () => {
     const md = readFileSync(root(`${SKILL_DIR}/SKILL.md`), 'utf8')
     for (const file of [...Object.keys(SKILL_COPIES), 'scripts/validate.py', 'scripts/boardkit.py']) expect(md).toContain(file)

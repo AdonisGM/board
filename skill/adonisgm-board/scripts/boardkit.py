@@ -1,23 +1,27 @@
-"""Small helper for writing .board files from Python.
+"""Small helper for writing and editing .board files from Python.
 
-    import sys; sys.path.insert(0, "<skill>/scripts")
+    import sys
+    sys.dont_write_bytecode = True          # keep the skill folder clean
+    sys.path.insert(0, "<skill>/scripts")
     from boardkit import Board
 
-    b = Board("Login flow")
+    b = Board("Login flow")                  # or Board.load("uploaded.board")
     p = b.pages[0]
     sec = p.section("Happy path", 0, 48, 744, 192, color="blue")
     a = p.shape("rounded", "Open app", 24, 96, parent=sec)
     c = p.shape("rounded", "Sign in", 264, 96, parent=sec)
     p.arrow(a, c, label="tap")
-    b.save("login-flow.board")   # writes the file and runs validate.py
+    b.save("login-flow.board")              # writes the file and prints validate.py's report
 
-Every call returns the element's id. Elements are drawn in the order they are
-created (first = bottom); save() moves children after their section and
-arrows/stickers to the top, so you can create things in any order.
+Every helper returns the element's id; pass id="..." to choose it yourself.
+New boards are drawn in creation order (first = bottom) with sections before
+their children and arrows and stickers on top. A loaded board keeps its order;
+new boxes go just below its first arrow and new arrows on top.
 """
 
 import json
 import re
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -25,6 +29,8 @@ import validate
 
 GRID = 24
 _SLUG = re.compile(r"[^a-z0-9]+")
+_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_TOP = ("arrow", "sticker")
 
 
 def _now():
@@ -36,17 +42,33 @@ def snap(v):
     return int(round(v / GRID) * GRID)
 
 
+def _up(v, step=12):
+    return int(-(-v // step) * step)
+
+
+def fold(text):
+    """Lowercase ASCII for ids and searching: 'Rủi ro' -> 'rui ro', 'Đà Nẵng' -> 'da nang'."""
+    text = unicodedata.normalize("NFD", str(text)).replace("đ", "d").replace("Đ", "D")
+    return "".join(c for c in text if unicodedata.category(c) != "Mn").lower()
+
+
 class Page:
-    def __init__(self, board, page_id, title):
+    def __init__(self, board, page_id, title, order=None, extra=None):
         self.board = board
         self.id = page_id
         self.title = title
-        self.order = []
+        self.order = list(order or [])
+        self._existing = set(self.order)
+        self._extra = extra or {}
 
     def _add(self, prefix, label, el):
-        el["id"] = self.board._new_id(prefix, label)
-        clean = {k: v for k, v in el.items() if v is not None}
-        self.board.elements[el["id"]] = clean
+        chosen = el.pop("id", None)
+        if chosen is not None:
+            if not _ID.match(chosen) or chosen in self.board._ids:
+                raise ValueError("id %r is invalid or already used" % chosen)
+            self.board._ids.add(chosen)
+        el = {"id": chosen or self.board._new_id(prefix, label), **{k: v for k, v in el.items() if v is not None}}
+        self.board.elements[el["id"]] = el
         self.order.append(el["id"])
         return el["id"]
 
@@ -57,21 +79,24 @@ class Page:
         return self._add("s", text or kind, dict(type="shape", kind=kind, x=x, y=y, w=w, h=h, text=text or None, color=color, stroke=stroke, size=size, parent=parent, **extra))
 
     def text(self, text, x, y, w=None, h=None, size="body", wrap=None, color=None, align=None, parent=None, **extra):
-        px = validate.TEXT_SIZES.get(size, size) if isinstance(size, str) else size
-        width = w or wrap or max(48, int(max(len(validate.plain(l)) for l in text.split("\n")) * px * 0.55))
+        """A text element. Without wrap each line stays on one line; w and h are estimated if omitted."""
+        px = validate.TEXT_SIZES.get(size, 16) if isinstance(size, str) else size
+        width = w or wrap or _up(max(len(validate.plain(l)) for l in text.split("\n")) * px * 0.55)
         lines = validate.estimated_lines(text, px, width) if wrap else len(text.split("\n"))
-        height = h or int(lines * px * 1.4)
+        height = h or _up(lines * px * 1.4)
         return self._add("t", text, dict(type="text", x=x, y=y, w=width, h=height, text=text, size=size, wrap=wrap, color=color, textAlign=align, parent=parent, **extra))
 
     def section(self, title, x, y, w, h, color=None, parent=None, **extra):
         return self._add("c", title, dict(type="container", x=x, y=y, w=w, h=h, title=title, color=color, parent=parent, **extra))
 
     def arrow(self, frm, to, label=None, from_side=None, to_side=None, route=None, bends=None, dash=None, heads=None, color=None, **extra):
+        """frm and to are element ids (the arrow follows them) or (x, y) points."""
         name = label or "%s-%s" % (frm if isinstance(frm, str) else "pt", to if isinstance(to, str) else "pt")
-        return self._add("a", name, dict(type="arrow", **{"from": list(frm) if isinstance(frm, tuple) else frm}, to=list(to) if isinstance(to, tuple) else to, label=label, fromSide=from_side, toSide=to_side, route=route, bends=[list(b) for b in bends] if bends else None, dash=dash, heads=list(heads) if heads else None, color=color, **extra))
+        ends = {"from": list(frm) if isinstance(frm, tuple) else frm, "to": list(to) if isinstance(to, tuple) else to}
+        return self._add("a", name, dict(type="arrow", **ends, label=label, fromSide=from_side, toSide=to_side, route=route, bends=[list(b) for b in bends] if bends else None, dash=dash, heads=list(heads) if heads else None, color=color, **extra))
 
     def table(self, rows, x, y, col_widths=None, size=None, heat=None, fills=None, parent=None, **extra):
-        """rows: list of lists of cell text; the first row is the header."""
+        """rows: a list of lists of cell text; the first row is the header. Columns are c0, c1, ...; rows r0, r1, ..."""
         ncols = max(len(r) for r in rows)
         widths = col_widths or [144] * ncols
         cols = {"c%d" % i: {"at": i, "w": widths[i]} for i in range(ncols)}
@@ -81,14 +106,18 @@ class Page:
     def link(self, title, href, x, y, w=240, h=72, kind=None, parent=None, **extra):
         return self._add("l", title, dict(type="link", x=x, y=y, w=w, h=h, title=title, href=href, kind=kind, parent=parent, **extra))
 
+    def image(self, asset_id, x, y, w, h, alt=None, parent=None, **extra):
+        return self._add("img", alt or "image", dict(type="image", x=x, y=y, w=w, h=h, src=asset_id, alt=alt, parent=parent, **extra))
+
     def sticker(self, emoji, on=None, x=None, y=None, size=28, **extra):
+        """Stuck to element `on`; placed at its top-right corner unless x and y are given."""
         if on is not None and (x is None or y is None):
             target = self.board.elements[on]
             x, y = target["x"] + target["w"] - size + 8, target["y"] - 12
         return self._add("sk", "sticker", dict(type="sticker", x=x, y=y, w=size, h=size, emoji=emoji, on=on, **extra))
 
     def fit_section(self, section_id, padding=24):
-        """Grow or shrink a section so it wraps its children with the given padding."""
+        """Resize a section so it wraps its children with the given padding."""
         sec = self.board.elements[section_id]
         kids = [e for e in self.board.elements.values() if e.get("parent") == section_id and e["type"] != "arrow"]
         if not kids:
@@ -98,6 +127,16 @@ class Page:
         x1 = max(e["x"] + e["w"] for e in kids) + padding
         y1 = max(e["y"] + e["h"] for e in kids) + padding
         sec.update(x=x0, y=y0, w=x1 - x0, h=y1 - y0)
+
+    def fit_sections(self, section_ids, padding=24):
+        """Fit several sections, then give them the same top and height (columns, swimlanes)."""
+        for sid in section_ids:
+            self.fit_section(sid, padding)
+        secs = [self.board.elements[s] for s in section_ids]
+        top = min(s["y"] for s in secs)
+        bottom = max(s["y"] + s["h"] for s in secs)
+        for s in secs:
+            s.update(y=top, h=bottom - top)
 
 
 class Board:
@@ -110,16 +149,45 @@ class Board:
         self.assets = {}
         self.pages = []
         self._ids = set()
+        self._source = None
         self.add_page(page_title)
+
+    @classmethod
+    def load(cls, path):
+        """Open an existing board for editing. Everything not touched is written back unchanged."""
+        doc = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+        board = cls.__new__(cls)
+        board._source = doc
+        board.meta = doc["meta"]
+        board.elements = doc["elements"]
+        board.assets = doc.get("assets", {})
+        board._ids = set(board.elements) | {p["id"] for p in doc["pages"]}
+        board.pages = [
+            Page(board, p["id"], p["title"], p["order"], {k: v for k, v in p.items() if k not in ("id", "title", "order")})
+            for p in doc["pages"]
+        ]
+        return board
 
     def add_page(self, title):
         page = Page(self, self._new_id("p", title), title)
         self.pages.append(page)
         return page
 
+    def find(self, query, type=None):
+        """Ids of elements whose text, title or label contains `query` (ignoring case and accents)."""
+        needle = fold(query)
+        return [
+            el["id"]
+            for el in self.elements.values()
+            if (type is None or el["type"] == type)
+            and needle in fold(el.get("text") or el.get("title") or el.get("label") or "")
+        ]
+
+    def page_of(self, element_id):
+        return next(p for p in self.pages if element_id in p.order)
+
     def _new_id(self, prefix, label):
-        base = "%s-%s" % (prefix, _SLUG.sub("-", str(label).lower()).strip("-")[:24] or prefix)
-        base = base.strip("-")
+        base = "%s-%s" % (prefix, _SLUG.sub("-", fold(label)).strip("-")[:24].strip("-") or prefix)
         candidate, n = base, 2
         while candidate in self._ids:
             candidate, n = "%s-%d" % (base, n), n + 1
@@ -127,7 +195,7 @@ class Board:
         return candidate
 
     def add_image(self, path, mime=None):
-        """Embed an image file as an asset and return its id (for page.element(type='image', src=...))."""
+        """Embed an image file as an asset and return its id, for Page.image()."""
         import base64
         import hashlib
 
@@ -139,46 +207,40 @@ class Board:
         return asset_id
 
     def _ordered(self, page):
-        # Sections before their children, arrows and stickers last, otherwise creation order.
-        rank = {"arrow": 2, "sticker": 3}
-        ids = sorted(page.order, key=lambda i: (rank.get(self.elements[i]["type"], 0), page.order.index(i)))
-        placed, out = set(), []
-
-        def place(i):
-            if i in placed:
-                return
-            parent = self.elements[i].get("parent")
-            if parent in page.order:
-                place(parent)
-            placed.add(i)
-            out.append(i)
-
-        for i in ids:
-            place(i)
-        return out
+        is_top = lambda i: self.elements[i]["type"] in _TOP
+        new = [i for i in page.order if i not in page._existing]
+        if page._existing:
+            old = [i for i in page.order if i in page._existing]
+            cut = next((k for k, i in enumerate(old) if is_top(i)), len(old))
+            ids = old[:cut] + [i for i in new if not is_top(i)] + old[cut:] + [i for i in new if is_top(i)]
+        else:
+            ids = [i for i in new if not is_top(i)] + [i for i in new if is_top(i)]
+        # A child must come after its section.
+        for _ in range(len(ids)):
+            pos = {i: k for k, i in enumerate(ids)}
+            late = next((i for i in ids if pos.get(self.elements[i].get("parent"), -1) > pos[i]), None)
+            if late is None:
+                break
+            ids.remove(late)
+            ids.insert(ids.index(self.elements[late]["parent"]) + 1, late)
+        return ids
 
     def to_dict(self):
-        doc = {
-            "format": "board",
-            "version": 1,
-            "meta": dict(self.meta, updated=_now()),
-            "pages": [{"id": p.id, "title": p.title, "order": self._ordered(p)} for p in self.pages],
-            "elements": self.elements,
-        }
+        doc = dict(self._source or {"format": "board", "version": 1})
+        doc["meta"] = dict(self.meta, updated=_now())
+        doc["pages"] = [{"id": p.id, "title": p.title, "order": self._ordered(p), **p._extra} for p in self.pages]
+        doc["elements"] = self.elements
         if self.assets:
             doc["assets"] = self.assets
         return doc
 
     def save(self, path, check=True):
+        """Write the file; with check=True print validate.py's report and return True when it has no errors."""
         doc = self.to_dict()
         Path(path).write_text(json.dumps(doc, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         if not check:
             return True
         schema = json.loads(validate.SCHEMA_PATH.read_text(encoding="utf-8"))
         errors, warnings = validate.check_board(doc, schema)
-        for p, msg in errors:
-            print("error   %s: %s" % (p, msg))
-        for p, msg in warnings:
-            print("warning %s: %s" % (p, msg))
-        print("%s %s: %d elements, %d errors, %d warnings" % ("OK" if not errors else "FAILED", path, len(self.elements), len(errors), len(warnings)))
+        print(validate.report(doc, errors, warnings))
         return not errors

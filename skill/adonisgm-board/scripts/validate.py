@@ -403,6 +403,97 @@ def estimated_lines(text, size, width):
     return lines
 
 
+# Arrow routes, the same way src/geometry/arrow-route.ts draws them: an end on a
+# box attaches at the middle of a side, leaves straight out for 24 units, passes
+# every bend in order and turns at right angles (elbow), or runs straight.
+STUB = 24
+NORMALS = {"top": (0, -1), "right": (1, 0), "bottom": (0, 1), "left": (-1, 0)}
+
+
+def _center(r):
+    return (r[0] + r[2] / 2, r[1] + r[3] / 2)
+
+
+def side_anchor(r, side):
+    x, y, w, h = r
+    return {"top": (x + w / 2, y), "right": (x + w, y + h / 2), "bottom": (x + w / 2, y + h), "left": (x, y + h / 2)}[side]
+
+
+def auto_side(r, toward):
+    cx, cy = _center(r)
+    dx = (toward[0] - cx) / max(r[2], 1)
+    dy = (toward[1] - cy) / max(r[3], 1)
+    if abs(dx) >= abs(dy):
+        return "right" if dx >= 0 else "left"
+    return "bottom" if dy >= 0 else "top"
+
+
+def arrow_points(arrow, valid):
+    def resolve(end):
+        if isinstance(end, str):
+            el = valid.get(end)
+            return (el["x"], el["y"], el["w"], el["h"]) if el and el["type"] != "arrow" else None
+        return (end[0], end[1])
+
+    a, b = resolve(arrow["from"]), resolve(arrow["to"])
+    if a is None or b is None:
+        return None
+    bends = [tuple(p) for p in arrow.get("bends") or []]
+    ca = _center(a) if len(a) == 4 else a
+    cb = _center(b) if len(b) == 4 else b
+
+    def end_of(target, side, toward):
+        if len(target) == 2:
+            return target, None
+        s = side if side and side != "auto" else auto_side(target, toward)
+        return side_anchor(target, s), NORMALS[s]
+
+    start, n0 = end_of(a, arrow.get("fromSide"), bends[0] if bends else cb)
+    end, n1 = end_of(b, arrow.get("toSide"), bends[-1] if bends else ca)
+    if arrow.get("route", "elbow") != "elbow":
+        return [start] + bends + [end]
+    way = [start]
+    if n0:
+        way.append((start[0] + n0[0] * STUB, start[1] + n0[1] * STUB))
+    way += bends
+    if n1:
+        way.append((end[0] + n1[0] * STUB, end[1] + n1[1] * STUB))
+    way.append(end)
+    out = [way[0]]
+    horizontal = n0[1] == 0 if n0 else abs(way[1][0] - way[0][0]) >= abs(way[1][1] - way[0][1])
+    for p in way[1:]:
+        prev = out[-1]
+        if prev[0] != p[0] and prev[1] != p[1]:
+            out.append((p[0], prev[1]) if horizontal else (prev[0], p[1]))
+            horizontal = not horizontal
+        else:
+            horizontal = prev[1] == p[1]
+        out.append(p)
+    return out
+
+
+def segment_hits(p, q, r, inset=2):
+    # Liang-Barsky clipping against the box shrunk by `inset`, so touching an edge does not count.
+    x0, y0, x1, y1 = r[0] + inset, r[1] + inset, r[0] + r[2] - inset, r[1] + r[3] - inset
+    if x1 <= x0 or y1 <= y0:
+        return False
+    dx, dy = q[0] - p[0], q[1] - p[1]
+    t0, t1 = 0.0, 1.0
+    for pk, qk in ((-dx, p[0] - x0), (dx, x1 - p[0]), (-dy, p[1] - y0), (dy, y1 - p[1])):
+        if pk == 0:
+            if qk < 0:
+                return False
+            continue
+        t = qk / pk
+        if pk < 0:
+            t0 = max(t0, t)
+        else:
+            t1 = min(t1, t)
+        if t0 > t1:
+            return False
+    return True
+
+
 def lint(valid, page_of, warn):
     solid = ("shape", "text", "table", "image", "html", "link", "container")
     by_page = {}
@@ -434,10 +525,26 @@ def lint(valid, page_of, warn):
             need = estimated_lines(el["text"], size, avail_w) * size * 1.4
             if need > avail_h + 2:
                 warn(path, "text probably does not fit (about %d units tall in a %d unit space); enlarge the shape or shorten the text" % (need, avail_h))
-        if el["type"] == "text" and el.get("text"):
+        if el["type"] == "text" and el.get("text") and text_size(el) <= 28:
             longest = max(len(plain(l)) for l in el["text"].split("\n"))
-            if "wrap" not in el and longest * text_size(el) * 0.55 > 640:
-                warn(path, "has long lines but no 'wrap'; set wrap to a width so the text wraps")
+            if "wrap" not in el and longest * text_size(el) * 0.5 > 960:
+                warn(path, "has very long lines but no 'wrap'; set wrap to a width so the text wraps")
+
+        if el["type"] == "arrow" and el.get("route") != "curve":
+            points = arrow_points(el, valid)
+            if points:
+                ends = {e for e in (el["from"], el["to"]) if isinstance(e, str)}
+                blockers = [
+                    o for o in valid.values()
+                    if o["type"] in solid and o["type"] != "container" and o["id"] not in ends and page_of.get(o["id"]) == page_of.get(id_)
+                ]
+                hit = []
+                for p, q in zip(points, points[1:]):
+                    for o in blockers:
+                        if o["id"] not in hit and segment_hits(p, q, (o["x"], o["y"], o["w"], o["h"])):
+                            hit.append(o["id"])
+                if hit:
+                    warn(path, "runs through %s; pick sides that face each other or add bends to go around" % ", ".join(hit))
 
         if el["type"] in solid and (el["x"] % 12 or el["y"] % 12):
             warn(path, "is off the 24-unit grid (x=%s, y=%s); snapping to multiples of 24 keeps layouts tidy" % (el["x"], el["y"]))
@@ -460,22 +567,27 @@ def main(argv):
     try:
         doc = json.loads(raw.decode("utf-8-sig"))
     except (UnicodeDecodeError, json.JSONDecodeError) as e:
-        errors, warnings = [("/", "not valid JSON: %s" % e)], []
+        doc, errors, warnings = {}, [("/", "not valid JSON: %s" % e)], []
     else:
         errors, warnings = check_board(doc, schema)
 
     if as_json:
         print(json.dumps({"ok": not errors, "errors": errors, "warnings": warnings}, indent=2))
     else:
-        for path, msg in errors:
-            print("error   %s: %s" % (path, msg))
-        for path, msg in warnings:
-            print("warning %s: %s" % (path, msg))
-        if not errors:
-            count = len(doc.get("elements", {}))
-            pages = len(doc.get("pages", []))
-            print("OK: %d elements on %d page%s%s" % (count, pages, "" if pages == 1 else "s", ", %d warning%s" % (len(warnings), "" if len(warnings) == 1 else "s") if warnings else ""))
+        print(report(doc if isinstance(doc, dict) else {}, errors, warnings))
     return 1 if errors else 0
+
+
+def report(doc, errors, warnings):
+    """The text the command line prints; boardkit's save() prints the same."""
+    plural = lambda n, word: "%d %s%s" % (n, word, "" if n == 1 else "s")
+    lines = ["error   %s: %s" % e for e in errors] + ["warning %s: %s" % w for w in warnings]
+    if errors:
+        lines.append("FAILED: %s, %s" % (plural(len(errors), "error"), plural(len(warnings), "warning")))
+    else:
+        count = len(doc.get("elements", {}))
+        lines.append("OK: %s on %s%s" % (plural(count, "element"), plural(len(doc.get("pages", [])), "page"), ", " + plural(len(warnings), "warning") if warnings else ""))
+    return "\n".join(lines)
 
 
 if __name__ == "__main__":

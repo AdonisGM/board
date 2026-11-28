@@ -12,32 +12,47 @@ The user opens the result in Board with **File › Open** (⌘O) or by dropping 
 ## Workflow
 
 1. **Work out the content before the layout.** List the items, how they group, and what connects to what. Pick a structure that fits: a left-to-right flow, columns (retro, kanban), a grid of notes, a tree (mind map, org chart), or a top-to-bottom process.
-2. **Write a Python script with `scripts/boardkit.py`** rather than typing JSON by hand. Compute coordinates in loops from a few constants (column width, row height, gap), so spacing is consistent and nothing overlaps. Every helper call returns the element id, which you pass to arrows and as `parent`.
-3. **Save and validate.** `Board.save()` writes the file and runs `scripts/validate.py`. Fix every error. Fix warnings too unless you meant it (an overlap you intended, say). Re-run until it reports OK.
-4. **Deliver the file** with a short kebab-case name (`login-flow.board`) and tell the user in a sentence or two what is on the board and how to open it.
+2. **Write a Python script with `scripts/boardkit.py`** rather than typing JSON by hand. Compute coordinates in loops from a few constants (column width, row height, gap), so spacing is consistent and nothing overlaps. Every helper returns the element id, which you pass to arrows and as `parent`. Set `sys.dont_write_bytecode = True` before importing it, so Python does not write a `__pycache__` folder into the skill.
+3. **Save and validate.** `Board.save()` writes the file and prints the same report as `python3 scripts/validate.py file.board`. Fix every error. Fix warnings too unless you meant it (an overlap you intended, say): they flag overlapping boxes, text that will not fit, arrows that run through other boxes, and elements sticking out of their section. Re-run until it prints `OK`.
+4. **Deliver the file** with a short kebab-case name (`login-flow.board`) and tell the user in a sentence or two what is on the board, any assumption you made, and how to open it. When the user gives no title, name the board after its content, in the user's language.
 
 ```python
-import sys; sys.path.insert(0, "<path to this skill>/scripts")
-from boardkit import Board, snap
+import sys
+sys.dont_write_bytecode = True
+sys.path.insert(0, "<path to this skill>/scripts")
+from boardkit import Board
 
-b = Board("Sprint retro")
+ideas = {"Went well": ["Deploys were smooth"], "To improve": ["Standups ran long"], "Actions": ["Timebox standups"]}
+colors = {"Went well": "green", "To improve": "pink", "Actions": "blue"}
+
+b = Board("Sprint 14 retro")
 p = b.pages[0]
 p.text("Sprint 14 retro", 0, 0, size="title")
-columns = [("Went well", "green"), ("To improve", "pink"), ("Actions", "blue")]
-for i, (title, color) in enumerate(columns):
-    x = i * 432
-    sec = p.section(title, x, 120, 408, 456, color=color)
+sections = []
+for i, title in enumerate(ideas):
+    x = i * 264
+    sec = p.section(title, x, 120, 240, 240)
     for j, idea in enumerate(ideas[title]):
-        p.note(idea, x + 24 + (j % 2) * 192, 144 + (j // 2) * 192, parent=sec)
-    p.fit_section(sec)
+        p.note(idea, x + 24, 144 + j * 192, color=colors[title], parent=sec)
+    sections.append(sec)
+p.fit_sections(sections)          # same top and height for every column
 b.save("sprint-14-retro.board")
 ```
 
-To **edit an uploaded board**, load it with `json`, change only what was asked, keep every id and any field you do not recognise, set `meta.updated` to now, then validate with `python3 scripts/validate.py file.board` and deliver it under the same name. When you add elements, append their ids to the right page's `order` (children after their section, arrows after the boxes they join).
+To **edit an uploaded board**, open it with `Board.load(path)`. It keeps every element, id, field and the drawing order exactly as they were, adds what you create (new boxes just below the board's first arrow, new arrows and stickers on top), and updates `meta.updated`. Use `b.find("api gateway")` to get the ids of existing elements by their text (case and accents are ignored). Change only what the user asked for, place new things in free space next to what is there, and deliver the file under its original name.
+
+```python
+b = Board.load("architecture.board")
+p = b.pages[0]
+gateway = b.find("API Gateway", type="shape")[0]
+risks = p.section("Rủi ro", 1104, 72, 600, 216, color="pink")
+...
+b.save("architecture.board")
+```
 
 ## Layout
 
-Positions and sizes are in world units: at 100 % zoom one unit is one pixel. The background grid has a step of **24**, so keep `x`, `y`, `w` and `h` on multiples of 24 (12 at a pinch). All coordinates are absolute, including those of elements inside a section.
+Positions and sizes are in world units: at 100 % zoom one unit is one pixel. The background grid has a step of **24**, so keep `x` and `y`, and the size of boxes, on multiples of 24 (12 at a pinch). Text elements may be any height. All coordinates are absolute, including those of elements inside a section.
 
 | Thing | Good default size |
 | --- | --- |
@@ -52,6 +67,7 @@ Positions and sizes are in world units: at 100 % zoom one unit is one pixel. The
 | Sticker | 28 × 28 to 40 × 40 |
 
 - **Spacing:** at least 24 between boxes, 48–96 between groups. In a flow, put steps about 240 apart horizontally or 144 apart vertically so arrows have room for their labels.
+- **Rows that line up:** put the centres of a row of shapes on one line. A shape of height `h` centred on `cy` has `y = cy - h / 2`; heights that are multiples of 48 (96, 144) keep that `y` on the grid, so a 96-tall step and a 144-tall diamond share a centre line.
 - **Sections** (`container`) draw their title in a 28-unit band *above* `y`, so leave at least 48 between a section and whatever is above it. Pad children 24 inside the frame; `fit_section()` does this for you.
 - **Text must fit.** A character is about half the font size wide and a line is 1.4 × the font size tall. A 192-wide shape holds roughly 18 characters per line at `body` size. Keep shape labels short and put detail in a note or text element instead.
 - **Drawing order** is `pages[].order`, first is bottom. Sections come before their children; arrows and stickers last. `boardkit` sorts this for you.
@@ -76,7 +92,7 @@ Every element has `id`, `type`, `x`, `y`, `w`, `h` (arrows omit the box), and ma
 
 Text in shapes, text elements and table cells supports `**bold**`, `*italic*`, `***both***`, `` `code` ``, `[label](url)`, lines starting with `- ` or `1. `, and `\n` for line breaks. Nothing else is interpreted.
 
-**Arrows:** connect them by element id so they follow the boxes. Leave sides on `auto` unless the route looks wrong, then pick sides that face each other. Use `straight` between neighbours on one line, `elbow` for diagrams, `curve` for loose mind-map links, and `bends` to steer around a box in the way. Keep labels to a word or two.
+**Arrows:** connect them by element id so they follow the boxes. An end on a box attaches at the middle of a side; `auto` picks the side facing the next point (the first bend, or the other end). An `elbow` route leaves that side straight out for 24 units, passes through every point in `bends` in order, and turns only at right angles; `straight` draws straight lines through the bends; `curve` draws a smooth curve. Use `straight` between neighbours on one line, `elbow` for diagrams, `curve` for loose mind-map links. When the validator says an arrow runs through a box, set `fromSide`/`toSide` to sides that face each other or add a bend that goes around (for a loop back, leave from the bottom, run along a free row below, and come up into the target). Keep labels to a word or two.
 
 **Links:** any element's `href`, a link card or a Markdown link can be `https://…`, `mailto:…` or `#element-id`. An `#id` link flies the camera to that element, even on another page, so use link cards to tie pages together.
 
@@ -89,7 +105,7 @@ Use colour tokens, not hex, so the board looks right in both dark and light mode
 - **Fill** (shapes, notes, sections, table cells): `yellow`, `peach`, `pink`, `green`, `blue`, `purple`, `white`, `grey`. Notes default to yellow, other shapes to white, sections to grey.
 - **Ink** (text, outlines, arrows, strokes): `ink` (default), `terracotta`, `blue`, `green`, `purple`.
 
-Give colour a meaning and keep to two or three fills per board, for example one colour per column, per actor, or per status.
+Give colour a meaning and keep to two or three fills per board, for example one colour per column, per actor, or per status. A column's section and its notes share one colour; leaving sections grey and colouring the notes reads well. When editing, match the colours the board already uses.
 
 ## Mistakes to avoid
 
@@ -109,4 +125,4 @@ These come from older descriptions of the format and are rejected by the validat
 - `references/board.schema.json`: the JSON Schema the validator uses.
 - `references/example.board`: a two-page board that uses every element type. Copy patterns from it when unsure.
 - `scripts/validate.py`: `python3 scripts/validate.py file.board [--json]` checks the schema, references and layout.
-- `scripts/boardkit.py`: the Python helper used above; read its docstrings for the remaining options.
+- `scripts/boardkit.py`: the Python helper used above (`Board`, `Board.load`, `find`, and per page `note`, `shape`, `text`, `section`, `arrow`, `table`, `link`, `image`, `sticker`, `fit_section`, `fit_sections`); read its docstrings for the remaining options. Pass `id="…"` to any helper to choose an id yourself.
