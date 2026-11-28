@@ -8,14 +8,15 @@
 
   /* Floating UI only; board elements get their own palette. */
   --ui-surface: #1c1f21;
-  --ui-ink: #eef0f2;
-  --ui-ink-muted: #989da2;
+  /* Ivory rather than pure white, so text is easier on the eyes on dark surfaces. */
+  --ui-ink: #ebe6dd;
+  --ui-ink-muted: #9f9a92;
   --ui-line: rgba(238, 240, 242, 0.14);
   --ui-line-strong: rgba(238, 240, 242, 0.22);
   --ui-hover: rgba(238, 240, 242, 0.1);
   --ui-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
   --ui-shadow-lg: 0 14px 36px rgba(0, 0, 0, 0.5);
-  --ui-tip-bg: #eef0f2;
+  --ui-tip-bg: #ebe6dd;
   --ui-scrim: rgba(0, 0, 0, 0.58);
   --ui-tip-fg: #141617;
   --ui-radius: 12px;
