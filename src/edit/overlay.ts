@@ -3,6 +3,7 @@ import { SECTION_TITLE_BAND, union, type Point, type Rect } from '../geometry/bo
 import { camera } from '../model/camera'
 import { documentStore, elementBounds } from '../model/document'
 import { editor } from '../model/editor'
+import { drawnHeight } from '../render/drawn'
 import { arrowPoints } from './hit'
 import { selection } from './selection'
 import { colIds } from './table'
@@ -62,13 +63,6 @@ export function rotatePoint(p: Point, c: Point, degrees: number): Point {
   const dx = p.x - c.x
   const dy = p.y - c.y
   return { x: c.x + dx * Math.cos(a) - dy * Math.sin(a), y: c.y + dx * Math.sin(a) + dy * Math.cos(a) }
-}
-
-// Tables and text grow with their content; the stored height can lag behind what is drawn
-// (an older file, a font that loaded late), so outlines and frames follow the drawing.
-function drawnHeight(el: Element): number {
-  if (el.type !== 'table' && el.type !== 'text') return el.h ?? 0
-  return document.querySelector<HTMLElement>(`.board-world [data-id="${el.id}"]`)?.offsetHeight || el.h
 }
 
 export function selectionFrame(ids: string[]): Frame | null {

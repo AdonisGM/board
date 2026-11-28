@@ -31,7 +31,7 @@ const DB = 'board'
 const STORE = 'drafts'
 const DELAY = 800
 const TAB = 'board.tab'
-// Drafts of closed tabs older than this are dropped.
+// Drafts of closed tabs older than this are dropped, unless they hold unsaved work.
 const KEEP_MS = 30 * 86_400_000
 
 const randomId = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`)
@@ -144,11 +144,11 @@ export async function restoreDraft(): Promise<boolean> {
   // A draft is free when its tab is gone: no lock is held for it (or it predates per-tab drafts).
   const free = (key: string) => !key.startsWith('tab:') || !held.has(lockOf(key.slice(4)))
   for (const { key, draft } of entries) {
-    if (key !== keyOf(tabId) && free(key) && now - (draft.at ?? 0) > KEEP_MS) void run('readwrite', (s) => s.delete(key)).catch(() => {})
+    if (key !== keyOf(tabId) && free(key) && draft.saved && now - (draft.at ?? 0) > KEEP_MS) void run('readwrite', (s) => s.delete(key)).catch(() => {})
   }
   const own = entries.find((e) => e.key === keyOf(tabId))
   const orphan = entries
-    .filter((e) => e.key !== keyOf(tabId) && free(e.key) && now - (e.draft.at ?? 0) <= KEEP_MS)
+    .filter((e) => e.key !== keyOf(tabId) && free(e.key) && (!e.draft.saved || now - (e.draft.at ?? 0) <= KEEP_MS))
     .sort((a, b) => (b.draft.at ?? 0) - (a.draft.at ?? 0))[0]
   const chosen = own ?? orphan
   const draft = chosen?.draft

@@ -17,7 +17,7 @@ const SNAP_PX = 6
 const MIN_SIZE = 8
 
 type Drag =
-  | { kind: 'pending'; start: Point; screen: Point; hit: string | null; shift: boolean }
+  | { kind: 'pending'; start: Point; screen: Point; hit: string | null; shift: boolean; deselect?: string[] }
   | { kind: 'move'; start: Point; tx: Transaction; applied: Point; startBox: Rect; targets: { xs: number[]; ys: number[]; boxes: Rect[] } }
   | { kind: 'marquee'; start: Point; base: string[] }
   | { kind: 'resize'; handle: Handle; tx: Transaction; frame: Frame; originals: Map<string, Element> }
@@ -345,16 +345,19 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
     if (hit && doc.board.elements[hit]?.type === 'table' && cellNode?.closest('[data-id]')?.getAttribute('data-id') === hit) {
       queueMicrotask(() => tableCell.set({ id: hit, row: cellNode.dataset.row!, col: cellNode.dataset.col! }))
     }
+    // Shift on something already selected removes it only if the press turns out to be a click,
+    // so Shift can also be held from the start of a drag along the grid.
+    let deselect: string[] | undefined
     if (hit) {
       const mates = groupMates(doc.board, hit)
       if (e.shiftKey) {
-        if (selection.has(hit)) selection.remove(mates)
+        if (selection.has(hit)) deselect = mates
         else selection.add(mates)
       } else if (!selection.has(hit)) selection.set(mates)
     } else if (!e.shiftKey) {
       selection.clear()
     }
-    drag = { kind: 'pending', start: p, screen: { x: e.clientX, y: e.clientY }, hit, shift: e.shiftKey }
+    drag = { kind: 'pending', start: p, screen: { x: e.clientX, y: e.clientY }, hit, shift: e.shiftKey, deselect }
   })
 
   board.addEventListener('pointermove', (e) => {
@@ -464,6 +467,7 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
     overlay.setMarquee(null)
     const { pageId, doc } = documentStore.get()
     if (current.kind === 'pending') {
+      if (!cancel && current.deselect) selection.remove(current.deselect)
       // A plain click on one member of a multi-selection narrows the selection to it.
       if (!cancel && current.hit && !current.shift && selection.get().size > 1 && doc) {
         const mates = groupMates(doc.board, current.hit)

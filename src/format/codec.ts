@@ -110,3 +110,33 @@ export async function encodeBoardFile(board: BoardLike, files: Record<string, Ui
   for (const [file, bytes] of Object.entries(entries)) zippable[file] = [bytes, { level: 0 }]
   return { bytes: zipSync(zippable), zipped }
 }
+
+// The size encodeBoardFile would write, worked out without decoding or zipping
+// anything, so it is cheap enough to run after every pause in editing. Exact for
+// the JSON form; for the zip form the compressed board.json is estimated.
+export function estimateBoardFileSize(board: BoardLike, files: Record<string, Uint8Array>): number {
+  const assets = board.assets ?? {}
+  const bytesOf = (a: AssetLike) => (a.data !== undefined ? base64Size(a.data) : a.path !== undefined ? (files[a.path]?.length ?? 0) : 0)
+  const total = Object.values(assets).reduce((sum, a) => sum + bytesOf(a), 0)
+  const zipped = total > ZIP_THRESHOLD
+  const shell: Record<string, AssetLike> = {}
+  let extra = 0
+  for (const [id, asset] of Object.entries(assets)) {
+    const { data, path, ...rest } = asset
+    const size = bytesOf(asset)
+    if (data === undefined && (path === undefined || !files[path])) {
+      shell[id] = asset
+    } else if (zipped) {
+      const file = path ?? `assets/${id}.${EXTENSIONS[asset.mime] ?? 'bin'}`
+      shell[id] = { ...rest, path: file }
+      // The file itself, stored, plus its local and central zip headers.
+      extra += size + 76 + file.length * 2
+    } else {
+      // Base64 never needs escaping in JSON, so its length adds up directly.
+      shell[id] = { ...rest, data: '' }
+      extra += data?.length ?? 4 * Math.ceil(size / 3)
+    }
+  }
+  const json = new TextEncoder().encode(JSON.stringify({ ...board, assets: shell })).length
+  return zipped ? Math.round(json * 0.3) + extra + 120 : json + extra
+}

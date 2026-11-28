@@ -1,4 +1,4 @@
-import { encodeBoardFile } from '../format/codec'
+import { estimateBoardFileSize } from '../format/codec'
 import { currentRevision, documentStore, setSize, type OpenDocument } from '../model/document'
 import { editor } from '../model/editor'
 
@@ -12,15 +12,12 @@ export function installSizeEstimate(): void {
   let doc: OpenDocument | null = null
   let measured = -1
 
-  const measure = async () => {
+  const measure = () => {
     const current = documentStore.get().doc
     const at = currentRevision()
     if (!current || current !== doc || at === measured) return
-    const { bytes } = await encodeBoardFile(current.board, current.files)
-    // Edits made while encoding will be measured on the next quiet moment.
-    if (documentStore.get().doc !== current || currentRevision() !== at) return
     measured = at
-    setSize(current, bytes.length)
+    setSize(current, estimateBoardFileSize(current.board, current.files))
   }
 
   const schedule = () => {
@@ -33,7 +30,7 @@ export function installSizeEstimate(): void {
     }
     if (!current || currentRevision() === measured) return
     clearTimeout(timer)
-    timer = window.setTimeout(() => void measure(), QUIET)
+    timer = window.setTimeout(measure, QUIET)
   }
   documentStore.subscribe(schedule)
   editor.subscribe(schedule)

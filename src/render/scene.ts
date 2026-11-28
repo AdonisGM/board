@@ -3,6 +3,7 @@ import { inflate, intersects, type Rect } from '../geometry/bounds'
 import { camera } from '../model/camera'
 import { documentStore, elementBounds } from '../model/document'
 import { editor, type Change } from '../model/editor'
+import { drawnHeights } from './drawn'
 import { countVotes, createElementNode, type RenderContext } from './elements'
 
 type Entry = { id: string; index: number; el: Element; bounds: Rect | null }
@@ -62,6 +63,7 @@ export function mountScene(world: HTMLElement, onEmbedSave: (el: HtmlElement, st
   const cull = () => {
     frame = 0
     const view = visibleRect()
+    const grown: [string, HTMLElement][] = []
     for (const entry of entries) {
       const visible = entry.bounds !== null && intersects(entry.bounds, view)
       if (visible === mounted.has(entry.id)) continue
@@ -72,11 +74,14 @@ export function mountScene(world: HTMLElement, onEmbedSave: (el: HtmlElement, st
       if (visible) {
         world.append(node)
         mounted.add(entry.id)
+        if (entry.el.type === 'table' || entry.el.type === 'text') grown.push([entry.id, node])
       } else {
         node.remove()
         mounted.delete(entry.id)
       }
     }
+    // Read after every node is in, so the browser lays them out once.
+    for (const [id, node] of grown) drawnHeights.set(id, node.offsetHeight)
   }
 
   const schedule = () => {
@@ -106,6 +111,7 @@ export function mountScene(world: HTMLElement, onEmbedSave: (el: HtmlElement, st
     if (shown === doc && key === (world.dataset.page ?? null)) return
     shown = doc
     world.replaceChildren()
+    drawnHeights.clear()
     nodes.clear()
     bounds.clear()
     mounted.clear()

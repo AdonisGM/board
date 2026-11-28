@@ -26,7 +26,8 @@ export const SHORTCUTS: Partial<Record<CommandId, Shortcut>> = {
   showGrid: "mod+'",
   snapGrid: "shift+mod+'",
   darkMode: 'alt+shift+d',
-  fullScreen: { mac: 'ctrl+mod+f', other: 'f11' },
+  // Browsers keep F11 for their own full screen, so the page uses Ctrl+Shift+F there.
+  fullScreen: { mac: 'ctrl+mod+f', other: 'shift+mod+f' },
   bringToFront: 'alt+mod+]',
   bringForward: 'mod+]',
   sendBackward: 'mod+[',

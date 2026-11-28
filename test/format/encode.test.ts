@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { base64ToBytes, bytesToBase64, decodeBoardFile, encodeBoardFile, isZip, missingAssetFiles, ZIP_THRESHOLD } from '../../src/format/codec'
+import { base64ToBytes, bytesToBase64, decodeBoardFile, encodeBoardFile, estimateBoardFileSize, isZip, missingAssetFiles, ZIP_THRESHOLD } from '../../src/format/codec'
 import { parseBoard } from '../../src/format/validate'
 import { showcase } from './helpers'
 
@@ -72,6 +72,19 @@ describe('saving a board', () => {
     const back = await reopen(json.bytes)
     expect(back.issues).toEqual([])
     expect(Object.values(back.board.assets).every((a) => a.data !== undefined && a.path === undefined)).toBe(true)
+  })
+
+  it('estimates the saved size exactly for JSON and closely for zip', async () => {
+    const board = showcase()
+    expect(estimateBoardFileSize(board, {})).toBe((await encodeBoardFile(board, {})).bytes.length)
+    // A board opened from a zip, saved back as JSON once its big image is gone.
+    const opened = await reopen((await encodeBoardFile(withImage(noise(ZIP_THRESHOLD + 10)), {})).bytes)
+    const zipSize = (await encodeBoardFile(opened.board, opened.files)).bytes.length
+    expect(Math.abs(estimateBoardFileSize(opened.board, opened.files) - zipSize) / zipSize).toBeLessThan(0.01)
+    const small = structuredClone(opened.board) as typeof opened.board
+    small.assets['a-big'] = { mime: 'image/png', path: 'assets/a-big.png' }
+    const files = { 'assets/a-big.png': noise(5000) }
+    expect(estimateBoardFileSize(small, files)).toBe((await encodeBoardFile(small, files)).bytes.length)
   })
 
   it('keeps a zip board zipped while its files are still large, reusing their paths', async () => {
