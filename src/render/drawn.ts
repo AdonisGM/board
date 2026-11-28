@@ -1,15 +1,22 @@
-// Tables and text grow with their content, so the height a file stores for them
-// can lag behind what is drawn (an older file, a font that loaded late). The scene
-// records the drawn height of each one it shows; hit testing and selection use it.
+// Text and tables size to their content, so the box a file stores for them can
+// differ from what is drawn: an older or hand-written file, a font that loaded
+// late. The scene records the drawn size of each one it shows; clicking, marquee
+// selection and selection frames use it, so they match what is on screen.
 
-const heights = new Map<string, number>()
+const sizes = new Map<string, { w: number; h: number }>()
 
-export const drawnHeights = {
-  set: (id: string, h: number) => heights.set(id, h),
-  clear: () => heights.clear(),
+export const drawnSizes = {
+  set: (id: string, w: number, h: number) => sizes.set(id, { w, h }),
+  clear: () => sizes.clear(),
 }
 
-export function drawnHeight(el: { id: string; type: string; h?: number }): number {
-  if (el.type !== 'table' && el.type !== 'text') return el.h ?? 0
-  return heights.get(el.id) ?? el.h ?? 0
+type Sized = { id: string; type: string; w?: number; h?: number }
+
+const grows = (el: Sized) => el.type === 'table' || el.type === 'text'
+
+export function drawnSize(el: Sized): { w: number; h: number } {
+  const stored = { w: el.w ?? 0, h: el.h ?? 0 }
+  return grows(el) ? (sizes.get(el.id) ?? stored) : stored
 }
+
+export const drawnHeight = (el: Sized) => drawnSize(el).h

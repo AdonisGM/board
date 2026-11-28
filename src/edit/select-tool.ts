@@ -1,11 +1,11 @@
 import type { Element } from '../format/types'
 import type { Point, Rect } from '../geometry/bounds'
 import { camera } from '../model/camera'
-import { documentStore, elementBounds } from '../model/document'
+import { documentStore } from '../model/document'
 import { editor, type Transaction } from '../model/editor'
 import { tools } from '../model/tools'
 import { view } from '../ui/view-settings'
-import { elementsIn, hits, hitTest } from './hit'
+import { elementsIn, hits, hitTest, visibleBounds } from './hit'
 import { GRID, groupMates, moveBy, reparent, snap, withDependents } from './ops'
 import { connectable, rotatePoint, type Frame, type Guide, type Handle, type Overlay } from './overlay'
 import { selection } from './selection'
@@ -53,7 +53,7 @@ function snapTargets(moving: Set<string>): { xs: number[]; ys: number[]; boxes: 
     if (moving.has(id)) continue
     const el = board.elements[id]
     if (!el || el.type === 'arrow' || el.type === 'sticker') continue
-    const b = elementBounds(board, el)
+    const b = visibleBounds(board, el)
     if (!b || b.x > view.x + view.w || b.y > view.y + view.h || b.x + b.w < view.x || b.y + b.h < view.y) continue
     boxes.push(b)
     xs.push(b.x, b.x + b.w / 2, b.x + b.w)
@@ -65,7 +65,7 @@ function snapTargets(moving: Set<string>): { xs: number[]; ys: number[]; boxes: 
 function selectionBox(ids: Iterable<string>): Rect | null {
   const board = documentStore.get().doc?.board
   if (!board) return null
-  const boxes = [...ids].flatMap((id) => (board.elements[id] ? (elementBounds(board, board.elements[id]) ?? []) : []))
+  const boxes = [...ids].flatMap((id) => (board.elements[id] ? (visibleBounds(board, board.elements[id]) ?? []) : []))
   if (!boxes.length) return null
   const x0 = Math.min(...boxes.map((b) => b.x))
   const y0 = Math.min(...boxes.map((b) => b.y))

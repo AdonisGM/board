@@ -1,8 +1,8 @@
 import type { Board, Element } from '../format/types'
 import { routeArrow } from '../geometry/arrow-route'
-import { SECTION_TITLE_BAND, type Point, type Rect } from '../geometry/bounds'
+import { rotatedBounds, SECTION_TITLE_BAND, type Point, type Rect } from '../geometry/bounds'
 import { elementBounds, elementBox } from '../model/document'
-import { drawnHeight } from '../render/drawn'
+import { drawnSize } from '../render/drawn'
 
 // Hit testing in world coordinates, top-most element first.
 
@@ -40,9 +40,9 @@ export function hits(board: Board, el: Element, p: Point, slop: number): boolean
     for (let i = 1; i < pts.length; i++) if (distanceToSegment(p, pts[i - 1], pts[i]) <= slop + (el.width ?? 2)) return true
     return false
   }
-  const h = drawnHeight(el)
-  const q = toLocal({ ...el, h }, p)
-  const inside = q.x >= el.x - slop && q.x <= el.x + el.w + slop && q.y >= el.y - slop && q.y <= el.y + h + slop
+  const { w, h } = drawnSize(el)
+  const q = toLocal({ ...el, w, h }, p)
+  const inside = q.x >= el.x - slop && q.x <= el.x + w + slop && q.y >= el.y - slop && q.y <= el.y + h + slop
   if (el.type !== 'container') return inside
   // A section is picked by its title band or its frame, so the space inside stays free for selecting its contents.
   const band = q.x >= el.x && q.x <= el.x + el.w && q.y >= el.y - SECTION_TITLE_BAND && q.y < el.y
@@ -60,14 +60,33 @@ export function hitTest(board: Board, order: string[], p: Point, slop: number, i
   return null
 }
 
-// Elements lying entirely inside a rectangle (marquee selection).
+// The box marquee selection tests: what is drawn, with no padding. An arrow is its
+// path, a section its frame, text and tables their drawn size.
+export function visibleBounds(board: Board, el: Element): Rect | null {
+  if (el.type === 'arrow') {
+    const pts = arrowPoints(board, el)
+    if (!pts.length) return null
+    const xs = pts.map((p) => p.x)
+    const ys = pts.map((p) => p.y)
+    const x = Math.min(...xs)
+    const y = Math.min(...ys)
+    return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y }
+  }
+  if (el.type === 'container') return { x: el.x, y: el.y, w: el.w, h: el.h }
+  if (el.type === 'text' || el.type === 'table') {
+    // Drawn boxes turn about their own centre, as the renderer rotates them.
+    const { w, h } = drawnSize(el)
+    return rotatedBounds({ x: el.x, y: el.y, w, h }, el.rotation ?? 0)
+  }
+  return elementBounds(board, el)
+}
+
+// Elements lying entirely inside a rectangle (marquee selection), judged by what is drawn.
 export function elementsIn(board: Board, order: string[], r: Rect, includeLocked = false): string[] {
   return order.filter((id) => {
     const el = board.elements[id]
     if (!el || (el.locked && !includeLocked)) return false
-    const b = elementBounds(board, el)
-    // Tables and text reach as far down as they are drawn.
-    const bottom = b ? Math.max(b.y + b.h, el.type === 'table' || el.type === 'text' ? el.y + drawnHeight(el) : 0) : 0
-    return !!b && b.x >= r.x && b.y >= r.y && b.x + b.w <= r.x + r.w && bottom <= r.y + r.h
+    const b = visibleBounds(board, el)
+    return !!b && b.x >= r.x && b.y >= r.y && b.x + b.w <= r.x + r.w && b.y + b.h <= r.y + r.h
   })
 }

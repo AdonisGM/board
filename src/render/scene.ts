@@ -3,7 +3,7 @@ import { inflate, intersects, type Rect } from '../geometry/bounds'
 import { camera } from '../model/camera'
 import { documentStore, elementBounds } from '../model/document'
 import { editor, type Change } from '../model/editor'
-import { drawnHeights } from './drawn'
+import { drawnSizes } from './drawn'
 import { countVotes, createElementNode, type RenderContext } from './elements'
 
 type Entry = { id: string; index: number; el: Element; bounds: Rect | null }
@@ -83,7 +83,7 @@ export function mountScene(world: HTMLElement, onEmbedSave: (el: HtmlElement, st
       }
     }
     // Read after every node is in, so the browser lays them out once.
-    for (const [id, node] of grown) drawnHeights.set(id, node.offsetHeight)
+    for (const [id, node] of grown) drawnSizes.set(id, node.offsetWidth, node.offsetHeight)
   }
 
   const schedule = () => {
@@ -113,7 +113,7 @@ export function mountScene(world: HTMLElement, onEmbedSave: (el: HtmlElement, st
     if (shown === doc && key === (world.dataset.page ?? null)) return
     shown = doc
     world.replaceChildren()
-    drawnHeights.clear()
+    drawnSizes.clear()
     nodes.clear()
     bounds.clear()
     mounted.clear()

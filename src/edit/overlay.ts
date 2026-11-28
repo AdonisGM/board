@@ -3,7 +3,7 @@ import { SECTION_TITLE_BAND, union, type Point, type Rect } from '../geometry/bo
 import { camera } from '../model/camera'
 import { documentStore, elementBounds } from '../model/document'
 import { editor } from '../model/editor'
-import { drawnHeight } from '../render/drawn'
+import { drawnSize } from '../render/drawn'
 import { arrowPoints } from './hit'
 import { selection } from './selection'
 import { colIds } from './table'
@@ -71,7 +71,8 @@ export function selectionFrame(ids: string[]): Frame | null {
   const els = ids.map((id) => board.elements[id]).filter(Boolean)
   if (els.length === 1 && els[0].type !== 'arrow') {
     const el = els[0]
-    return { x: el.x, y: el.y, w: el.w, h: drawnHeight(el), rotation: el.rotation ?? 0, single: el }
+    const { w, h } = drawnSize(el)
+    return { x: el.x, y: el.y, w, h, rotation: el.rotation ?? 0, single: el }
   }
   const box = union(els.flatMap((el) => elementBounds(board, el) ?? []))
   return box ? { ...box, rotation: 0, single: null } : null
@@ -100,12 +101,12 @@ export function mountOverlay(host: HTMLElement): Overlay {
     if (!board) return null
     if (el.type === 'arrow') return poly(arrowPoints(board, el), cls, false)
     const top = el.type === 'container' ? el.y - SECTION_TITLE_BAND : el.y
-    const h = drawnHeight(el)
-    const c = { x: el.x + el.w / 2, y: el.y + h / 2 }
+    const { w, h } = drawnSize(el)
+    const c = { x: el.x + w / 2, y: el.y + h / 2 }
     const corners = [
       { x: el.x, y: top },
-      { x: el.x + el.w, y: top },
-      { x: el.x + el.w, y: el.y + h },
+      { x: el.x + w, y: top },
+      { x: el.x + w, y: el.y + h },
       { x: el.x, y: el.y + h },
     ].map((p) => rotatePoint(p, c, el.rotation ?? 0))
     return poly(corners, cls)
@@ -186,7 +187,7 @@ export function mountOverlay(host: HTMLElement): Overlay {
       if (!lone.rotation) {
         let x = lone.x
         const top = toScreen({ x: lone.x, y: lone.y })
-        const height = drawnHeight(lone) * camera.get().z
+        const height = drawnSize(lone).h * camera.get().z
         for (const col of colIds(lone)) {
           x += lone.cols[col].w
           const s = toScreen({ x, y: lone.y })
