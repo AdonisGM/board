@@ -11,11 +11,18 @@ export type ViewSettings = {
 }
 
 const KEY = 'board.view'
-const DEFAULTS: ViewSettings = { theme: 'dark', grid: true, toolbar: true, pages: true, snapGrid: true, snapObjects: true }
+// Moving is free by default; elements still snap to each other. Grid snapping is opt-in.
+const DEFAULTS: ViewSettings = { theme: 'dark', grid: true, toolbar: true, pages: true, snapGrid: false, snapObjects: true }
+// Bumped when a default changes in a way stored settings should not keep.
+const VERSION = 2
 
 function read(): ViewSettings {
   try {
-    return { ...DEFAULTS, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<ViewSettings>) }
+    const stored = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<ViewSettings> & { v?: number }
+    // Version 1 saved Snap to Grid as on for everyone; that was the old default, not a choice.
+    if ((stored.v ?? 1) < 2) delete stored.snapGrid
+    delete stored.v
+    return { ...DEFAULTS, ...stored }
   } catch {
     return { ...DEFAULTS }
   }
@@ -34,7 +41,7 @@ export const view = {
   get: () => settings,
   set(patch: Partial<ViewSettings>): void {
     settings = { ...settings, ...patch }
-    localStorage.setItem(KEY, JSON.stringify(settings))
+    localStorage.setItem(KEY, JSON.stringify({ ...settings, v: VERSION }))
     apply()
     for (const fn of listeners) fn(settings)
   },

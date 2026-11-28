@@ -68,36 +68,105 @@ function selectionBox(ids: Iterable<string>): Rect | null {
   return { x: x0, y: y0, w: Math.max(...boxes.map((b) => b.x + b.w)) - x0, h: Math.max(...boxes.map((b) => b.y + b.h)) - y0 }
 }
 
-// Snaps a moved box to other elements' edges and centres first, then to the grid.
-function snapMove(box: Rect, dx: number, dy: number, targets: { xs: number[]; ys: number[]; boxes: Rect[] }, free: boolean) {
+type Targets = { xs: number[]; ys: number[]; boxes: Rect[] }
+type Candidate = { d: number; marks: (box: Rect) => Guide[] }
+
+const right = (b: Rect) => b.x + b.w
+const bottom = (b: Rect) => b.y + b.h
+
+// A measured gap between two boxes along one axis, drawn at the middle of where they overlap across it.
+function gapMark(axis: 'x' | 'y', a: Rect, b: Rect, from: number, to: number): Guide {
+  if (axis === 'x') {
+    const y = (Math.max(a.y, b.y) + Math.min(bottom(a), bottom(b))) / 2
+    return { x1: from, y1: y, x2: to, y2: y, kind: 'gap' }
+  }
+  const x = (Math.max(a.x, b.x) + Math.min(right(a), right(b))) / 2
+  return { x1: x, y1: from, x2: x, y2: to, kind: 'gap' }
+}
+
+// Positions along `axis` that space the box evenly: halfway between its neighbours, or
+// as far from one neighbour as that neighbour is from the next. Like draw.io's spacing guides.
+function spacing(axis: 'x' | 'y', box: Rect, boxes: Rect[], limit: number): Candidate | null {
+  const [pos, size, end] = axis === 'x' ? ([(b: Rect) => b.x, (b: Rect) => b.w, right] as const) : ([(b: Rect) => b.y, (b: Rect) => b.h, bottom] as const)
+  const across = (o: Rect) => (axis === 'x' ? o.y < bottom(box) && bottom(o) > box.y : o.x < right(box) && right(o) > box.x)
+  const line = boxes.filter(across)
+  const mid = pos(box) + size(box) / 2
+  const before = line.filter((o) => end(o) <= mid).sort((a, b) => end(b) - end(a))
+  const after = line.filter((o) => pos(o) >= mid).sort((a, b) => pos(a) - pos(b))
+  const options: { at: number; marks: (b: Rect) => Guide[] }[] = []
+  const prev = before[0]
+  const next = after[0]
+  if (prev && next) {
+    const at = (end(prev) + pos(next) - size(box)) / 2
+    if (at >= end(prev) && at + size(box) <= pos(next)) options.push({ at, marks: (b) => [gapMark(axis, prev, b, end(prev), pos(b)), gapMark(axis, b, next, end(b), pos(next))] })
+  }
+  if (prev) {
+    const prev2 = line.filter((o) => end(o) <= pos(prev)).sort((a, b) => end(b) - end(a))[0]
+    if (prev2) {
+      const at = end(prev) + (pos(prev) - end(prev2))
+      options.push({ at, marks: (b) => [gapMark(axis, prev2, prev, end(prev2), pos(prev)), gapMark(axis, prev, b, end(prev), pos(b))] })
+    }
+  }
+  if (next) {
+    const next2 = line.filter((o) => pos(o) >= end(next)).sort((a, b) => pos(a) - pos(b))[0]
+    if (next2) {
+      const at = pos(next) - (pos(next2) - end(next)) - size(box)
+      options.push({ at, marks: (b) => [gapMark(axis, b, next, end(b), pos(next)), gapMark(axis, next, next2, end(next), pos(next2))] })
+    }
+  }
+  let best: Candidate | null = null
+  for (const o of options) {
+    const d = o.at - pos(box)
+    if (Math.abs(d) <= limit && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, marks: o.marks }
+  }
+  return best
+}
+
+// Moving is free. Near other elements the box clicks into line with their edges and
+// centres, or into even spacing; Shift steps along the grid instead (also when Snap to
+// Grid is on); Alt turns all of it off.
+function snapMove(box: Rect, dx: number, dy: number, targets: Targets, keys: { free: boolean; grid: boolean }) {
   const guides: Guide[] = []
-  if (free) return { dx, dy, guides }
-  const z = camera.get().z
-  const limit = SNAP_PX / z
+  if (keys.free) return { dx, dy, guides }
   const s = view.get()
-  let bestX: { d: number; line: number } | null = null
-  let bestY: { d: number; line: number } | null = null
-  if (s.snapObjects) {
-    const mx = [box.x + dx, box.x + dx + box.w / 2, box.x + dx + box.w]
-    const my = [box.y + dy, box.y + dy + box.h / 2, box.y + dy + box.h]
-    for (const t of targets.xs) for (const m of mx) if (Math.abs(t - m) <= limit && (!bestX || Math.abs(t - m) < Math.abs(bestX.d))) bestX = { d: t - m, line: t }
-    for (const t of targets.ys) for (const m of my) if (Math.abs(t - m) <= limit && (!bestY || Math.abs(t - m) < Math.abs(bestY.d))) bestY = { d: t - m, line: t }
-  }
-  if (bestX) dx += bestX.d
-  else if (s.snapGrid) dx = snap(box.x + dx) - box.x
-  if (bestY) dy += bestY.d
-  else if (s.snapGrid) dy = snap(box.y + dy) - box.y
+  if (keys.grid || s.snapGrid) return { dx: snap(box.x + dx) - box.x, dy: snap(box.y + dy) - box.y, guides }
+  if (!s.snapObjects) return { dx, dy, guides }
+  const limit = SNAP_PX / camera.get().z
   const moved = { x: box.x + dx, y: box.y + dy, w: box.w, h: box.h }
-  if (bestX) {
-    const near = targets.boxes.filter((b) => [b.x, b.x + b.w / 2, b.x + b.w].some((v) => Math.abs(v - bestX!.line) < 0.01))
-    const ys = [moved.y, moved.y + moved.h, ...near.flatMap((b) => [b.y, b.y + b.h])]
-    guides.push({ x1: bestX.line, y1: Math.min(...ys), x2: bestX.line, y2: Math.max(...ys) })
+
+  const align = (axis: 'x' | 'y'): (Candidate & { line: number }) | null => {
+    const marks = axis === 'x' ? [moved.x, moved.x + moved.w / 2, right(moved)] : [moved.y, moved.y + moved.h / 2, bottom(moved)]
+    let best: (Candidate & { line: number }) | null = null
+    for (const t of axis === 'x' ? targets.xs : targets.ys)
+      for (const m of marks) {
+        const d = t - m
+        if (Math.abs(d) > limit || (best && Math.abs(d) >= Math.abs(best.d))) continue
+        best = {
+          d,
+          line: t,
+          marks: (b) => {
+            const near = targets.boxes.filter((o) => (axis === 'x' ? [o.x, o.x + o.w / 2, right(o)] : [o.y, o.y + o.h / 2, bottom(o)]).some((v) => Math.abs(v - t) < 0.01))
+            if (axis === 'x') {
+              const ys = [b.y, bottom(b), ...near.flatMap((o) => [o.y, bottom(o)])]
+              return [{ x1: t, y1: Math.min(...ys), x2: t, y2: Math.max(...ys) }]
+            }
+            const xs = [b.x, right(b), ...near.flatMap((o) => [o.x, right(o)])]
+            return [{ x1: Math.min(...xs), y1: t, x2: Math.max(...xs), y2: t }]
+          },
+        }
+      }
+    return best
   }
-  if (bestY) {
-    const near = targets.boxes.filter((b) => [b.y, b.y + b.h / 2, b.y + b.h].some((v) => Math.abs(v - bestY!.line) < 0.01))
-    const xs = [moved.x, moved.x + moved.w, ...near.flatMap((b) => [b.x, b.x + b.w])]
-    guides.push({ x1: Math.min(...xs), y1: bestY.line, x2: Math.max(...xs), y2: bestY.line })
-  }
+
+  // Lining up wins over spacing when both are as close.
+  const pick = (a: Candidate | null, b: Candidate | null) => (a && (!b || Math.abs(a.d) <= Math.abs(b.d)) ? a : b)
+  const onX = pick(align('x'), spacing('x', moved, targets.boxes, limit))
+  const onY = pick(align('y'), spacing('y', moved, targets.boxes, limit))
+  if (onX) dx += onX.d
+  if (onY) dy += onY.d
+  const final = { x: box.x + dx, y: box.y + dy, w: box.w, h: box.h }
+  if (onX) guides.push(...onX.marks(final))
+  if (onY) guides.push(...onY.marks(final))
   return { dx, dy, guides }
 }
 
@@ -282,7 +351,7 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
     }
 
     if (drag.kind === 'move') {
-      const want = snapMove(drag.startBox, p.x - drag.start.x, p.y - drag.start.y, drag.targets, e.altKey)
+      const want = snapMove(drag.startBox, p.x - drag.start.x, p.y - drag.start.y, drag.targets, { free: e.altKey, grid: e.shiftKey })
       moveBy(drag.tx, selection.ids(), want.dx - drag.applied.x, want.dy - drag.applied.y)
       drag.applied = { x: want.dx, y: want.dy }
       overlay.setGuides(want.guides)

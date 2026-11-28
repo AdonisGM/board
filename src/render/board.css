@@ -111,6 +111,12 @@ polyline.ov-hover {
   stroke-dasharray: 4 3;
 }
 
+.ov-gap {
+  fill: none;
+  stroke: var(--ink-terracotta);
+  stroke-width: 1.25;
+}
+
 .board[data-creating='true'] {
   cursor: crosshair;
 }

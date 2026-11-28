@@ -46,6 +46,7 @@ function groups(): Group[] {
     rows: [
       { label: h.addToSelection, keys: [shift], text: `+ ${h.click}` },
       { label: h.selectArea, text: h.dragEmpty },
+      { label: h.moveGrid, keys: [shift], text: `+ ${h.drag}` },
       { label: h.moveFree, keys: [alt], text: `+ ${h.drag}` },
       { label: h.resizeGrid, keys: [shift], text: `+ ${h.dragHandle}` },
       { label: h.resizeRatio, keys: [mod], text: `+ ${h.dragHandle}` },

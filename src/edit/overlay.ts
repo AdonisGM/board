@@ -10,7 +10,8 @@ import { selection } from './selection'
 // so their size does not change with zoom. Only the handles take pointer events.
 
 export type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate' | 'connect'
-export type Guide = { x1: number; y1: number; x2: number; y2: number }
+// A line to show while snapping: an alignment line, or a measured gap (`kind: 'gap'`).
+export type Guide = { x1: number; y1: number; x2: number; y2: number; kind?: 'gap' }
 
 // The box the handles sit on, in world units, rotated by `rotation` degrees around its centre.
 export type Frame = { x: number; y: number; w: number; h: number; rotation: number; single: Element | null }
@@ -180,7 +181,20 @@ export function mountOverlay(board: HTMLElement): Overlay {
     for (const g of guides) {
       const a = toScreen({ x: g.x1, y: g.y1 })
       const b = toScreen({ x: g.x2, y: g.y2 })
-      root.append(svg('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'ov-guide' }))
+      if (g.kind !== 'gap') {
+        root.append(svg('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, class: 'ov-guide' }))
+        continue
+      }
+      // A gap: a line between the two edges with a short tick at each end.
+      const len = Math.hypot(b.x - a.x, b.y - a.y) || 1
+      const nx = (-(b.y - a.y) / len) * 5
+      const ny = ((b.x - a.x) / len) * 5
+      root.append(
+        svg('path', {
+          d: `M${a.x},${a.y}L${b.x},${b.y}M${a.x + nx},${a.y + ny}L${a.x - nx},${a.y - ny}M${b.x + nx},${b.y + ny}L${b.x - nx},${b.y - ny}`,
+          class: 'ov-gap',
+        }),
+      )
     }
   }
 
