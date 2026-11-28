@@ -4,7 +4,6 @@ import {
   Hand,
   Image,
   Link,
-  MessageCircle,
   MousePointer2,
   MoveUpRight,
   Pencil,
@@ -39,8 +38,6 @@ const TOOLS: (ToolDef | 'divider')[] = [
   { command: 'toolEmbed', icon: CodeXml },
   { command: 'toolLink', icon: Link },
   { command: 'toolSticker', icon: SmilePlus },
-  'divider',
-  { command: 'toolComment', icon: MessageCircle },
 ]
 
 const HOLDABLE = new Set<ToolId>(['toolNote', 'toolShape', 'toolText', 'toolSection', 'toolArrow', 'toolTable', 'toolEmbed', 'toolLink'])

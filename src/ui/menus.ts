@@ -94,7 +94,6 @@ export const MENUS: MenuDef[] = [
     items: [
       { command: 'toolbar', checked: () => view.get().toolbar },
       { command: 'pages', checked: () => view.get().pages },
-      { command: 'comments', checked: false },
     ],
   },
   {

@@ -505,7 +505,6 @@ const en = {
     lock: 'Lock',
     toolbar: 'Toolbar',
     pages: 'Pages',
-    comments: 'Comments',
     shortcuts: 'Keyboard Shortcuts',
     fileFormat: 'File Format',
     about: 'About Board',
@@ -524,7 +523,6 @@ const en = {
     toolEmbed: 'HTML Embed',
     toolLink: 'Link Card',
     toolSticker: 'Sticker',
-    toolComment: 'Comment',
   },
 }
 
@@ -1031,7 +1029,6 @@ const vi: Strings = {
     lock: 'Khoá',
     toolbar: 'Thanh công cụ',
     pages: 'Trang',
-    comments: 'Bình luận',
     shortcuts: 'Phím tắt',
     fileFormat: 'Định dạng file',
     about: 'Giới thiệu',
@@ -1050,7 +1047,6 @@ const vi: Strings = {
     toolEmbed: 'Nhúng HTML',
     toolLink: 'Thẻ liên kết',
     toolSticker: 'Nhãn dán',
-    toolComment: 'Bình luận',
   },
 }
 

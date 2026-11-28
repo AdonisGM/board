@@ -49,7 +49,6 @@ export const SHORTCUTS: Partial<Record<CommandId, Shortcut>> = {
   toolEmbed: 'e',
   toolLink: 'k',
   toolSticker: 's',
-  toolComment: 'c',
 }
 
 const handlers = new Map<CommandId, () => void>()

@@ -70,8 +70,7 @@ registerCommand('closeBoard', async () => {
   tools.set('toolSelect')
   closeDocument()
 })
-// Comments are not built yet; leaving the tool without a command greys it out.
-for (const id of TOOL_IDS) if (id !== 'toolComment') registerCommand(id, () => tools.set(id))
+for (const id of TOOL_IDS) registerCommand(id, () => tools.set(id))
 registerAbout()
 registerShortcutsHelp()
 registerFileFormat()
