@@ -11,9 +11,16 @@ body {
   background: var(--bg);
 }
 
-/* Taps on a tablet: no double-tap zoom of the page, no callout on a held button. */
-html {
+/* Taps on a tablet: no double-tap zoom of the page, no callout on a held button.
+   Safari on an iPad zooms on a quick second tap (tapping the logo for its party),
+   and may look only at what was tapped, often a drawing inside a button: so every
+   element outside the board says it too. The board keeps its own none. */
+html,
+body :not(.board, .board *) {
   touch-action: manipulation;
+}
+
+html {
   -webkit-touch-callout: none;
 }
 
