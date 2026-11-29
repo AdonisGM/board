@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- A finger dragged across the board moves the board, even over elements; it moves an element only once a tap has selected it.
+
 ## 1.1.0
 
 Editing on an iPad.

@@ -93,7 +93,7 @@ test('a tap selects, a tap on nothing clears, and a double tap edits words', asy
 test.describe('with several fingers', () => {
   multiTouch()
 
-  test('a finger taps to select, and drags an element to move it', async ({ app }) => {
+  test('a finger taps to select, drags a selected element to move it, and pans over one not selected', async ({ app }) => {
     await twoShapes(app)
     const touch = await Fingers.on(app.page)
     await touch.tap(await app.centre('a'))
@@ -101,8 +101,18 @@ test.describe('with several fingers', () => {
     await touch.tap({ x: 700, y: 520 })
     expect(await app.selection()).toEqual([])
 
-    await touch.drag(await app.centre('b'), { x: 60, y: 40 })
+    // Not selected: the board moves, the element stays.
+    const b = await app.centre('b')
+    await touch.drag(b, { x: -60, y: -40 })
+    await expect.poll(async () => (await camera(app)).x).toBe(-60)
+    expect(await camera(app)).toMatchObject({ x: -60, y: -40, z: 1 })
+    expect(await app.selection()).toEqual([])
+    expect(await app.el('b')).toMatchObject({ x: 400, y: 100 })
+
+    await app.camera(0, 0, 1)
+    await touch.tap(b)
     expect(await app.selection()).toEqual(['b'])
+    await touch.drag(b, { x: 60, y: 40 })
     await expect.poll(async () => (await app.el('b')).x).toBe(460)
     expect(await app.el('b')).toMatchObject({ x: 460, y: 140 })
     expect(await camera(app)).toMatchObject({ x: 0, y: 0, z: 1 })
@@ -137,6 +147,7 @@ test.describe('with several fingers', () => {
     await twoShapes(app)
     const touch = await Fingers.on(app.page)
     const a = await app.centre('a')
+    await touch.tap(a)
     await touch.down(a)
     await touch.move([a], [{ x: a.x + 30, y: a.y }])
     // Chromium hands finger moves to the page once a frame.

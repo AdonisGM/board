@@ -20,7 +20,7 @@ const MIN_SIZE = 8
 
 type Drag =
   // `again`: the press was on a group that was already selected (a click then picks the one element).
-  // `finger`: a finger's press, which selects only once it turns out to be a tap or a drag.
+  // `finger`: a finger's press, which selects only once it turns out to be a tap.
   | {
       kind: 'pending'
       start: Point
@@ -469,7 +469,7 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
     }
     const screen = { x: e.clientX, y: e.clientY }
     if (finger) {
-      // Two fingers often land a moment apart: nothing is selected until this one taps or drags.
+      // Two fingers often land a moment apart: nothing is selected until this one taps.
       const id = e.pointerId
       const timer = window.setTimeout(() => longPress(id, screen), LONG_PRESS)
       drag = { kind: 'pending', start: p, screen, hit, shift: false, finger: { id, timer } }
@@ -500,11 +500,10 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
       if (drag.finger && drag.finger.id !== e.pointerId) return
       if (Math.hypot(e.clientX - drag.screen.x, e.clientY - drag.screen.y) < (drag.finger ? TOUCH_SLOP : DRAG_START)) return
       if (drag.finger) {
-        // A finger takes along an element it may move, selecting it as a press would;
-        // anywhere else it pans, from where it went down.
+        // A finger moves only what a tap has already selected; anywhere else, on an
+        // element not yet selected too, it pans, from where it went down. A board full
+        // of elements still scrolls under a finger.
         window.clearTimeout(drag.finger.timer)
-        const el = drag.hit ? doc.board.elements[drag.hit] : null
-        if (drag.hit && el && !el.locked && canEdit()) pressSelect(doc.board, drag.hit, false)
         const movable = !!drag.hit && selection.has(drag.hit) && canEdit() && !selection.ids().some((id) => doc.board.elements[id]?.locked)
         if (!movable) {
           touch.release(e.pointerId)
