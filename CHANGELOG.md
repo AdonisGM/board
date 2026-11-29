@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0
+
+Editing on an iPad.
+
+- Fingers on a tablet: a tap selects, a drag moves what it starts on (or the board, from empty space), two fingers pinch, a held finger opens the menu (with Open Link), a double tap edits, and handles are easier to hit. Once an Apple Pencil has drawn, a finger with the Pen tool moves the board.
+- Panels and menus are a little larger where a finger is the main pointer.
+- Quick taps (on the logo, say) no longer zoom the page on an iPad, and holding a finger no longer brings up Safari's callout.
+
 ## 1.0.0
 
 The first public release.
@@ -28,7 +36,6 @@ The first public release.
 - Arrows on one side of an element spread out instead of meeting in one point.
 - A properties bar for the selection or the tool in hand; a right-click menu; a shortcut for every tool; double-click a tool to keep it.
 - Copy, cut, paste and duplicate; pasting lands where the pointer is, or beside the original right after copying; right-click › Paste lands where the menu opened.
-- Fingers on a tablet: a tap selects, a drag moves what it starts on (or the board, from empty space), two fingers pinch, a held finger opens the menu (with Open Link), a double tap edits, and handles are easier to hit. Once an Apple Pencil has drawn, a finger with the Pen tool moves the board.
 
 ### Import and export
 
