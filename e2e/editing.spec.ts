@@ -10,6 +10,38 @@ test('moves a shape, then undoes and redoes it', async ({ app, page }) => {
   expect(await app.el('a')).toMatchObject({ x: 357, y: 263 })
 })
 
+test('Undo and Redo beside the toolbar are always there, and work only when there is a step', async ({ app, page }) => {
+  const undo = page.locator('.ui-history [data-command=undo]')
+  const redo = page.locator('.ui-history [data-command=redo]')
+  await app.board([shape('a', 200, 200)])
+  await expect(undo).toHaveAttribute('aria-disabled', 'true')
+  await expect(redo).toHaveAttribute('aria-disabled', 'true')
+
+  await app.drag(await app.centre('a'), { x: 100, y: 0 })
+  await expect(undo).toHaveAttribute('aria-disabled', 'false')
+  await expect(redo).toHaveAttribute('aria-disabled', 'true')
+  await undo.click()
+  expect(await app.el('a')).toMatchObject({ x: 200, y: 200 })
+  await expect(undo).toHaveAttribute('aria-disabled', 'true')
+  await expect(redo).toHaveAttribute('aria-disabled', 'false')
+  await redo.click()
+  expect(await app.el('a')).toMatchObject({ x: 300, y: 200 })
+  await expect(redo).toHaveAttribute('aria-disabled', 'true')
+
+  // Another board starts with nothing to undo.
+  await app.board([shape('b', 200, 200), shape('n', 400, 200, { kind: 'note', w: 168, h: 168, text: 'Hello' })])
+  await expect(undo).toHaveAttribute('aria-disabled', 'true')
+
+  // Pressed while typing, Undo takes back the words just typed. They become a step
+  // only as the press closes the editor, so the button is still grey when pressed.
+  await page.dblclick('.board-world [data-id="n"]')
+  await expect(page.locator('.board-text-editor')).toBeFocused()
+  await page.keyboard.type('Bye')
+  await undo.click({ force: true })
+  await expect(page.locator('.board-text-editor')).toHaveCount(0)
+  expect((await app.el('n')).text).toBe('Hello')
+})
+
 test('snaps into line with its neighbours, and not with Alt held', async ({ app, page }) => {
   await app.board([shape('a', 100, 200), shape('b', 400, 200), shape('c', 700, 420)])
   // Brought to about the middle of a and b, in their row: equal gaps either side.

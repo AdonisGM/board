@@ -25,6 +25,8 @@
   bottom: var(--ui-gap);
   left: 50%;
   translate: -50% 0;
+  /* Moved along when the window is too narrow to centre it (layout.ts). */
+  margin-left: var(--ui-row-shift, 0px);
 }
 
 /* Search hangs off the toolbar's right edge, outside the dock's flow, so the
@@ -35,9 +37,27 @@
   left: calc(100% + var(--ui-dock-gap));
 }
 
+/* Undo and Redo hang off its left edge in the same way. */
+.ui-dock--bottom-center .ui-panel--history {
+  position: absolute;
+  right: calc(100% + var(--ui-dock-gap));
+  bottom: 0;
+}
+
 .ui-dock--bottom-right {
   right: var(--ui-gap);
   bottom: var(--ui-gap);
+}
+
+/* Where the bottom row leaves no room beside it (fitBottomRow in layout.ts), the
+   page tabs go up under the menu bar and the zoom buttons rise above the row. */
+.ui.is-pages-up .ui-dock--bottom-left {
+  top: calc(var(--ui-gap) + var(--ui-bar) + var(--ui-dock-gap));
+  bottom: auto;
+}
+
+.ui.is-nav-up .ui-dock--bottom-right {
+  bottom: calc(var(--ui-gap) + var(--ui-bar) + var(--ui-dock-gap));
 }
 
 .ui-panel {
@@ -254,6 +274,12 @@
 }
 
 .ui-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ui-history {
   display: flex;
   align-items: center;
   gap: 2px;
@@ -1138,6 +1164,17 @@
 .ui-dock:hover,
 .ui-dock:has(:focus-visible) {
   z-index: 10;
+}
+
+/* An iPad mini held upright: the tools sit closer, so the bottom row fits across. */
+@media (pointer: coarse) and (max-width: 800px) {
+  .ui-toolbar {
+    gap: 0;
+  }
+
+  .ui-toolbar .ui-divider {
+    margin: 0 2px;
+  }
 }
 
 /* A finger is the main pointer (a tablet): menu items a little larger to hit. */

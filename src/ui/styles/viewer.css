@@ -6,6 +6,10 @@
   left: var(--ui-gap);
 }
 
+.ui.is-pages-up .ui-pages {
+  max-width: min(520px, 32vw);
+}
+
 .ui-dock[hidden],
 .ui-panel[hidden] {
   display: none;
@@ -15,7 +19,9 @@
   display: flex;
   align-items: center;
   gap: 2px;
-  max-width: min(520px, 32vw);
+  /* Short of the bottom row's left end (--ui-row-left, from layout.ts), past the
+     add button, the panel's padding and the gaps between docks. */
+  max-width: min(520px, 32vw, calc(var(--ui-row-left, 100vw) - var(--ui-gap) - var(--ui-dock-gap) - 2 * var(--ui-panel-pad) - var(--ui-control) - 4px));
   overflow-x: auto;
   scrollbar-width: none;
 }

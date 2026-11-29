@@ -7,13 +7,17 @@ import {
   MousePointer2,
   MoveUpRight,
   Pencil,
+  Redo2,
   Shapes,
   SmilePlus,
   StickyNote,
   Table,
   Type,
+  Undo2,
   type IconNode,
 } from 'lucide'
+import { documentStore } from '../model/document'
+import { editor } from '../model/editor'
 import { tools, type ToolId } from '../model/tools'
 import { t } from './i18n'
 import { createDivider, createIconButton } from './widgets'
@@ -73,5 +77,27 @@ export function createToolbar(): HTMLElement {
   }
   sync(tools.get())
   own(tools.subscribe(sync))
+  return bar
+}
+
+// Undo and Redo, beside the tools: always there, and greyed out while there is
+// nothing to take back or bring back (or the board cannot be edited).
+export function createHistory(): HTMLElement {
+  const bar = document.createElement('div')
+  bar.className = 'ui-history'
+  bar.setAttribute('role', 'toolbar')
+  bar.setAttribute('aria-label', t.history)
+  const undo = createIconButton(Undo2, 'undo')
+  const redo = createIconButton(Redo2, 'redo')
+  bar.append(undo, redo)
+  const sync = () => {
+    const doc = documentStore.get().doc
+    const editable = !!doc && !doc.readOnly
+    undo.setAttribute('aria-disabled', String(!(editable && editor.canUndo)))
+    redo.setAttribute('aria-disabled', String(!(editable && editor.canRedo)))
+  }
+  sync()
+  own(editor.subscribe(sync))
+  own(documentStore.subscribe(sync))
   return bar
 }

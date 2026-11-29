@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- Undo and Redo buttons on the left of the toolbar, always there and greyed out while there is nothing to take back or bring back.
+- The bottom bar fits an iPad held either way: where it leaves no room beside it, the page tabs go up under the menu bar and the zoom buttons rise above it, and on a narrow screen the tools sit closer. Many page tabs no longer run under the toolbar.
+
 ## 1.1.1
 
 - A finger dragged across the board moves the board, even over elements; it moves an element only once a tap has selected it.
