@@ -65,8 +65,10 @@ export class App {
     await this.camera(0, 0, 1)
   }
 
+  // The board is drawn at the new place on the next frame; waits for it, so what is on screen is where the camera says.
   async camera(x: number, y: number, z: number): Promise<void> {
     await this.page.evaluate(([cx, cy, cz]) => (window as never as Dev).boardDev.camera.show({ x: cx, y: cy, z: cz }), [x, y, z] as const)
+    await this.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
   }
 
   elements(): Promise<Record<string, El>> {

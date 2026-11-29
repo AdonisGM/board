@@ -46,3 +46,10 @@
   --ui-scrim: rgba(17, 19, 21, 0.42);
   --ui-tip-fg: #f1f2f3;
 }
+
+/* A finger is the main pointer (a tablet): panels a little larger to hit. */
+@media (pointer: coarse) {
+  :root {
+    --ui-bar: 52px;
+  }
+}

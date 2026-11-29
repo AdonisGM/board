@@ -4,6 +4,9 @@
   z-index: 0;
   overflow: hidden;
   touch-action: none;
+  /* A finger held on the board opens the board's menu, not Safari's callout or a drag of what is under it. */
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
 }
 
 .board-grid {
@@ -89,6 +92,12 @@ polyline.ov-hover {
 
 .ov-rotate {
   cursor: grab;
+}
+
+/* The larger area a finger can press a handle by (overlay.ts). */
+.ov-grip {
+  fill: transparent;
+  pointer-events: all;
 }
 
 .ov-connect {

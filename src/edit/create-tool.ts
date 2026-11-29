@@ -4,6 +4,7 @@ import { camera } from '../model/camera'
 import { documentStore } from '../model/document'
 import { editor, newId, type Transaction } from '../model/editor'
 import { tools, type ToolId } from '../model/tools'
+import { touch } from '../render/touch'
 import { view } from '../ui/view-settings'
 import { askHtml, askLink } from './dialogs'
 import { hitTest } from './hit'
@@ -15,7 +16,9 @@ import { selection } from './selection'
 
 // Tools that place new elements. A click places a default-sized element, a drag
 // sets its size. Afterwards the tool returns to Select, except the pen, which
-// keeps drawing until another tool is picked.
+// keeps drawing until another tool is picked. A finger works like a mouse here
+// (a second one cancels and pinches), except that once a pen (an Apple Pencil)
+// has drawn, a finger with the Pen tool pans, so a hand can move the board.
 
 const CREATES: Partial<Record<ToolId, true>> = {
   toolNote: true,
@@ -88,10 +91,13 @@ export function installCreateTools(board: HTMLElement, hooks: CreateHooks): Crea
   board.addEventListener('pointerdown', (e) => {
     const tool = tools.get()
     if (!CREATES[tool] || e.button !== 0 || board.classList.contains('is-space') || !canEdit()) return
+    const finger = e.pointerType === 'touch'
+    if (finger && (touch.fingers() > 1 || (tool === 'toolPen' && touch.penSeen()))) return
     const { doc, pageId } = documentStore.get()
     if (!doc || !pageId) return
     e.preventDefault()
     board.setPointerCapture(e.pointerId)
+    if (finger) touch.claim(e.pointerId, () => finish(true))
     const p = toWorld(e.clientX, e.clientY)
     // The Text tool on existing text edits that text, as in other drawing apps.
     if (tool === 'toolText') {
@@ -312,6 +318,7 @@ export function installCreateTools(board: HTMLElement, hooks: CreateHooks): Crea
     beginArrow(fromId, e) {
       if (!canEdit() || !documentStore.get().pageId) return
       board.setPointerCapture(e.pointerId)
+      if (e.pointerType === 'touch') touch.claim(e.pointerId, () => finish(true))
       drag = { tool: 'toolArrow', start: toWorld(e.clientX, e.clientY), tx: editor.begin('Create'), id: null, moved: false, from: fromId }
     },
   }

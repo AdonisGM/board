@@ -2,6 +2,7 @@ import { camera, type Point } from '../model/camera'
 import { tools } from '../model/tools'
 import { drawGrid, type GridColors } from './grid'
 import { boardInput, type GesturePhase, type WheelInput } from './input'
+import { touch } from './touch'
 
 const WHEEL_ZOOM = 0.002
 // Below this zoom, body text is under 4 px on screen; skipping it keeps large boards fluid.
@@ -13,8 +14,9 @@ type GestureEvent = UIEvent & { scale: number; clientX: number; clientY: number 
 
 export type Viewport = { board: HTMLElement; world: HTMLElement; setGridVisible(visible: boolean): void }
 
-// Sent on the board element as 'board-context' for a right-click that did not pan.
-export type BoardContext = { x: number; y: number }
+// Sent on the board element as 'board-context' for a right-click that did not pan,
+// or a finger held still (`finger`, which reaches a little further).
+export type BoardContext = { x: number; y: number; finger?: boolean }
 
 export function mountViewport(root: HTMLElement): Viewport {
   const board = document.createElement('div')
@@ -131,7 +133,10 @@ function installGestures(board: HTMLElement): void {
   // Safari that alone would keep the field focused, so keys and pastes went to it.
   board.addEventListener(
     'pointerdown',
-    () => {
+    (e) => {
+      touch.pressed(e.pointerType)
+      // A finger that moved sends no click at all, so what a pan left to swallow ends with the next press.
+      suppressClick = false
       const field = document.activeElement
       if (field instanceof HTMLElement && field.closest('.ui')) field.blur()
       // Safari keeps aiming copy and paste at a panel field whose text stays selected.
@@ -143,19 +148,23 @@ function installGestures(board: HTMLElement): void {
   )
 
   // Middle or right drag pans anywhere; left drag pans with the Hand tool or while
-  // Space is held; touch always pans, and two fingers pinch.
+  // Space is held. A finger pans unless a tool claims it (see touch.ts), and two
+  // fingers pinch.
+  const fingers = new Set<number>()
   board.addEventListener('pointerdown', (e) => {
-    const pan =
-      e.pointerType === 'touch' ||
-      e.button === 1 ||
-      e.button === 2 ||
-      (e.button === 0 && (tools.get() === 'toolHand' || spaceHeld))
+    const finger = e.pointerType === 'touch'
+    const pan = finger || e.button === 1 || e.button === 2 || (e.button === 0 && (tools.get() === 'toolHand' || spaceHeld))
     if (!pan) return
     e.preventDefault()
     board.setPointerCapture(e.pointerId)
     if (pointers.size === 0) travel = 0
-    secondary = e.button === 2 && e.pointerType !== 'touch' ? e.pointerId : null
+    secondary = e.button === 2 && !finger ? e.pointerId : null
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    if (finger) {
+      fingers.add(e.pointerId)
+      touch.setFingers(fingers.size)
+      if (fingers.size >= 2) touch.cancel()
+    }
     pinch = pointers.size >= 2 ? pinchState() : null
     board.classList.add('is-panning')
   })
@@ -172,10 +181,14 @@ function installGestures(board: HTMLElement): void {
       pinch = next
       return
     }
+    // A tool has this finger: it moves an element or draws, so the board stays put.
+    if (touch.claimed(e.pointerId)) return
     camera.panBy(e.clientX - previous.x, e.clientY - previous.y)
   })
 
   const release = (e: PointerEvent) => {
+    if (fingers.delete(e.pointerId)) touch.setFingers(fingers.size)
+    touch.release(e.pointerId)
     if (!pointers.delete(e.pointerId)) return
     pinch = pointers.size >= 2 ? pinchState() : null
     if (pointers.size === 0) {
@@ -193,6 +206,11 @@ function installGestures(board: HTMLElement): void {
   board.addEventListener(
     'click',
     (e) => {
+      if (touch.swallows(e.timeStamp)) {
+        e.preventDefault()
+        e.stopPropagation()
+        return
+      }
       if (!suppressClick) return
       suppressClick = false
       e.preventDefault()
@@ -214,8 +232,13 @@ function installGestures(board: HTMLElement): void {
     else camera.panBy(-dx, -dy)
   }
 
-  // Safari sends its own gesture events for a trackpad pinch.
+  // Safari sends its own gesture events for a trackpad pinch. On an iPad it sends
+  // them for a two-finger pinch too, which the pointers above already zoom.
   const applyGesture = (phase: GesturePhase, scale: number, x: number, y: number) => {
+    if (fingers.size) {
+      safariGesture = null
+      return
+    }
     if (phase === 'start') safariGesture = 1
     else if (phase === 'end') safariGesture = null
     else if (safariGesture !== null) {

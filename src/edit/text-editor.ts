@@ -272,7 +272,9 @@ export function mountTextEditor(board: HTMLElement, scene: Scene): TextEditor {
         box.removeEventListener('blur', commit)
       },
     }
-    box.focus()
+    // Right here, in the press that asked for it: Safari on an iPad opens the keyboard
+    // only then. Without scrolling, as the keyboard would push the fixed layout up.
+    box.focus({ preventScroll: true })
     const range = document.createRange()
     range.selectNodeContents(box)
     const sel = window.getSelection()

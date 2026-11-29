@@ -11,6 +11,12 @@ body {
   background: var(--bg);
 }
 
+/* Taps on a tablet: no double-tap zoom of the page, no callout on a held button. */
+html {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+}
+
 body {
   overflow: hidden;
   font-family: 'Inter Variable', Inter, system-ui, sans-serif;

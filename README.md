@@ -61,7 +61,8 @@ The browser tests start their own dev server on port 5199, beside any you have r
 | Chrome, Edge | Everything, including saving over the open file. |
 | Safari | Everything; Save downloads a copy. Covered by the WebKit tests. |
 | Firefox | Should work like Safari; not covered by the automated tests yet. |
-| Phones, tablets | Viewing, panning and zooming; editing needs a mouse or trackpad. |
+| iPad, tablets | Editing by finger and Apple Pencil: tap to select, drag to move, pinch to zoom, hold for the menu, double-tap to edit. |
+| Phones | Viewing, panning and zooming; the panels are laid out for larger screens. |
 
 ## File format
 

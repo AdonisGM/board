@@ -1139,3 +1139,11 @@
 .ui-dock:has(:focus-visible) {
   z-index: 10;
 }
+
+/* A finger is the main pointer (a tablet): menu items a little larger to hit. */
+@media (pointer: coarse) {
+  .ui-menu-item,
+  .ui-props-item {
+    height: 40px;
+  }
+}

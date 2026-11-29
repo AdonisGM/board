@@ -4,6 +4,7 @@ import { camera } from '../model/camera'
 import { documentStore, elementBounds } from '../model/document'
 import { editor } from '../model/editor'
 import { drawnSize } from '../render/drawn'
+import { touch } from '../render/touch'
 import { arrowPoints } from './hit'
 import { selection } from './selection'
 import { colIds } from './table'
@@ -11,6 +12,7 @@ import { tableCell } from './table-cell'
 
 // Selection outlines, handles, the marquee and snap guides, drawn in screen space
 // so their size does not change with zoom. Only the handles take pointer events.
+// For a finger, each handle also gets a larger invisible area around it (a grip).
 
 export type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w' | 'rotate' | 'connect' | 'from' | 'to' | 'bend' | 'add-bend' | 'column'
 // A line to show while snapping: an alignment line, or a measured gap (`kind: 'gap'`).
@@ -119,6 +121,11 @@ export function mountOverlay(host: HTMLElement): Overlay {
     if (!doc || hidden) return
     const board = doc.board
     const ids = selection.ids().filter((id) => board.elements[id])
+    const fingers = touch.kind() === 'touch'
+    // Goes in before its handle, which stays on top; it carries the same data, so a press on it is one on the handle.
+    const grip = (at: Point, r: number, data: Record<string, string | number>) => {
+      if (fingers) root.append(svg('circle', { cx: at.x, cy: at.y, r, class: 'ov-grip', ...data }))
+    }
 
     for (const id of new Set([hover, target])) {
       if (!id || selection.has(id) || !board.elements[id]) continue
@@ -162,14 +169,17 @@ export function mountOverlay(host: HTMLElement): Overlay {
         }
         for (let i = 0; i < through.length - 1; i++) {
           const m = toScreen(at((along[vertex[i]] + along[vertex[i + 1]]) / 2))
+          grip(m, 14, { 'data-handle': 'add-bend', 'data-index': i })
           root.append(svg('circle', { cx: m.x, cy: m.y, r: 4, class: 'ov-handle ov-add-bend', 'data-handle': 'add-bend', 'data-index': i }))
         }
         bends.forEach((b, i) => {
           const s = toScreen(b)
+          grip(s, 16, { 'data-handle': 'bend', 'data-index': i })
           root.append(svg('rect', { x: s.x - 4.5, y: s.y - 4.5, width: 9, height: 9, rx: 2, transform: `rotate(45 ${s.x} ${s.y})`, class: 'ov-handle ov-bend', 'data-handle': 'bend', 'data-index': i }))
         })
         for (const [end, p] of [['from', pts[0]], ['to', pts[pts.length - 1]]] as const) {
           const s = toScreen(p)
+          grip(s, 20, { 'data-handle': end })
           root.append(svg('circle', { cx: s.x, cy: s.y, r: 5.5, class: 'ov-handle ov-end', 'data-handle': end }))
         }
       }
@@ -191,7 +201,8 @@ export function mountOverlay(host: HTMLElement): Overlay {
         for (const col of colIds(lone)) {
           x += lone.cols[col].w
           const s = toScreen({ x, y: lone.y })
-          root.append(svg('rect', { x: s.x - 4, y: top.y, width: 8, height, class: 'ov-column', 'data-handle': 'column', 'data-col': col }))
+          const half = fingers ? 10 : 4
+          root.append(svg('rect', { x: s.x - half, y: top.y, width: half * 2, height, class: 'ov-column', 'data-handle': 'column', 'data-col': col }))
         }
       }
     }
@@ -204,10 +215,16 @@ export function mountOverlay(host: HTMLElement): Overlay {
       const locked = ids.some((id) => board.elements[id].locked)
       if (!doc.readOnly && !locked) {
         const sticker = f.single?.type === 'sticker'
+        // Grips shrink on a small selection, so its middle is still there to drag; the
+        // handles in the middle of each side go where the corners' grips would cover them.
+        const z = camera.get().z
+        const reach = Math.max(8, Math.min(22, (Math.min(f.w, f.h) * z) / 3))
         for (const h of HANDLES) {
           if (sticker && h.length === 1) continue
+          if (fingers && h.length === 1 && (h === 'n' || h === 's' ? f.w : f.h) * z < 96) continue
           const [u, v] = HANDLE_POS[h as BoxHandle]
           const p = toScreen(corner(u, v))
+          grip(p, reach, { 'data-handle': h })
           // Pick a resize cursor that matches the handle's direction after rotation.
           const angle = (((Math.atan2(v - 0.5, u - 0.5) * 180) / Math.PI + f.rotation + 360 + 22.5) % 180) / 45
           root.append(svg('rect', { x: p.x - 4.5, y: p.y - 4.5, width: 9, height: 9, rx: 2, class: 'ov-handle', 'data-handle': h, style: `cursor:${CURSORS[(Math.floor(angle) + 2) % 4]}` }))
@@ -217,7 +234,9 @@ export function mountOverlay(host: HTMLElement): Overlay {
           const tip = toScreen(corner(1, 0))
           const centre = toScreen(c)
           const len = Math.hypot(tip.x - centre.x, tip.y - centre.y) || 1
-          const p = { x: tip.x + ((tip.x - centre.x) / len) * 18, y: tip.y + ((tip.y - centre.y) / len) * 18 }
+          const off = fingers ? reach + 18 : 18
+          const p = { x: tip.x + ((tip.x - centre.x) / len) * off, y: tip.y + ((tip.y - centre.y) / len) * off }
+          grip(p, 16, { 'data-handle': 'rotate' })
           root.append(svg('circle', { cx: p.x, cy: p.y, r: 5.5, class: 'ov-handle ov-rotate', 'data-handle': 'rotate' }))
         }
       }
@@ -272,6 +291,7 @@ export function mountOverlay(host: HTMLElement): Overlay {
     if (!frame) frame = requestAnimationFrame(render)
   }
   selection.subscribe(schedule)
+  touch.subscribe(schedule)
   tableCell.subscribe(schedule)
   editor.subscribe(schedule)
   camera.subscribe(schedule)

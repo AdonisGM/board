@@ -1,9 +1,11 @@
-import type { Element } from '../format/types'
+import type { Board, Element } from '../format/types'
 import type { Point, Rect } from '../geometry/bounds'
 import { camera } from '../model/camera'
 import { documentStore } from '../model/document'
 import { editor, type Transaction } from '../model/editor'
 import { tools } from '../model/tools'
+import { DOUBLE_TAP_REACH, DOUBLE_TAP_TIME, FINGER_REACH, LONG_PRESS, TAP_TIME, TOUCH_SLOP, touch } from '../render/touch'
+import type { BoardContext } from '../render/viewport'
 import { view } from '../ui/view-settings'
 import { elementsIn, hits, hitTest, visibleBounds } from './hit'
 import { GRID, groupMates, moveBy, reparent, snap, withDependents } from './ops'
@@ -18,7 +20,17 @@ const MIN_SIZE = 8
 
 type Drag =
   // `again`: the press was on a group that was already selected (a click then picks the one element).
-  | { kind: 'pending'; start: Point; screen: Point; hit: string | null; shift: boolean; deselect?: string[]; again?: boolean }
+  // `finger`: a finger's press, which selects only once it turns out to be a tap or a drag.
+  | {
+      kind: 'pending'
+      start: Point
+      screen: Point
+      hit: string | null
+      shift: boolean
+      deselect?: string[]
+      again?: boolean
+      finger?: { id: number; timer: number }
+    }
   | { kind: 'move'; start: Point; tx: Transaction; applied: Point; startBox: Rect; targets: { xs: number[]; ys: number[]; boxes: Rect[] } }
   | { kind: 'marquee'; start: Point; base: string[] }
   | { kind: 'resize'; handle: Handle; tx: Transaction; frame: Frame; originals: Map<string, Element>; targets: Targets }
@@ -313,20 +325,89 @@ export type SelectHooks = {
 // so its connection points can be reached.
 const HOVER_REACH = 26
 
+// What a press does to the selection. A press on a grouped element takes its whole
+// group; a click on it once the group is selected takes the one element (see
+// clickSelect). Inside a group (one of its elements alone selected), a press takes
+// the one element pressed. Shift on something already selected removes it only if
+// the press turns out to be a click, so Shift can also be held from the start of a
+// drag along the grid. (⌘-click is not used to reach in: it opens an element's link.)
+function pressSelect(board: Board, hit: string | null, shift: boolean): { deselect?: string[]; again: boolean } {
+  let deselect: string[] | undefined
+  let again = false
+  if (hit) {
+    const group = groupMates(board, hit)
+    const chosen = selection.ids()
+    const inside = group.length > 1 && chosen.length === 1 && chosen[0] !== hit && group.includes(chosen[0])
+    const mates = inside ? [hit] : group
+    again = group.length > 1 && chosen.length === group.length && group.every((id) => selection.has(id))
+    if (shift) {
+      if (selection.has(hit)) deselect = mates
+      else selection.add(mates)
+    } else if (!selection.has(hit)) selection.set(mates)
+  } else if (!shift) {
+    selection.clear()
+  }
+  return { deselect, again }
+}
+
+// What a click does once the press has: a plain click on one member of a
+// multi-selection narrows the selection to it, to its group or, when that group
+// was already selected, to the element itself.
+function clickSelect(board: Board, hit: string | null, shift: boolean, press: { deselect?: string[]; again?: boolean }): void {
+  if (press.deselect) selection.remove(press.deselect)
+  if (hit && !shift && selection.get().size > 1) {
+    const mates = groupMates(board, hit)
+    if (mates.length < selection.get().size) selection.set(mates)
+    else if (press.again) selection.set([hit])
+  }
+}
+
 export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: SelectHooks): void {
   const { measure } = hooks
   let pressedBend: { index: number; at: number } | null = null
   let drag: Drag | null = null
+  // A finger's press, to tell taps (and double taps) from drags and long presses.
+  let press: { id: number; x: number; y: number; at: number; far: boolean } | null = null
+  let lastTap: { x: number; y: number; at: number } | null = null
 
+  // A second finger belongs to the pinch, never to the tool.
   const active = (e: PointerEvent) =>
-    tools.get() === 'toolSelect' && e.button === 0 && e.pointerType !== 'touch' && !board.classList.contains('is-space') && !!documentStore.get().doc
+    tools.get() === 'toolSelect' &&
+    e.button === 0 &&
+    !(e.pointerType === 'touch' && touch.fingers() > 1) &&
+    !board.classList.contains('is-space') &&
+    !!documentStore.get().doc
+
+  // A finger held still on the board opens the menu a right-click would. It stays
+  // the tool's until it lifts, so moving it then does not pan under the menu.
+  const longPress = (pointerId: number, at: Point) => {
+    if (drag?.kind !== 'pending' || drag.finger?.id !== pointerId) return
+    drag = null
+    press = null
+    lastTap = null
+    touch.claim(pointerId, () => {})
+    touch.swallowClicks(Infinity)
+    const lift = (e: PointerEvent) => {
+      if (e.pointerId !== pointerId) return
+      board.removeEventListener('pointerup', lift)
+      board.removeEventListener('pointercancel', lift)
+      touch.swallowClicks(e.timeStamp + 400)
+    }
+    board.addEventListener('pointerup', lift)
+    board.addEventListener('pointercancel', lift)
+    board.dispatchEvent(new CustomEvent<BoardContext>('board-context', { detail: { x: at.x, y: at.y, finger: true } }))
+  }
 
   board.addEventListener('pointerdown', (e) => {
     if (!active(e)) return
     const doc = documentStore.get().doc!
     const p = toWorld(e.clientX, e.clientY)
     const handle = (e.target as globalThis.Element).closest?.('[data-handle]')?.getAttribute('data-handle') as Handle | null
+    const finger = e.pointerType === 'touch'
     e.preventDefault()
+    press = finger ? { id: e.pointerId, x: e.clientX, y: e.clientY, at: e.timeStamp, far: false } : null
+    // A finger on a handle drags it; a second finger cancels that drag.
+    if (finger && handle && handle !== 'connect') touch.claim(e.pointerId, () => finish(true))
 
     // The line between two table columns sets the width of the column on its left.
     if (handle === 'column' && canEdit()) {
@@ -380,40 +461,29 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
       return
     }
 
-    const hit = hitTest(doc.board, pageOrder(), p, 4 / camera.get().z)
+    const hit = hitTest(doc.board, pageOrder(), p, (finger ? FINGER_REACH : 4) / camera.get().z)
     // Clicking a table remembers the cell, for row and column edits.
     const cellNode = (e.target as globalThis.Element).closest?.<HTMLElement>('[data-row][data-col]')
     if (hit && doc.board.elements[hit]?.type === 'table' && cellNode?.closest('[data-id]')?.getAttribute('data-id') === hit) {
       queueMicrotask(() => tableCell.set({ id: hit, row: cellNode.dataset.row!, col: cellNode.dataset.col! }))
     }
-    // Shift on something already selected removes it only if the press turns out to be a click,
-    // so Shift can also be held from the start of a drag along the grid.
-    // A press on a grouped element takes its whole group; a click on it once the
-    // group is selected takes the one element (see finish). Inside a group (one of
-    // its elements alone selected), a press takes the one element pressed.
-    // (⌘-click is not used to reach in: it opens an element's link.)
-    let deselect: string[] | undefined
-    let again = false
-    if (hit) {
-      const group = groupMates(doc.board, hit)
-      const chosen = selection.ids()
-      const inside = group.length > 1 && chosen.length === 1 && chosen[0] !== hit && group.includes(chosen[0])
-      const mates = inside ? [hit] : group
-      again = group.length > 1 && chosen.length === group.length && group.every((id) => selection.has(id))
-      if (e.shiftKey) {
-        if (selection.has(hit)) deselect = mates
-        else selection.add(mates)
-      } else if (!selection.has(hit)) selection.set(mates)
-    } else if (!e.shiftKey) {
-      selection.clear()
+    const screen = { x: e.clientX, y: e.clientY }
+    if (finger) {
+      // Two fingers often land a moment apart: nothing is selected until this one taps or drags.
+      const id = e.pointerId
+      const timer = window.setTimeout(() => longPress(id, screen), LONG_PRESS)
+      drag = { kind: 'pending', start: p, screen, hit, shift: false, finger: { id, timer } }
+      touch.claim(id, () => finish(true))
+      return
     }
-    drag = { kind: 'pending', start: p, screen: { x: e.clientX, y: e.clientY }, hit, shift: e.shiftKey, deselect, again }
+    drag = { kind: 'pending', start: p, screen, hit, shift: e.shiftKey, ...pressSelect(doc.board, hit, e.shiftKey) }
   })
 
   board.addEventListener('pointermove', (e) => {
     const doc = documentStore.get().doc
     if (!doc) return
     const p = toWorld(e.clientX, e.clientY)
+    if (press?.id === e.pointerId && Math.hypot(e.clientX - press.x, e.clientY - press.y) >= TOUCH_SLOP) press.far = true
     if (!drag) {
       if (tools.get() !== 'toolSelect' || e.buttons !== 0) return
       const z = camera.get().z
@@ -427,7 +497,22 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
     }
 
     if (drag.kind === 'pending') {
-      if (Math.hypot(e.clientX - drag.screen.x, e.clientY - drag.screen.y) < DRAG_START) return
+      if (drag.finger && drag.finger.id !== e.pointerId) return
+      if (Math.hypot(e.clientX - drag.screen.x, e.clientY - drag.screen.y) < (drag.finger ? TOUCH_SLOP : DRAG_START)) return
+      if (drag.finger) {
+        // A finger takes along an element it may move, selecting it as a press would;
+        // anywhere else it pans, from where it went down.
+        window.clearTimeout(drag.finger.timer)
+        const el = drag.hit ? doc.board.elements[drag.hit] : null
+        if (drag.hit && el && !el.locked && canEdit()) pressSelect(doc.board, drag.hit, false)
+        const movable = !!drag.hit && selection.has(drag.hit) && canEdit() && !selection.ids().some((id) => doc.board.elements[id]?.locked)
+        if (!movable) {
+          touch.release(e.pointerId)
+          camera.panBy(e.clientX - drag.screen.x, e.clientY - drag.screen.y)
+          drag = null
+          return
+        }
+      }
       // Capture only once a drag starts, so a plain click still lands on what was clicked (a link, say).
       board.setPointerCapture(e.pointerId)
       overlay.setHover(null)
@@ -515,7 +600,7 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
     }
   })
 
-  const finish = (e: PointerEvent, cancel = false) => {
+  const finish = (cancel = false) => {
     if (!drag) return
     const current = drag
     drag = null
@@ -523,14 +608,14 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
     overlay.setMarquee(null)
     const { pageId, doc } = documentStore.get()
     if (current.kind === 'pending') {
-      if (!cancel && current.deselect) selection.remove(current.deselect)
-      // A plain click on one member of a multi-selection narrows the selection to it:
-      // to its group, or, when that group was already selected, to the element itself.
-      if (!cancel && current.hit && !current.shift && selection.get().size > 1 && doc) {
-        const mates = groupMates(doc.board, current.hit)
-        if (mates.length < selection.get().size) selection.set(mates)
-        else if (current.again) selection.set([current.hit])
+      if (current.finger) {
+        window.clearTimeout(current.finger.timer)
+        touch.release(current.finger.id)
+        // A tap selects as a click does.
+        if (!cancel && doc) clickSelect(doc.board, current.hit, false, pressSelect(doc.board, current.hit, false))
+        return
       }
+      if (!cancel && doc) clickSelect(doc.board, current.hit, current.shift, current)
       return
     }
     if (current.kind === 'arrow') overlay.setTarget(null)
@@ -559,22 +644,35 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
       }
       current.tx.commit()
     }
-    void e
   }
-  board.addEventListener('pointerup', (e) => finish(e))
-  board.addEventListener('pointercancel', (e) => finish(e, true))
+  board.addEventListener('pointerup', (e) => {
+    const tap = press?.id === e.pointerId && !press.far && e.timeStamp - press.at < TAP_TIME
+    if (press?.id === e.pointerId) press = null
+    finish()
+    if (!tap) return
+    // Two taps close together are a double-click.
+    if (lastTap && e.timeStamp - lastTap.at < DOUBLE_TAP_TIME && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < DOUBLE_TAP_REACH) {
+      lastTap = null
+      open(e.clientX, e.clientY, document.elementFromPoint(e.clientX, e.clientY), e.timeStamp, FINGER_REACH)
+    } else lastTap = { x: e.clientX, y: e.clientY, at: e.timeStamp }
+  })
+  board.addEventListener('pointercancel', (e) => {
+    if (press?.id === e.pointerId) press = null
+    finish(true)
+  })
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && drag && drag.kind !== 'pending') {
       e.preventDefault()
-      finish(e as unknown as PointerEvent, true)
+      finish(true)
     }
   })
 
-  board.addEventListener('dblclick', (e) => {
+  // A double-click (or a double tap) edits what is under it.
+  const open = (x: number, y: number, target: globalThis.Element | null, at: number, reach: number) => {
     const doc = documentStore.get().doc
     if (!doc || tools.get() !== 'toolSelect' || !canEdit()) return
     // Double-clicking a bend removes it.
-    if (pressedBend && e.timeStamp - pressedBend.at < 600) {
+    if (pressedBend && at - pressedBend.at < 600) {
       const index = pressedBend.index
       pressedBend = null
       const id = selection.ids()[0]
@@ -586,10 +684,15 @@ export function installSelectTool(board: HTMLElement, overlay: Overlay, hooks: S
       return
     }
     // Locked embeds can still be used, so the double-click looks at locked elements too.
-    const id = hitTest(doc.board, pageOrder(), toWorld(e.clientX, e.clientY), 4 / camera.get().z, true)
-    const cellNode = (e.target as globalThis.Element).closest?.<HTMLElement>('[data-row][data-col]')
+    const id = hitTest(doc.board, pageOrder(), toWorld(x, y), reach / camera.get().z, true)
+    const cellNode = target?.closest?.<HTMLElement>('[data-row][data-col]')
     const cell = cellNode && cellNode.closest('[data-id]')?.getAttribute('data-id') === id ? { row: cellNode.dataset.row!, col: cellNode.dataset.col! } : undefined
     if (id) hooks.editText(id, cell)
+  }
+  board.addEventListener('dblclick', (e) => {
+    // Fingers double-tap through the pointer events above, whether or not the browser sends this too.
+    if (touch.kind() === 'touch') return
+    open(e.clientX, e.clientY, e.target as globalThis.Element, e.timeStamp, 4)
   })
 
   board.addEventListener('pointerleave', () => overlay.setHover(null))
