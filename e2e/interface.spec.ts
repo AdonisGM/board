@@ -62,3 +62,25 @@ test('five quick clicks on the logo throw a party that ends, and the properties 
   await expect(context).toBeVisible()
   expect(await context.evaluate((dock) => dock.getAnimations().length)).toBe(0)
 })
+
+test('over the board the panels dim a little, but the logo never does', async ({ app, page }) => {
+  await app.board([shape('big', -200, -200, { w: 3000, h: 2000 })])
+  await page.addStyleTag({ content: '.ui-fade, .ui-fade * { transition: none !important; }' })
+  await page.mouse.move(640, 400)
+  const opacity = (selector: string) => page.locator(selector).evaluate((el) => getComputedStyle(el).opacity)
+  await expect(page.locator('.ui-dock--top-left')).toHaveAttribute('data-covered', 'true')
+  await expect.poll(() => opacity('.ui-dock--top-left .ui-panel--bar')).toBe('0.6')
+  expect(await opacity('.ui-dock--top-left')).toBe('1')
+  expect(await opacity('.ui-panel--brand')).toBe('1')
+  await page.hover('#ui-menu-trigger-file')
+  await expect.poll(() => opacity('.ui-dock--top-left .ui-panel--bar')).toBe('1')
+})
+
+test('About links to the code on GitHub, in a new tab', async ({ app, page }) => {
+  await app.menu('help', 'about')
+  const link = page.locator('.ui-about-link')
+  await expect(link).toHaveText('AdonisGM/board')
+  await expect(link).toHaveAttribute('href', 'https://github.com/AdonisGM/board')
+  await expect(link).toHaveAttribute('target', '_blank')
+  await expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+})

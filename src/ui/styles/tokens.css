@@ -24,7 +24,7 @@
   --ui-dock-gap: 8px;
   --ui-bar: 44px;
   --ui-panel-pad: 5px;
-  --ui-idle-opacity: 0.35;
+  --ui-idle-opacity: 0.6;
 }
 
 :root[data-theme='light'] {

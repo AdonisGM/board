@@ -1,4 +1,4 @@
-import { Check, Copy, createElement, type IconNode } from 'lucide'
+import { Check, Copy, createElement, ExternalLink, type IconNode } from 'lucide'
 import { APP } from '../app-info'
 import { FORMAT_VERSION } from '../format/version'
 import { createBrandLockup } from './brand/brand'
@@ -38,6 +38,15 @@ export function registerAbout(): void {
   const build = el('section', 'ui-about-build')
   const table = el('dl', 'ui-about-table')
   for (const [key, value] of rows) table.append(el('dt', '', key), el('dd', '', value))
+  // Where the code lives, opened in a new tab.
+  const source = el('a', 'ui-about-link', new URL(APP.source).pathname.slice(1))
+  source.href = APP.source
+  source.target = '_blank'
+  source.rel = 'noopener noreferrer'
+  source.append(icon(ExternalLink))
+  const sourceValue = el('dd', '')
+  sourceValue.append(source)
+  table.append(el('dt', '', t.about.source), sourceValue)
 
   const copy = el('button', 'ui-about-copy')
   copy.type = 'button'

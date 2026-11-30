@@ -75,23 +75,21 @@
    by fade.ts), and only after a moment; over empty space it stays lit. It
    lights up at once on hover. A dock fades as one, so hovering any of its panels
    lights them all. Only keyboard focus keeps it lit: a clicked button keeps
-   focus, and that alone should not stop the fade. */
-.ui-fade {
+   focus, and that alone should not stop the fade. What dims is each panel in
+   the dock, never the dock itself, so the logo beside the menu bar stays lit
+   whatever is beneath it. */
+.ui-fade > * {
   opacity: 1;
   transition: opacity 0.4s ease;
 }
 
-.ui-fade[data-covered='true'] {
-  opacity: var(--ui-idle-opacity);
-  transition: opacity 1.2s ease 2.5s;
+.ui-fade:is(:hover, :has(:focus-visible), .is-active, .is-performing) > * {
+  transition: opacity 0.15s ease;
 }
 
-.ui-fade:hover,
-.ui-fade:has(:focus-visible),
-.ui-fade.is-active,
-.ui-fade.is-performing {
-  opacity: 1;
-  transition: opacity 0.15s ease;
+.ui-fade[data-covered='true']:not(:hover, :has(:focus-visible), .is-active, .is-performing) > :not(.ui-panel--brand) {
+  opacity: var(--ui-idle-opacity);
+  transition: opacity 1.2s ease 2.5s;
 }
 
 .ui-panel--brand {
@@ -1073,11 +1071,8 @@
 
 /* Asleep after a long quiet spell: the logo nods off and z's float up. */
 .ui-panel--brand[data-act='sleep'] .ui-brand {
-  opacity: 0.7;
   transform: translateY(2px) rotate(14deg) scale(0.92);
-  transition:
-    transform 1.2s ease,
-    opacity 1.2s ease;
+  transition: transform 1.2s ease;
 }
 
 .ui-buddy-z {

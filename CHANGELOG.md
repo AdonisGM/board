@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.1
+
+- Keyboard Shortcuts no longer runs words into one another: where a description and its keys do not fit on one line, the keys go to a line of their own beneath it.
+- Panels over the board dim less (to 60% instead of 35%), and the logo never dims, whether over the board or asleep.
+- About links to the code on GitHub.
+
 ## 1.5.0
 
 - After a link inside the board flies somewhere else, further along the page or to another page, a button above the toolbar leads back to where it was followed from (“Back to Overview” when that was another page). It goes away once the view is back there, by the button or by hand, when another page is picked, or when closed. Links followed one after another go back one at a time. Go Back in the navigation is unchanged.
