@@ -82,6 +82,9 @@ const scaled = (b: XmlElement): Rect => ({
 const centre = (r: Rect): Pt => [r.x + r.w / 2, r.y + r.h / 2]
 const inside = (p: Pt, r: Rect) => p[0] >= r.x && p[0] <= r.x + r.w && p[1] >= r.y && p[1] <= r.y + r.h
 const covers = (outer: Rect, r: Rect) => r.x >= outer.x - 1 && r.y >= outer.y - 1 && r.x + r.w <= outer.x + outer.w + 1 && r.y + r.h <= outer.y + outer.h + 1
+// Names are plain text, and shapes read light Markdown: "1. Check" would become a list. A
+// no-break space after the number (or dash) keeps it looking the same and reading as words.
+const plain = (text: string) => text.replace(/^(\s*(?:\d+\.|-)) /gm, '$1\u00a0')
 const oneLine = (text: string, max = 80) => {
   const t = text.replace(/\s+/g, ' ').trim()
   return t.length > max ? `${t.slice(0, max - 1)}…` : t
@@ -276,7 +279,7 @@ export function importBpmn(root: XmlElement, title: string): RawBoard {
       const bpmnId = ref.attrs.id
       const eid = id(key(bpmnId))
       const r = shape.rect
-      const name = ref.attrs.name?.trim() ?? ''
+      const name = plain(ref.attrs.name?.trim() ?? '')
       area.set(eid, r)
       placed.set(bpmnId, { id: eid, rect: r })
       const style = { color: shape.fill, stroke: shape.stroke }
@@ -308,7 +311,7 @@ export function importBpmn(root: XmlElement, title: string): RawBoard {
         nodes.push({ id: eid, type: 'shape', kind: DATA[ref.name], ...r, color: 'grey', ...definedOnly(style) })
         if (name) group(id(`g:${key(bpmnId)}`), eid, label(bpmnId, shape, name))
       } else if (ref.name === 'textAnnotation') {
-        nodes.push({ id: eid, type: 'shape', kind: 'note', ...r, ...definedOnly(style), text: child(ref, 'text')?.text.trim() ?? '' })
+        nodes.push({ id: eid, type: 'shape', kind: 'note', ...r, ...definedOnly(style), text: plain(child(ref, 'text')?.text.trim() ?? '') })
       } else if (!FLOWS.has(ref.name)) {
         // Tasks, collapsed subprocesses, and anything else the file draws as a box.
         nodes.push({ id: eid, type: 'shape', kind: 'rounded', ...r, ...definedOnly(style), text: name })

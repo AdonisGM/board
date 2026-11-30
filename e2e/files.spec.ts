@@ -49,6 +49,9 @@ test('imports a BPMN diagram dropped on the page, as a new board drawn the way t
   expect(els.flow3).toMatchObject({ from: 'score', to: 'decision' })
   await expect(page.locator('.board-world [data-id="receive"]')).toContainText('Kiểm tra hồ sơ')
   await expect(page.locator('.board-world [data-id="receive-marker"]')).toHaveText('👤')
+  // "1. Duyệt & ký" is a name, not a numbered list.
+  await expect(page.locator('.board-world [data-id="review"] li')).toHaveCount(0)
+  await expect(page.locator('.board-world [data-id="review"]')).toContainText('1.\u00a0Duyệt & ký')
 })
 
 test('other XML is not taken for a board', async ({ app, page }) => {
@@ -73,6 +76,9 @@ test('pastes the XML of a BPMN diagram as its shapes', async ({ app, page }) => 
   const els = Object.values(await app.elements())
   expect(els.some((e) => e.type === 'container' && e.title === 'Shop')).toBe(true)
   expect(els.some((e) => e.type === 'text' && !!e.text?.includes('<bpmn'))).toBe(false)
+  // Only the first diagram: the collapsed subprocess's inside, on its own page in the file, would land on top of it.
+  expect(els.some((e) => e.text === 'Fry')).toBe(false)
+  expect(els.some((e) => e.text === 'Send order')).toBe(true)
 })
 
 test('brings an unsaved board back after a reload', async ({ app, page }) => {

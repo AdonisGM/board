@@ -71,7 +71,8 @@ describe('BPMN', () => {
     expect(el.transfer).toMatchObject({ kind: 'rounded', text: 'Chuyển tiền', parent: 'disburse' })
 
     expect(el.receive).toMatchObject({ type: 'shape', kind: 'rounded', text: 'Kiểm tra hồ sơ', parent: 'lane-teller', x: 307.5, y: 150, w: 150, h: 120 })
-    expect(el.review).toMatchObject({ text: '1. Duyệt & ký', parent: 'lane-manager' })
+    // A number in front stays part of the name rather than starting a list.
+    expect(el.review).toMatchObject({ text: '1.\u00a0Duyệt & ký', parent: 'lane-manager' })
     // Task markers are stickers in the corner.
     expect(el['receive-marker']).toMatchObject({ type: 'sticker', emoji: '👤', on: 'receive' })
     expect(el['score-marker']).toMatchObject({ emoji: '⚙️', on: 'score' })

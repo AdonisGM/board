@@ -181,7 +181,9 @@ async function foreignFragment(value: unknown): Promise<Fragment | null> {
   const result = loadBoard(imported.board)
   if (!result.ok) return null
   const board = result.board
-  const elements = board.pages.flatMap((p) => p.order.map((id) => board.elements[id]))
+  // A BPMN file's other pages are other diagrams (a subprocess's inside), drawn on the same ground: only the first comes.
+  const pages = imported.source === 'bpmn' ? board.pages.slice(0, 1) : board.pages
+  const elements = pages.flatMap((p) => p.order.map((id) => board.elements[id]))
   return elements.length ? { format: 'board-fragment', version: 1, elements, assets: board.assets } : null
 }
 

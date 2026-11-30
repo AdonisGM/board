@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.7.1
+
+- Pasting the XML of a BPMN file whose collapsed subprocess has its own diagram brings only the main diagram, instead of laying the subprocess's inside over it. A task or note named like "1. Check documents" keeps its number as part of the name instead of turning into a numbered list.
 ## 1.7.0
 
 - **BPMN import.** File › Import (or dropping the file on the page) opens BPMN 2.0 process diagrams from Flowable, Camunda, bpmn.io and other modellers (`.bpmn`, `.bpmn20.xml`) as a new board, drawn where the file draws them. Tasks become shapes with their kind as a sticker in the corner (user, service, script, mail…), events circles with their symbol inside (timer, message, error…), gateways diamonds (×, +, ○), data stores and objects their own shapes, annotations sticky notes; pools, lanes and expanded subprocesses become sections, and sequence flows, message flows and associations become arrows, labelled with the flow's name or else its condition. Each diagram in the file is a page. A file with no diagram in it is laid out left to right. BPMN XML pasted on a board comes in as its shapes.
