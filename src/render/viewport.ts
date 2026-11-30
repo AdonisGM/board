@@ -151,8 +151,29 @@ function installGestures(board: HTMLElement): void {
   // Space is held. A finger pans unless a tool claims it (see touch.ts), and two
   // fingers pinch.
   const fingers = new Set<number>()
+  // What kind of pointer each one held down is, to clear out the ones left behind.
+  const kinds = new Map<number, string>()
+  // Lets go of a pointer whose lifting never reached the page: the system took the
+  // touch, the page went to the background, or Safari sent it to an element the
+  // board had just redrawn away. Kept, it would pair with the next finger, which then
+  // zooms instead of moving the board.
+  const forget = (id: number) => {
+    pointers.delete(id)
+    kinds.delete(id)
+    if (fingers.delete(id)) touch.setFingers(fingers.size)
+    touch.release(id)
+    if (secondary === id) secondary = null
+  }
+  const forgetAll = () => {
+    for (const id of [...pointers.keys(), ...fingers]) forget(id)
+    pinch = null
+    board.classList.remove('is-panning')
+  }
   board.addEventListener('pointerdown', (e) => {
     const finger = e.pointerType === 'touch'
+    // The first finger (or pen) on the glass, with no other down: any still held of that kind are left over.
+    if (e.isPrimary) for (const [id, kind] of kinds) if (kind === e.pointerType && id !== e.pointerId) forget(id)
+    if (!pointers.size) board.classList.remove('is-panning')
     const pan = finger || e.button === 1 || e.button === 2 || (e.button === 0 && (tools.get() === 'toolHand' || spaceHeld))
     if (!pan) return
     e.preventDefault()
@@ -160,6 +181,7 @@ function installGestures(board: HTMLElement): void {
     if (pointers.size === 0) travel = 0
     secondary = e.button === 2 && !finger ? e.pointerId : null
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    kinds.set(e.pointerId, e.pointerType)
     if (finger) {
       fingers.add(e.pointerId)
       touch.setFingers(fingers.size)
@@ -189,6 +211,7 @@ function installGestures(board: HTMLElement): void {
   const release = (e: PointerEvent) => {
     if (fingers.delete(e.pointerId)) touch.setFingers(fingers.size)
     touch.release(e.pointerId)
+    kinds.delete(e.pointerId)
     if (!pointers.delete(e.pointerId)) return
     pinch = pointers.size >= 2 ? pinchState() : null
     if (pointers.size === 0) {
@@ -218,8 +241,14 @@ function installGestures(board: HTMLElement): void {
     },
     true,
   )
-  board.addEventListener('pointerup', release)
-  board.addEventListener('pointercancel', release)
+  // On the window, before anything else hears it, so a pointer that lifts where the
+  // board does not hear it (its capture lost) is still let go.
+  window.addEventListener('pointerup', release, true)
+  window.addEventListener('pointercancel', release, true)
+  // Away from the page (another app, another tab), no lift may ever come.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) forgetAll()
+  })
 
   const applyWheel = (e: WheelInput) => {
     if (safariGesture !== null) return

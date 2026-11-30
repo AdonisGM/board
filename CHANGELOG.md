@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2
+
+- A finger that Safari never reported lifting no longer stays counted on the board, so after a pinch the next single finger moves the board instead of zooming it.
+
 ## 1.2.1
 
 - A menu taller than the screen (View on an iPad on its side, say) scrolls, by finger, wheel or trackpad, instead of running off the bottom, and an open menu stays in front of the toolbar. The board's own menu fits the screen the same way.

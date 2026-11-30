@@ -143,6 +143,35 @@ test.describe('with several fingers', () => {
     expect((await camera(app)).z).toBeCloseTo(2, 1)
   })
 
+  test('a finger whose lifting never arrived is let go, so the next one pans instead of zooming', async ({ app }) => {
+    await twoShapes(app)
+    // A finger held down on the board whose pointerup is lost, as Safari on an iPad sometimes does.
+    await app.page.evaluate(() => {
+      const board = document.querySelector('.board')!
+      const at = { clientX: 300, clientY: 400, bubbles: true, cancelable: true, button: 0, buttons: 1 }
+      board.dispatchEvent(new PointerEvent('pointerdown', { ...at, pointerId: 1, pointerType: 'touch', isPrimary: true }))
+    })
+    const touch = await Fingers.on(app.page)
+    await touch.drag({ x: 640, y: 420 }, { x: -100, y: -50 })
+    await expect.poll(async () => (await camera(app)).x).toBe(-100)
+    expect(await camera(app)).toMatchObject({ x: -100, y: -50, z: 1 })
+
+    // Two fingers together still pinch.
+    await touch.down({ x: 500, y: 400 }, { x: 600, y: 400 })
+    await touch.move(
+      [
+        { x: 500, y: 400 },
+        { x: 600, y: 400 },
+      ],
+      [
+        { x: 450, y: 400 },
+        { x: 650, y: 400 },
+      ],
+    )
+    await touch.up()
+    expect((await camera(app)).z).toBeCloseTo(2, 1)
+  })
+
   test('a second finger cancels the move the first one began, and pinches instead', async ({ app }) => {
     await twoShapes(app)
     const touch = await Fingers.on(app.page)
