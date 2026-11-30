@@ -176,6 +176,16 @@
   border-radius: 10px;
   box-shadow: var(--ui-shadow-lg);
   transition: opacity 0.08s ease;
+  /* Taller than the screen below the menu bar (an iPad on its side), it scrolls. */
+  max-height: calc(100dvh - 2 * var(--ui-gap) - var(--ui-bar) - 12px);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+/* Items keep their height when the menu is short of room; it scrolls instead. */
+.ui-menu > * {
+  flex: none;
 }
 
 @starting-style {
@@ -1140,6 +1150,7 @@
   position: fixed;
   top: auto;
   z-index: 40;
+  max-height: calc(100dvh - 16px);
   pointer-events: auto;
 }
 
@@ -1164,6 +1175,12 @@
 .ui-dock:hover,
 .ui-dock:has(:focus-visible) {
   z-index: 10;
+}
+
+/* With a menu open, the menu bar's dock is in front of all the others, also of a
+   dock that a tap on an iPad left hovered. */
+.ui-dock--top-left.is-active {
+  z-index: 12;
 }
 
 /* An iPad mini held upright: the tools sit closer, so the bottom row fits across. */

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+- A menu taller than the screen (View on an iPad on its side, say) scrolls, by finger, wheel or trackpad, instead of running off the bottom, and an open menu stays in front of the toolbar. The board's own menu fits the screen the same way.
+
 ## 1.2.0
 
 - Undo and Redo buttons on the left of the toolbar, always there and greyed out while there is nothing to take back or bring back.

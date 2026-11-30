@@ -70,3 +70,31 @@ for (const size of SIZES) {
     })
   })
 }
+
+test.describe('on an iPad on its side, below Safari’s tab bar', () => {
+  test.use({ viewport: { width: 1180, height: 560 }, hasTouch: true, isMobile: true })
+
+  test('a menu taller than the screen scrolls by finger, in front of the toolbar', async ({ app, page, browserName }) => {
+    await manyPages(app)
+    await page.tap('#ui-menu-trigger-view')
+    const menu = page.locator('.ui-menu')
+    const box = (await menu.boundingBox())!
+    expect(box.y + box.height).toBeLessThanOrEqual(560)
+    // The menu covers part of the toolbar, and is what a finger there touches.
+    const tools = (await page.locator('.ui-toolbar').boundingBox())!
+    const x = Math.max(box.x, tools.x) + 10
+    const y = tools.y + tools.height / 2
+    expect(x).toBeLessThan(box.x + box.width)
+    expect(await page.evaluate(([px, py]) => !!document.elementFromPoint(px, py)?.closest('.ui-menu'), [x, y] as const)).toBe(true)
+
+    const last = menu.locator('[data-command=languageVietnamese]')
+    expect((await last.boundingBox())!.y).toBeGreaterThan(560)
+    if (browserName === 'chromium') {
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send('Input.synthesizeScrollGesture', { x: box.x + box.width / 2, y: box.y + box.height - 40, yDistance: -600, gestureSourceType: 'touch', speed: 2000 })
+    } else await menu.evaluate((el) => (el.scrollTop = el.scrollHeight))
+    await expect.poll(() => menu.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+    await last.tap()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'vi')
+  })
+})

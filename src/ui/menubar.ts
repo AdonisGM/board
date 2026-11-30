@@ -177,6 +177,8 @@ export function createMenubar(onOpenChange: (open: boolean) => void): HTMLElemen
     el.style.left = `${trigger.offsetLeft - 5}px`
     // Leaving the menu clears the highlight, like a native menu.
     el.addEventListener('pointerleave', () => el.focus({ preventScroll: true }))
+    // A submenu stays level with its item, so scrolling the menu closes it.
+    el.addEventListener('scroll', () => closeSub())
     el.addEventListener('keydown', onMenuKey)
     return el
   }
@@ -274,11 +276,17 @@ export function createMenubar(onOpenChange: (open: boolean) => void): HTMLElemen
       if (sub?.item !== item) {
         closeSub()
         const el = renderList(entry.items, true)
-        // Level with the item (5px padding, 1px border), a small gap beside the menu.
-        el.style.top = `${item.offsetTop - 6}px`
-        el.style.left = `${menu.offsetWidth + 4}px`
         el.addEventListener('keydown', onSubKey)
-        menu.append(el)
+        // Beside the menu, not inside it: a menu taller than the screen scrolls, and
+        // would cut off what hangs out of it.
+        wrap.append(el)
+        // Level with the item (5px padding, 1px border), a small gap beside the menu,
+        // and moved up if it would run off the bottom of the screen.
+        const top = menu.offsetTop + item.offsetTop - menu.scrollTop - 6
+        el.style.left = `${menu.offsetLeft + menu.offsetWidth + 4}px`
+        el.style.top = `${top}px`
+        const over = el.getBoundingClientRect().bottom - (innerHeight - 8)
+        if (over > 0) el.style.top = `${Math.max(menu.offsetTop, top - over)}px`
         item.setAttribute('aria-expanded', 'true')
         sub = { item, el }
       }
@@ -322,6 +330,8 @@ export function createMenubar(onOpenChange: (open: boolean) => void): HTMLElemen
       case 'ArrowRight':
         break
       default:
+        // Tab and the rest do what they do in the menu.
+        onMenuKey(e)
         return
     }
     e.preventDefault()
