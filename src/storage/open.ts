@@ -33,12 +33,16 @@ export async function openBytes(bytes: Uint8Array, name: string, options: OpenOp
   }
   // The schema and its validator only load when a file is opened.
   const { parseBoard, loadBoard } = await import('../format/validate')
-  // A file from another app (Excalidraw, JSON Canvas, the Claude whiteboard) becomes a new,
-  // unsaved board; its file is never written over.
+  // A file from another app (Excalidraw, JSON Canvas, the Claude whiteboard, BPMN) becomes a
+  // new, unsaved board; its file is never written over.
   const foreign = decoded.zipped ? null : await importedBoard(decoded.text, name)
   if (foreign) {
     handle = null
-    name = `${name.replace(/\.[^.]+$/, '')}.board`
+    name = `${baseName(name)}.board`
+  } else if (!decoded.zipped && decoded.text.trimStart().startsWith('<')) {
+    // XML that is not a diagram this app reads.
+    showIssues(t.notices.couldNotOpen(name), '', [{ level: 'error', code: 'not-board', path: '' }])
+    return false
   }
   const result = foreign ? loadBoard(foreign.board) : parseBoard(decoded.text)
   if (!result.ok) {
@@ -76,7 +80,14 @@ export async function openBytes(bytes: Uint8Array, name: string, options: OpenOp
   return true
 }
 
+// The name without its extension; a BPMN file's is often two (plan.bpmn20.xml).
+const baseName = (name: string) => name.replace(/(\.bpmn\d*)?\.[^.]+$/i, '')
+
 async function importedBoard(text: string, name: string) {
+  if (text.trimStart().startsWith('<')) {
+    const { importForeignXml } = await import('../format/import')
+    return importForeignXml(text, baseName(name))
+  }
   let value: unknown
   try {
     value = JSON.parse(text)
@@ -85,7 +96,7 @@ async function importedBoard(text: string, name: string) {
   }
   if (typeof value === 'object' && value !== null && (value as { format?: unknown }).format === 'board') return null
   const { importForeign } = await import('../format/import')
-  return importForeign(value, name.replace(/\.[^.]+$/, ''))
+  return importForeign(value, baseName(name))
 }
 
 export async function openFile(file: File, handle: FileSystemFileHandle | null = null): Promise<boolean> {
@@ -113,7 +124,10 @@ export async function reopenFile(handle: FileSystemFileHandle): Promise<boolean>
 }
 
 const BOARD_TYPE = { description: 'Board', accept: { 'application/json': ['.board', '.json'], 'application/zip': ['.board', '.zip'] } }
-const FOREIGN_TYPE = { description: 'Excalidraw, JSON Canvas, Claude whiteboard', accept: { 'application/json': ['.excalidraw', '.canvas', '.json'] } }
+const FOREIGN_TYPE = {
+  description: 'Excalidraw, JSON Canvas, Claude whiteboard, BPMN',
+  accept: { 'application/json': ['.excalidraw', '.canvas', '.json'], 'application/xml': ['.bpmn', '.xml'] },
+}
 
 // File System Access where the browser has it (Chrome, Edge); a file input elsewhere.
 // Import offers other apps' files first; both open anything this app can read.
@@ -134,7 +148,7 @@ export async function pickAndOpen(kind: 'open' | 'import' = 'open'): Promise<voi
   }
   const input = document.createElement('input')
   input.type = 'file'
-  input.accept = '.board,.json,.zip,.excalidraw,.canvas'
+  input.accept = '.board,.json,.zip,.excalidraw,.canvas,.bpmn,.xml'
   input.addEventListener('change', () => {
     const file = input.files?.[0]
     if (file) void openFile(file)

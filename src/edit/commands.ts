@@ -122,6 +122,9 @@ function put(data: DataTransfer | null, fragment: Fragment): void {
   data?.setData('text/html', html)
 }
 
+// Worth handing to the BPMN importer, which makes sure.
+const looksLikeBpmn = (text: string) => text.trimStart().startsWith('<') && text.includes('http://www.omg.org/spec/BPMN/20100524/MODEL')
+
 // Elements copied in the Claude whiteboard travel inside the clipboard's HTML.
 async function whiteboardFragment(html: string): Promise<Fragment | null> {
   if (!html.includes('data-appifact-object')) return null
@@ -152,6 +155,8 @@ async function pasteFromClipboard(at: Point | null): Promise<void> {
       }
     }
     text = await navigator.clipboard.readText()
+    const diagram = looksLikeBpmn(text) ? await foreignFragment(text) : null
+    if (diagram) return paste(diagram, at)
     const parsed = JSON.parse(text || 'null')
     if (isFragment(parsed)) fragment = parsed
     else fragment = null
@@ -168,9 +173,10 @@ export function pasteAt(at: Point): void {
 }
 
 // Another app's clipboard content as a fragment, through the same importer and loader as a file.
+// Text is XML (a BPMN diagram); anything else is parsed JSON.
 async function foreignFragment(value: unknown): Promise<Fragment | null> {
-  const [{ importForeign }, { loadBoard }] = await Promise.all([import('../format/import'), import('../format/validate')])
-  const imported = importForeign(value, 'Pasted')
+  const [{ importForeign, importForeignXml }, { loadBoard }] = await Promise.all([import('../format/import'), import('../format/validate')])
+  const imported = typeof value === 'string' ? importForeignXml(value, 'Pasted') : importForeign(value, 'Pasted')
   if (!imported) return null
   const result = loadBoard(imported.board)
   if (!result.ok) return null
@@ -323,6 +329,12 @@ export function registerEditCommands(text: TextEditor): void {
       }
     } catch {
       // Not a fragment: plain text below.
+    }
+    // A BPMN diagram's XML, copied from a file.
+    if (looksLikeBpmn(textData)) {
+      e.preventDefault()
+      void foreignFragment(textData).then((fragment) => (fragment ? paste(fragment, at) : insertText(textData, at ?? undefined)))
+      return
     }
     if (textData.trim()) {
       e.preventDefault()

@@ -27,6 +27,54 @@ test('imports an Excalidraw file dropped on the page', async ({ app, page }) => 
   expect(Object.keys(await app.elements()).length).toBeGreaterThan(3)
 })
 
+async function drop(page: import('@playwright/test').Page, text: string, name: string) {
+  await page.evaluate(
+    ([t, n]) => {
+      const data = new DataTransfer()
+      data.items.add(new File([t], n, { type: 'application/xml' }))
+      document.body.dispatchEvent(new DragEvent('drop', { dataTransfer: data, clientX: 400, clientY: 400, bubbles: true, cancelable: true }))
+    },
+    [text, name],
+  )
+}
+
+test('imports a BPMN diagram dropped on the page, as a new board drawn the way the file draws it', async ({ app, page }) => {
+  await drop(page, readFileSync('test/format/fixtures/loan.bpmn20.xml', 'utf8'), 'loan.bpmn20.xml')
+  await expect(page.locator('.ui-board-title-text')).toHaveText('loan')
+  await expect(page.locator('.ui-toast-text')).toHaveText('Imported from BPMN, as a new unsaved board')
+  await expect(page.locator('.ui-board-info')).toContainText('Not saved')
+  await expect(page.locator('.ui-page-current-text')).toHaveText('Duyệt khoản vay')
+  const els = await app.elements()
+  expect(els['lane-teller']).toMatchObject({ type: 'container', parent: 'pool-loan' })
+  expect(els.flow3).toMatchObject({ from: 'score', to: 'decision' })
+  await expect(page.locator('.board-world [data-id="receive"]')).toContainText('Kiểm tra hồ sơ')
+  await expect(page.locator('.board-world [data-id="receive-marker"]')).toHaveText('👤')
+})
+
+test('other XML is not taken for a board', async ({ app, page }) => {
+  await app.board([shape('a', 100, 100)], 'Kept')
+  await drop(page, '<svg xmlns="http://www.w3.org/2000/svg"></svg>', 'picture.svg')
+  await expect(page.locator('dialog[open]')).toContainText("Couldn't open picture.svg")
+  await expect(page.locator('dialog[open]')).toContainText('not a Board file')
+  await page.keyboard.press('Escape')
+  await expect(page.locator('.ui-board-title-text')).toHaveText('Kept')
+})
+
+test('pastes the XML of a BPMN diagram as its shapes', async ({ app, page }) => {
+  await app.board([], 'Notes')
+  const xml = readFileSync('test/format/fixtures/order.bpmn', 'utf8')
+  await page.mouse.move(600, 400)
+  await page.evaluate((text) => {
+    const data = new DataTransfer()
+    data.setData('text/plain', text)
+    document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  }, xml)
+  await expect.poll(async () => Object.values(await app.elements()).filter((e) => e.type === 'arrow').length).toBeGreaterThan(5)
+  const els = Object.values(await app.elements())
+  expect(els.some((e) => e.type === 'container' && e.title === 'Shop')).toBe(true)
+  expect(els.some((e) => e.type === 'text' && !!e.text?.includes('<bpmn'))).toBe(false)
+})
+
 test('brings an unsaved board back after a reload', async ({ app, page }) => {
   await app.newBoard()
   await page.dblclick('[data-command=toolNote]')

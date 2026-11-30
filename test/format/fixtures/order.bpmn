@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Saved the way bpmn.io and Camunda Modeler save: prefixed elements, label bounds, colours, a collapsed subprocess drawn on its own plane. -->
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:bioc="http://bpmn.io/schema/bpmn/biocolor/1.0" xmlns:color="http://www.omg.org/spec/BPMN/non-normative/color/1.0" id="Definitions_1" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.0.0">
+  <bpmn:collaboration id="Collab">
+    <bpmn:participant id="customer" name="Customer" processRef="p-customer" />
+    <bpmn:participant id="shop" name="Shop" processRef="p-shop" />
+    <bpmn:messageFlow id="order-msg" name="order" sourceRef="send-order" targetRef="got-order" />
+  </bpmn:collaboration>
+  <bpmn:process id="p-customer" isExecutable="false">
+    <bpmn:startEvent id="c-start" name="Hungry" />
+    <bpmn:sendTask id="send-order" name="Send order" />
+    <bpmn:endEvent id="c-end">
+      <bpmn:messageEventDefinition id="m0" />
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="c1" sourceRef="c-start" targetRef="send-order" />
+    <bpmn:sequenceFlow id="c2" sourceRef="send-order" targetRef="c-end" />
+  </bpmn:process>
+  <bpmn:process id="p-shop" isExecutable="false">
+    <bpmn:startEvent id="got-order" name="Order received">
+      <bpmn:messageEventDefinition id="m1" />
+    </bpmn:startEvent>
+    <bpmn:parallelGateway id="split" />
+    <bpmn:subProcess id="cook" name="Cook">
+      <bpmn:startEvent id="cook-start" />
+      <bpmn:task id="fry" name="Fry" />
+      <bpmn:sequenceFlow id="k1" sourceRef="cook-start" targetRef="fry" />
+    </bpmn:subProcess>
+    <bpmn:task id="pack" name="Pack" />
+    <bpmn:parallelGateway id="join" />
+    <bpmn:endEvent id="s-end" name="Done" />
+    <bpmn:sequenceFlow id="s1" sourceRef="got-order" targetRef="split" />
+    <bpmn:sequenceFlow id="s2" sourceRef="split" targetRef="cook" />
+    <bpmn:sequenceFlow id="s3" sourceRef="split" targetRef="pack" />
+    <bpmn:sequenceFlow id="s4" sourceRef="cook" targetRef="join" />
+    <bpmn:sequenceFlow id="s5" sourceRef="pack" targetRef="join" />
+    <bpmn:sequenceFlow id="s6" sourceRef="join" targetRef="s-end" />
+    <bpmn:group id="grp" categoryValueRef="cv1" />
+  </bpmn:process>
+  <bpmn:category id="cat">
+    <bpmn:categoryValue id="cv1" value="Kitchen" />
+  </bpmn:category>
+  <bpmndi:BPMNDiagram id="D1">
+    <bpmndi:BPMNPlane id="P1" bpmnElement="Collab">
+      <bpmndi:BPMNShape id="customer_di" bpmnElement="customer" isHorizontal="true">
+        <dc:Bounds x="100" y="50" width="600" height="150" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="c-start_di" bpmnElement="c-start">
+        <dc:Bounds x="150" y="107" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="146" y="150" width="41" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="send-order_di" bpmnElement="send-order">
+        <dc:Bounds x="230" y="85" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="c-end_di" bpmnElement="c-end">
+        <dc:Bounds x="392" y="107" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="c1_di" bpmnElement="c1">
+        <di:waypoint x="186" y="125" />
+        <di:waypoint x="230" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="c2_di" bpmnElement="c2">
+        <di:waypoint x="330" y="125" />
+        <di:waypoint x="392" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="shop_di" bpmnElement="shop" isHorizontal="true">
+        <dc:Bounds x="100" y="250" width="900" height="260" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="grp_di" bpmnElement="grp">
+        <dc:Bounds x="425" y="275" width="130" height="110" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="got-order_di" bpmnElement="got-order">
+        <dc:Bounds x="262" y="352" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="247" y="395" width="70" height="27" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="split_di" bpmnElement="split">
+        <dc:Bounds x="345" y="345" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="cook_di" bpmnElement="cook" isExpanded="false">
+        <dc:Bounds x="440" y="290" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="pack_di" bpmnElement="pack" bioc:stroke="#e53935" bioc:fill="#ffcdd2" color:background-color="#ffcdd2" color:border-color="#e53935">
+        <dc:Bounds x="440" y="400" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="join_di" bpmnElement="join">
+        <dc:Bounds x="600" y="345" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="s-end_di" bpmnElement="s-end">
+        <dc:Bounds x="702" y="352" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="706" y="395" width="28" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="s1_di" bpmnElement="s1">
+        <di:waypoint x="298" y="370" />
+        <di:waypoint x="345" y="370" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="s2_di" bpmnElement="s2">
+        <di:waypoint x="370" y="345" />
+        <di:waypoint x="370" y="330" />
+        <di:waypoint x="440" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="s3_di" bpmnElement="s3">
+        <di:waypoint x="370" y="395" />
+        <di:waypoint x="370" y="440" />
+        <di:waypoint x="440" y="440" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="s4_di" bpmnElement="s4">
+        <di:waypoint x="540" y="330" />
+        <di:waypoint x="625" y="330" />
+        <di:waypoint x="625" y="345" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="s5_di" bpmnElement="s5">
+        <di:waypoint x="540" y="440" />
+        <di:waypoint x="625" y="440" />
+        <di:waypoint x="625" y="395" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="s6_di" bpmnElement="s6">
+        <di:waypoint x="650" y="370" />
+        <di:waypoint x="702" y="370" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="order-msg_di" bpmnElement="order-msg">
+        <di:waypoint x="280" y="165" />
+        <di:waypoint x="280" y="352" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="285" y="250" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="D2">
+    <bpmndi:BPMNPlane id="P2" bpmnElement="cook">
+      <bpmndi:BPMNShape id="cook-start_di" bpmnElement="cook-start">
+        <dc:Bounds x="180" y="160" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="fry_di" bpmnElement="fry">
+        <dc:Bounds x="270" y="138" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="k1_di" bpmnElement="k1">
+        <di:waypoint x="216" y="178" />
+        <di:waypoint x="270" y="178" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

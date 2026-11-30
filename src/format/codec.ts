@@ -1,5 +1,6 @@
 // A .board file is either JSON or a zip holding board.json and assets/. The
-// two are told apart by their first bytes, never by the extension.
+// two are told apart by their first bytes, never by the extension. XML (a BPMN
+// diagram, from another app) is read as text too, for the importers.
 
 export type Decoded =
   | { ok: true; text: string; files: Record<string, Uint8Array>; zipped: boolean }
@@ -11,10 +12,11 @@ export function isZip(bytes: Uint8Array): boolean {
   return ZIP_MAGIC.every((b, i) => bytes[i] === b)
 }
 
-function looksLikeJson(bytes: Uint8Array): boolean {
+// The first byte after a byte order mark and white space.
+function firstByte(bytes: Uint8Array): number | undefined {
   let i = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf ? 3 : 0
   while (i < bytes.length && (bytes[i] === 0x20 || bytes[i] === 0x09 || bytes[i] === 0x0a || bytes[i] === 0x0d)) i++
-  return bytes[i] === 0x7b
+  return bytes[i]
 }
 
 export async function decodeBoardFile(bytes: Uint8Array): Promise<Decoded> {
@@ -34,7 +36,8 @@ export async function decodeBoardFile(bytes: Uint8Array): Promise<Decoded> {
     for (const [path, data] of Object.entries(entries)) if (path.startsWith('assets/') && !path.endsWith('/')) files[path] = data
     return { ok: true, text: new TextDecoder().decode(json), files, zipped: true }
   }
-  if (!looksLikeJson(bytes)) return { ok: false, reason: 'unknown' }
+  // '{' for JSON, '<' for XML.
+  if (firstByte(bytes) !== 0x7b && firstByte(bytes) !== 0x3c) return { ok: false, reason: 'unknown' }
   return { ok: true, text: new TextDecoder().decode(bytes).replace(/^﻿/, ''), files: {}, zipped: false }
 }
 

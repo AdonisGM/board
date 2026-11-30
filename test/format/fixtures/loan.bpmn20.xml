@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:flowable="http://flowable.org/bpmn" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:omgdc="http://www.omg.org/spec/DD/20100524/DC" xmlns:omgdi="http://www.omg.org/spec/DD/20100524/DI" typeLanguage="http://www.w3.org/2001/XMLSchema" expressionLanguage="http://www.w3.org/1999/XPath" targetNamespace="http://www.flowable.org/processdef" exporter="Flowable Open Source Modeler" exporterVersion="6.8.0">
+  <collaboration id="Collaboration">
+    <participant id="pool-loan" name="Ngân hàng" processRef="loanApproval"></participant>
+  </collaboration>
+  <process id="loanApproval" name="Duyệt khoản vay" isExecutable="true">
+    <documentation>Quy trình duyệt khoản vay</documentation>
+    <laneSet id="laneSet_loanApproval">
+      <lane id="lane-teller" name="Giao dịch viên">
+        <flowNodeRef>start</flowNodeRef>
+        <flowNodeRef>receive</flowNodeRef>
+        <flowNodeRef>score</flowNodeRef>
+        <flowNodeRef>notify</flowNodeRef>
+      </lane>
+      <lane id="lane-manager" name="Trưởng phòng">
+        <flowNodeRef>decision</flowNodeRef>
+        <flowNodeRef>review</flowNodeRef>
+        <flowNodeRef>timeout</flowNodeRef>
+        <flowNodeRef>end-no</flowNodeRef>
+        <flowNodeRef>disburse</flowNodeRef>
+        <flowNodeRef>end-ok</flowNodeRef>
+      </lane>
+    </laneSet>
+    <startEvent id="start" name="Nhận hồ sơ" flowable:formFieldValidation="true"></startEvent>
+    <userTask id="receive" name="Kiểm tra hồ sơ" flowable:assignee="${initiator}" flowable:formKey="checkForm">
+      <extensionElements>
+        <flowable:formProperty id="amount" name="Số tiền" type="long"></flowable:formProperty>
+        <modeler:initiator-can-complete xmlns:modeler="http://flowable.org/modeler"><![CDATA[false]]></modeler:initiator-can-complete>
+      </extensionElements>
+    </userTask>
+    <serviceTask id="score" name="Chấm điểm tín dụng" flowable:class="com.example.Score">
+      <dataOutputAssociation id="do1">
+        <targetRef>core</targetRef>
+      </dataOutputAssociation>
+    </serviceTask>
+    <exclusiveGateway id="decision" name="Đủ điều kiện?" default="flow-no"></exclusiveGateway>
+    <userTask id="review" name="1. Duyệt &amp; ký" flowable:candidateGroups="managers"></userTask>
+    <boundaryEvent id="timeout" name="Quá 2 ngày" attachedToRef="review" cancelActivity="true">
+      <timerEventDefinition>
+        <timeDuration>P2D</timeDuration>
+      </timerEventDefinition>
+    </boundaryEvent>
+    <endEvent id="end-no" name="Từ chối">
+      <terminateEventDefinition></terminateEventDefinition>
+    </endEvent>
+    <subProcess id="disburse" name="Giải ngân">
+      <startEvent id="sub-start"></startEvent>
+      <scriptTask id="transfer" name="Chuyển tiền" scriptFormat="groovy" flowable:autoStoreVariables="false">
+        <script><![CDATA[if (a < b && b > 0) println "ok"]]></script>
+      </scriptTask>
+      <endEvent id="sub-end"></endEvent>
+      <sequenceFlow id="sf1" sourceRef="sub-start" targetRef="transfer"></sequenceFlow>
+      <sequenceFlow id="sf2" sourceRef="transfer" targetRef="sub-end"></sequenceFlow>
+    </subProcess>
+    <serviceTask id="notify" name="Gửi email" flowable:type="mail">
+      <extensionElements>
+        <flowable:field name="to">
+          <flowable:string><![CDATA[customer@example.com]]></flowable:string>
+        </flowable:field>
+      </extensionElements>
+    </serviceTask>
+    <endEvent id="end-ok" name="Đã duyệt"></endEvent>
+    <dataStoreReference id="core" name="Core banking"></dataStoreReference>
+    <textAnnotation id="note1">
+      <text>Hạn mức trên 1 tỷ cần thêm chữ ký</text>
+    </textAnnotation>
+    <association id="assoc1" sourceRef="note1" targetRef="decision" associationDirection="None"></association>
+    <sequenceFlow id="flow1" sourceRef="start" targetRef="receive"></sequenceFlow>
+    <sequenceFlow id="flow2" sourceRef="receive" targetRef="score"></sequenceFlow>
+    <sequenceFlow id="flow3" sourceRef="score" targetRef="decision"></sequenceFlow>
+    <sequenceFlow id="flow-yes" sourceRef="decision" targetRef="review">
+      <conditionExpression xsi:type="tFormalExpression"><![CDATA[${score >= 700}]]></conditionExpression>
+    </sequenceFlow>
+    <sequenceFlow id="flow-no" name="Không đủ" sourceRef="decision" targetRef="end-no"></sequenceFlow>
+    <sequenceFlow id="flow-timeout" sourceRef="timeout" targetRef="end-no"></sequenceFlow>
+    <sequenceFlow id="flow4" sourceRef="review" targetRef="disburse"></sequenceFlow>
+    <sequenceFlow id="flow5" sourceRef="disburse" targetRef="notify"></sequenceFlow>
+    <sequenceFlow id="flow6" sourceRef="notify" targetRef="end-ok"></sequenceFlow>
+  </process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_Collaboration">
+    <bpmndi:BPMNPlane bpmnElement="Collaboration" id="BPMNPlane_Collaboration">
+      <bpmndi:BPMNShape bpmnElement="pool-loan" id="BPMNShape_pool-loan">
+        <omgdc:Bounds height="420.0" width="1200.0" x="60.0" y="40.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="lane-teller" id="BPMNShape_lane-teller">
+        <omgdc:Bounds height="200.0" width="1170.0" x="90.0" y="40.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="lane-manager" id="BPMNShape_lane-manager">
+        <omgdc:Bounds height="220.0" width="1170.0" x="90.0" y="240.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="start" id="BPMNShape_start">
+        <omgdc:Bounds height="30.0" width="30.0" x="130.0" y="125.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="receive" id="BPMNShape_receive">
+        <omgdc:Bounds height="80.0" width="100.0" x="205.0" y="100.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="score" id="BPMNShape_score">
+        <omgdc:Bounds height="80.0" width="100.0" x="355.0" y="100.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="note1" id="BPMNShape_note1">
+        <omgdc:Bounds height="50.0" width="160.0" x="600.0" y="60.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="decision" id="BPMNShape_decision">
+        <omgdc:Bounds height="40.0" width="40.0" x="505.0" y="330.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="core" id="BPMNShape_core">
+        <omgdc:Bounds height="50.0" width="50.0" x="380.0" y="380.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="review" id="BPMNShape_review">
+        <omgdc:Bounds height="80.0" width="100.0" x="590.0" y="310.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="timeout" id="BPMNShape_timeout">
+        <omgdc:Bounds height="30.0" width="30.0" x="655.0" y="375.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="end-no" id="BPMNShape_end-no">
+        <omgdc:Bounds height="28.0" width="28.0" x="511.0" y="420.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="disburse" id="BPMNShape_disburse">
+        <omgdc:Bounds height="150.0" width="300.0" x="740.0" y="280.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="sub-start" id="BPMNShape_sub-start">
+        <omgdc:Bounds height="30.0" width="30.0" x="770.0" y="340.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="transfer" id="BPMNShape_transfer">
+        <omgdc:Bounds height="80.0" width="100.0" x="840.0" y="315.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="sub-end" id="BPMNShape_sub-end">
+        <omgdc:Bounds height="28.0" width="28.0" x="980.0" y="341.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="notify" id="BPMNShape_notify">
+        <omgdc:Bounds height="80.0" width="100.0" x="1080.0" y="100.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape bpmnElement="end-ok" id="BPMNShape_end-ok">
+        <omgdc:Bounds height="28.0" width="28.0" x="1116.0" y="341.0"></omgdc:Bounds>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge bpmnElement="flow1" id="BPMNEdge_flow1">
+        <omgdi:waypoint x="160.0" y="140.0"></omgdi:waypoint>
+        <omgdi:waypoint x="205.0" y="140.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow2" id="BPMNEdge_flow2">
+        <omgdi:waypoint x="305.0" y="140.0"></omgdi:waypoint>
+        <omgdi:waypoint x="355.0" y="140.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow3" id="BPMNEdge_flow3">
+        <omgdi:waypoint x="455.0" y="140.0"></omgdi:waypoint>
+        <omgdi:waypoint x="525.0" y="140.0"></omgdi:waypoint>
+        <omgdi:waypoint x="525.0" y="330.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow-yes" id="BPMNEdge_flow-yes">
+        <omgdi:waypoint x="545.0" y="350.0"></omgdi:waypoint>
+        <omgdi:waypoint x="590.0" y="350.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow-no" id="BPMNEdge_flow-no">
+        <omgdi:waypoint x="525.0" y="370.0"></omgdi:waypoint>
+        <omgdi:waypoint x="525.0" y="420.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow-timeout" id="BPMNEdge_flow-timeout">
+        <omgdi:waypoint x="670.0" y="405.0"></omgdi:waypoint>
+        <omgdi:waypoint x="670.0" y="434.0"></omgdi:waypoint>
+        <omgdi:waypoint x="539.0" y="434.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow4" id="BPMNEdge_flow4">
+        <omgdi:waypoint x="690.0" y="350.0"></omgdi:waypoint>
+        <omgdi:waypoint x="740.0" y="350.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="sf1" id="BPMNEdge_sf1">
+        <omgdi:waypoint x="800.0" y="355.0"></omgdi:waypoint>
+        <omgdi:waypoint x="840.0" y="355.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="sf2" id="BPMNEdge_sf2">
+        <omgdi:waypoint x="940.0" y="355.0"></omgdi:waypoint>
+        <omgdi:waypoint x="980.0" y="355.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow5" id="BPMNEdge_flow5">
+        <omgdi:waypoint x="890.0" y="280.0"></omgdi:waypoint>
+        <omgdi:waypoint x="890.0" y="140.0"></omgdi:waypoint>
+        <omgdi:waypoint x="1080.0" y="140.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="flow6" id="BPMNEdge_flow6">
+        <omgdi:waypoint x="1130.0" y="180.0"></omgdi:waypoint>
+        <omgdi:waypoint x="1130.0" y="341.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="do1" id="BPMNEdge_do1">
+        <omgdi:waypoint x="405.0" y="180.0"></omgdi:waypoint>
+        <omgdi:waypoint x="405.0" y="380.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge bpmnElement="assoc1" id="BPMNEdge_assoc1">
+        <omgdi:waypoint x="680.0" y="110.0"></omgdi:waypoint>
+        <omgdi:waypoint x="525.0" y="330.0"></omgdi:waypoint>
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</definitions>
