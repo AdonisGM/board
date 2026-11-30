@@ -2,7 +2,9 @@ import { parseMarkdown, type Inline } from '../format/markdown'
 
 // Every piece of file text reaches the page through textContent, never innerHTML.
 
-function inline(part: Inline): Node {
+// `source`: for the text editor, which shows what it cannot draw as the Markdown it came from.
+function inline(part: Inline, source = false): Node {
+  if (source && part.raw) return document.createTextNode(part.raw)
   let node: HTMLElement | Text = document.createTextNode(part.text)
   if (part.code) {
     const code = document.createElement('code')
@@ -28,7 +30,8 @@ function inline(part: Inline): Node {
   return node
 }
 
-export function renderMarkdown(text: string, target: HTMLElement, opts: { nowrap?: boolean } = {}): void {
+export function renderMarkdown(text: string, target: HTMLElement, opts: { nowrap?: boolean; source?: boolean } = {}): void {
+  const node = (part: Inline) => inline(part, opts.source)
   target.classList.add('md')
   let list: HTMLElement | null = null
   for (const block of parseMarkdown(text)) {
@@ -37,7 +40,7 @@ export function renderMarkdown(text: string, target: HTMLElement, opts: { nowrap
       const p = document.createElement('p')
       if (opts.nowrap) p.className = 'md-nowrap'
       if (block.inlines.length === 0) p.classList.add('md-empty')
-      p.append(...block.inlines.map(inline))
+      p.append(...block.inlines.map(node))
       target.append(p)
       continue
     }
@@ -48,7 +51,7 @@ export function renderMarkdown(text: string, target: HTMLElement, opts: { nowrap
       target.append(list)
     }
     const li = document.createElement('li')
-    li.append(...block.inlines.map(inline))
+    li.append(...block.inlines.map(node))
     list.append(li)
   }
 }

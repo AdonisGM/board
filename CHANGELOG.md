@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0
+
+- Text is edited as it looks: in notes, shapes, text and table cells, bold, italic, code, links and lists stay drawn while typing instead of showing their Markdown. ⌘B and ⌘I (Ctrl elsewhere, or the iPad's format buttons) make words bold or italic, and Enter in a list adds an item. The text is still stored as the same Markdown, and opening and closing it untouched leaves it exactly as it was.
+- Pasting into text puts in plain text only.
+
 ## 1.2.2
 
 - A finger that Safari never reported lifting no longer stays counted on the board, so after a pinch the next single finger moves the board instead of zooming it.

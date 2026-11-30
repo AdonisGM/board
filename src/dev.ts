@@ -6,6 +6,7 @@ import { editor } from './model/editor'
 import { setSeasonDate } from './ui/brand/seasons'
 import type { Scene } from './render/scene'
 import { openBytes } from './storage/open'
+import { editedMarkdown, renderEditable } from './edit/rich-text'
 
 // Development-only helpers, reachable from the console and from CDP tests.
 
@@ -59,6 +60,12 @@ export function install(scene: Scene): void {
       seasonDate: (day: string | null) => setSeasonDate(day ? new Date(`${day}T12:00:00`) : null),
       // The logo's idle play: boardDev.buddy.play('wave'), or boardDev.buddy.every(2000, 4000).
       buddy: { play: playAct, every: setBuddyGap },
+      // Markdown through the text editor's box and back, unedited: boardDev.richText('**hi**').
+      richText: (text: string) => {
+        const box = document.createElement('div')
+        renderEditable(text, box)
+        return editedMarkdown(box)
+      },
     },
   })
 }

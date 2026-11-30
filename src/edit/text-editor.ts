@@ -9,12 +9,15 @@ import { arrowRoute } from '../render/elements'
 import type { Scene } from '../render/scene'
 import { runCommand } from '../ui/commands'
 import { deleteElements } from './ops'
+import { editedMarkdown, guardRichInput, renderEditable } from './rich-text'
 import { selection } from './selection'
 import { tableCell } from './table-cell'
 
-// Edits text in place: a plain-text box laid over the element, showing the raw
-// Markdown. Enter adds a line in notes, shapes and text; elsewhere it commits.
-// Escape, a click outside or ⌘/Ctrl+Enter commit as well.
+// Edits text in place: a box laid over the element. The text of notes, shapes,
+// text boxes and table cells is edited as it is drawn, bold and lists and all
+// (rich-text.ts), and stored as Markdown; titles and arrow labels are plain text.
+// Enter adds a line in notes, shapes and text; elsewhere it commits. Escape, a
+// click outside or ⌘/Ctrl+Enter commit as well.
 
 type Field = 'text' | 'title' | 'label' | 'cell'
 export type Cell = { row: string; col: string }
@@ -57,7 +60,18 @@ function stepCell(el: Table, cell: Cell, by: 1 | -1): Cell | null {
 }
 
 export function mountTextEditor(board: HTMLElement, scene: Scene): TextEditor {
-  let current: { id: string; box: HTMLDivElement; field: Field; cell?: Cell; created?: Transaction; dispose: () => void } | null = null
+  // `rich`: for text edited as it looks, the Markdown it opened with and what the box read back as then.
+  let current: {
+    id: string
+    box: HTMLDivElement
+    field: Field
+    cell?: Cell
+    created?: Transaction
+    rich?: { source: string; opened: string }
+    dispose: () => void
+  } | null = null
+  // Enter starts a new paragraph as <p> where the browser lets it choose.
+  document.execCommand('defaultParagraphSeparator', false, 'p')
 
   const place = (el: Element, box: HTMLDivElement, cell?: Cell) => {
     const c = camera.get()
@@ -147,7 +161,7 @@ export function mountTextEditor(board: HTMLElement, scene: Scene): TextEditor {
 
   const commit = () => {
     if (!current) return
-    const { id, box, field, cell, created, dispose } = current
+    const { id, box, field, cell, created, rich, dispose } = current
     current = null
     dispose()
     box.remove()
@@ -159,7 +173,9 @@ export function mountTextEditor(board: HTMLElement, scene: Scene): TextEditor {
       created?.cancel()
       return
     }
-    const text = (box.innerText ?? '').replace(/\n$/, '')
+    // Read back exactly as it opened, the text keeps its own Markdown, however the box would write it.
+    const read = rich ? editedMarkdown(box) : (box.innerText ?? '').replace(/\n$/, '')
+    const text = rich && read === rich.opened ? rich.source : read
     if (field === 'cell' && el.type === 'table' && cell) {
       const before = el.rows[cell.row]?.cells[cell.col] ?? ''
       if (text === before && !created) return
@@ -222,10 +238,20 @@ export function mountTextEditor(board: HTMLElement, scene: Scene): TextEditor {
     selection.set([id])
     const box = document.createElement('div')
     box.className = `board-text-editor board-text-editor--${el.type}`
-    box.contentEditable = 'plaintext-only'
-    if (box.contentEditable !== 'plaintext-only') box.contentEditable = 'true'
     box.spellcheck = false
-    box.innerText = el.type === 'table' && cell ? (el.rows[cell.row].cells[cell.col] ?? '') : (((el as Record<string, unknown>)[field] as string) ?? '')
+    const source = el.type === 'table' && cell ? (el.rows[cell.row].cells[cell.col] ?? '') : (((el as Record<string, unknown>)[field] as string) ?? '')
+    let rich: { source: string; opened: string } | undefined
+    let unguard = () => {}
+    if (field === 'text' || field === 'cell') {
+      box.contentEditable = 'true'
+      renderEditable(source, box)
+      rich = { source, opened: editedMarkdown(box) }
+      unguard = guardRichInput(box)
+    } else {
+      box.contentEditable = 'plaintext-only'
+      if (box.contentEditable !== 'plaintext-only') box.contentEditable = 'true'
+      box.innerText = source
+    }
     place(el, box, cell)
     board.append(box)
     scene.setEditing(id)
@@ -239,6 +265,13 @@ export function mountTextEditor(board: HTMLElement, scene: Scene): TextEditor {
         const next = stepCell(el, cell, e.shiftKey ? -1 : 1)
         commit()
         if (next) start(id, undefined, next)
+        return
+      }
+      // ⌘B and ⌘I (Ctrl elsewhere) in text edited as it looks; underline has no Markdown, so ⌘U does nothing.
+      const mod = (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey
+      if (rich && mod && (e.code === 'KeyB' || e.code === 'KeyI' || e.code === 'KeyU')) {
+        e.preventDefault()
+        if (e.code !== 'KeyU') document.execCommand(e.code === 'KeyB' ? 'bold' : 'italic')
         return
       }
       // Saving from inside the editor keeps what was typed.
@@ -267,8 +300,10 @@ export function mountTextEditor(board: HTMLElement, scene: Scene): TextEditor {
       field,
       cell,
       created,
+      rich,
       dispose: () => {
         offCamera()
+        unguard()
         box.removeEventListener('blur', commit)
       },
     }

@@ -17,10 +17,11 @@ describe('markdown subset', () => {
     ])
   })
 
+  // Unsafe ones keep their source (`raw`), so editing the text around them does not lose it.
   it('keeps internal links and drops unsafe ones to plain text', () => {
     expect(parseInline('[go](#tbl-plan)')).toEqual([{ text: 'go', href: '#tbl-plan' }])
-    expect(parseInline('[x](javascript:alert(1))')).toEqual([{ text: 'x' }])
-    expect(parseInline('[y](data:text/html,hi)')).toEqual([{ text: 'y' }])
+    expect(parseInline('[x](javascript:alert(1))')).toEqual([{ text: 'x', raw: '[x](javascript:alert(1))' }])
+    expect(parseInline('[y](data:text/html,hi)')).toEqual([{ text: 'y', raw: '[y](data:text/html,hi)' }])
   })
 
   it('accepts balanced parentheses in a URL', () => {

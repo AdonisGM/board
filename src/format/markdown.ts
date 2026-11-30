@@ -3,7 +3,8 @@ import { hrefKind } from './links'
 // The Markdown subset of FORMAT.md section 6, parsed into plain data. Rendering
 // builds DOM from this with textContent only, so file text can never become HTML.
 
-export type Inline = { text: string; bold?: boolean; italic?: boolean; code?: boolean; href?: string }
+// `raw`: the source of a link whose target is not followed, kept so editing the text does not lose it.
+export type Inline = { text: string; bold?: boolean; italic?: boolean; code?: boolean; href?: string; raw?: string }
 export type Block = { kind: 'para' | 'bullet' | 'number'; n?: number; inlines: Inline[] }
 
 // Link targets may contain one level of balanced parentheses, as in Wikipedia URLs.
@@ -18,7 +19,7 @@ export function parseInline(text: string): Inline[] {
     if (code !== undefined) out.push({ text: code, code: true })
     else if (label !== undefined) {
       // A link with a scheme we do not follow stays visible as its label, without a link.
-      out.push(hrefKind(url) === 'unsafe' ? { text: label } : { text: label, href: url })
+      out.push(hrefKind(url) === 'unsafe' ? { text: label, raw: m[0] } : { text: label, href: url })
     } else if (both !== undefined) out.push({ text: both, bold: true, italic: true })
     else if (bold !== undefined) out.push({ text: bold, bold: true })
     else out.push({ text: italic, italic: true })
