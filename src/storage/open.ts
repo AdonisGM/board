@@ -1,6 +1,7 @@
 import { decodeBoardFile, missingAssetFiles } from '../format/codec'
 import type { Issue } from '../format/validate'
-import { documentStore, openDocument } from '../model/document'
+import { camera } from '../model/camera'
+import { documentStore, openDocument, showPage } from '../model/document'
 import { showIssues, toast } from '../ui/notices'
 import { t } from '../ui/i18n'
 import { confirmDiscard } from './save'
@@ -13,8 +14,18 @@ type PickerWindow = Window & {
 
 type HandleItem = DataTransferItem & { getAsFileSystemHandle?(): Promise<FileSystemHandle | null> }
 
-// A failed open leaves the current board untouched. With a handle, Save writes back to the same file.
-export async function openBytes(bytes: Uint8Array, name: string, handle: FileSystemFileHandle | null = null): Promise<boolean> {
+type OpenOptions = {
+  // With a handle, Save writes back to the same file.
+  handle?: FileSystemFileHandle | null
+  // The file's last-modified time, with its handle.
+  modified?: number
+  // Said instead of "Opened …".
+  notice?: (name: string) => string
+}
+
+// A failed open leaves the current board untouched.
+export async function openBytes(bytes: Uint8Array, name: string, options: OpenOptions = {}): Promise<boolean> {
+  let handle = options.handle ?? null
   const decoded = await decodeBoardFile(bytes)
   if (!decoded.ok) {
     showIssues(t.notices.couldNotOpen(name), '', [{ level: 'error', code: 'not-board', path: '', detail: decoded.reason }])
@@ -48,11 +59,12 @@ export async function openBytes(bytes: Uint8Array, name: string, handle: FileSys
     size: bytes.length,
     saved: !foreign,
     handle,
+    modified: handle ? options.modified : undefined,
     dropped: foreign ? 0 : result.dropped.length,
   })
 
   const problems = issues.filter((i) => i.code !== 'newer-version')
-  const parts = [foreign ? t.notices.imported(t.notices.sources[foreign.source]) : t.notices.opened(name)]
+  const parts = [foreign ? t.notices.imported(t.notices.sources[foreign.source]) : (options.notice ?? t.notices.opened)(name)]
   if (result.readOnly) parts.push(t.notices.readOnly)
   if (problems.length) parts.push(t.notices.fixed(problems.length))
   toast(
@@ -77,7 +89,27 @@ async function importedBoard(text: string, name: string) {
 }
 
 export async function openFile(file: File, handle: FileSystemFileHandle | null = null): Promise<boolean> {
-  return openBytes(new Uint8Array(await file.arrayBuffer()), file.name, handle)
+  return openBytes(new Uint8Array(await file.arrayBuffer()), file.name, { handle, modified: file.lastModified })
+}
+
+// Reads the open file again from disk, after something else changed it, keeping
+// the page and the view where they were.
+export async function reopenFile(handle: FileSystemFileHandle): Promise<boolean> {
+  const { pageId } = documentStore.get()
+  const view = camera.get()
+  let file: File
+  try {
+    file = await handle.getFile()
+  } catch {
+    toast(t.notices.couldNotOpen(handle.name))
+    return false
+  }
+  const ok = await openBytes(new Uint8Array(await file.arrayBuffer()), file.name, { handle, modified: file.lastModified, notice: t.notices.reloaded })
+  if (ok && pageId && documentStore.get().doc?.board.pages.some((p) => p.id === pageId)) {
+    showPage(pageId, true)
+    camera.show(view)
+  }
+  return ok
 }
 
 const BOARD_TYPE = { description: 'Board', accept: { 'application/json': ['.board', '.json'], 'application/zip': ['.board', '.zip'] } }

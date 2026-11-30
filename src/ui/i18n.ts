@@ -41,6 +41,9 @@ const en = {
   },
   notices: {
     opened: (name: string) => `Opened ${name}`,
+    reloaded: (name: string) => `Reloaded ${name}, which changed on disk`,
+    changedOnDisk: (name: string) => `${name} changed on disk`,
+    reload: 'Reload…',
     imported: (from: string) => `Imported from ${from}, as a new unsaved board`,
     sources: { excalidraw: 'Excalidraw', canvas: 'JSON Canvas', claude: 'the Claude whiteboard' } as Record<string, string>,
     fixed: (n: number) => (n === 1 ? '1 problem was fixed' : `${n} problems were fixed`),
@@ -68,6 +71,10 @@ const en = {
     discard: "Don't save",
     save: 'Save',
     restored: (name: string) => `Restored unsaved changes to ${name}`,
+    changedTitle: (name: string) => `${name} changed on disk`,
+    changedBody: 'Something other than Board changed this file after it was opened here. Saving over it loses those changes; opening the file as it is now drops the ones made here.',
+    saveOverDisk: 'Save over it',
+    openDisk: 'Open the file on disk',
   },
   surprise: {
     party: 'You found the party. 🎉',
@@ -583,6 +590,9 @@ const vi: Strings = {
   },
   notices: {
     opened: (name: string) => `Đã mở ${name}`,
+    reloaded: (name: string) => `Đã tải lại ${name} vì file trên máy đã thay đổi`,
+    changedOnDisk: (name: string) => `${name} đã bị sửa trên máy`,
+    reload: 'Tải lại…',
     imported: (from: string) => `Đã nhập từ ${from}, thành board mới chưa lưu`,
     sources: { excalidraw: 'Excalidraw', canvas: 'JSON Canvas', claude: 'Claude whiteboard' } as Record<string, string>,
     fixed: (n: number) => `Đã sửa ${n} chỗ hỏng`,
@@ -607,6 +617,10 @@ const vi: Strings = {
     discard: 'Không lưu',
     save: 'Lưu',
     restored: (name: string) => `Đã khôi phục thay đổi chưa lưu của ${name}`,
+    changedTitle: (name: string) => `${name} đã bị sửa trên máy`,
+    changedBody: 'File này đã bị sửa bên ngoài Board sau khi mở ở đây. Lưu đè sẽ mất những thay đổi đó; mở bản trên máy sẽ bỏ những thay đổi làm ở đây.',
+    saveOverDisk: 'Lưu đè',
+    openDisk: 'Mở bản trên máy',
   },
   surprise: {
     party: 'Bạn đã tìm ra bữa tiệc. 🎉',

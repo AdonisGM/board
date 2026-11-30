@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.0
+
+- A board opened from a file in Chrome or Edge notices when something else changes that file. Coming back to the tab, Board reads the file again, keeping the page and view, when nothing here is unsaved; with unsaved changes it says the file changed and offers to reload, and nothing is lost until you choose. Save checks first as well, and asks whether to save over the file, save a copy, or open the file as it is now.
+
 ## 1.5.1
 
 - Keyboard Shortcuts no longer runs words into one another: where a description and its keys do not fit on one line, the keys go to a line of their own beneath it.

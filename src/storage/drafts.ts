@@ -20,6 +20,7 @@ type Draft = {
   size: number
   saved: boolean
   handle: FileSystemFileHandle | null
+  modified?: number
   dropped: number
   pageId: string | null
   camera: Camera
@@ -91,6 +92,7 @@ function write(): void {
     size: doc.size,
     saved: doc.saved,
     handle: doc.handle ?? null,
+    modified: doc.modified,
     dropped: doc.dropped ?? 0,
     pageId,
     camera: camera.get(),
@@ -173,6 +175,7 @@ export async function restoreDraft(): Promise<boolean> {
     size: draft.size,
     saved: draft.saved,
     handle: draft.handle,
+    modified: draft.modified,
     dropped: draft.dropped,
   })
   if (draft.pageId && draft.board.pages.some((p) => p.id === draft.pageId)) showPage(draft.pageId)

@@ -5,7 +5,7 @@ import { selection } from './edit/selection'
 import { editor } from './model/editor'
 import { setSeasonDate } from './ui/brand/seasons'
 import type { Scene } from './render/scene'
-import { openBytes } from './storage/open'
+import { openBytes, openFile } from './storage/open'
 import { editedMarkdown, renderEditable } from './edit/rich-text'
 
 // Development-only helpers, reachable from the console and from CDP tests.
@@ -48,6 +48,8 @@ export function install(scene: Scene): void {
   Object.assign(window, {
     boardDev: {
       openText: (text: string, name = 'dev.board') => openBytes(new TextEncoder().encode(text), name),
+      // Opens a file through a handle, as File › Open does in Chrome; tests pass a stand-in for one.
+      openHandle: async (handle: FileSystemFileHandle) => openFile(await handle.getFile(), handle),
       stress: (count = 5000, arrows = false) => openBytes(new TextEncoder().encode(stressBoard(count, arrows)), `stress-${count}.board`),
       mounted: () => scene.mountedCount(),
       // The far view: boardDev.far('always' | 'never' | 'auto').

@@ -6,7 +6,9 @@ import { t } from '../ui/i18n'
 import { toast } from '../ui/notices'
 
 // Saving writes over the open file where the browser has File System Access
-// (Chrome, Edge) and downloads a copy everywhere else.
+// (Chrome, Edge) and downloads a copy everywhere else. Before writing over it,
+// Save checks that nothing else has changed the file since Board last read or
+// wrote it, and asks what to do if something has.
 
 type PermissionHandle = FileSystemFileHandle & {
   queryPermission?(options: { mode: 'readwrite' }): Promise<PermissionState>
@@ -38,22 +40,72 @@ async function encode(doc: OpenDocument) {
   return encodeBoardFile(doc.board, doc.files)
 }
 
+// While Board writes a file, the change it makes on disk is its own.
+let writing = 0
+export const isWriting = () => writing > 0
+
 async function writeTo(doc: OpenDocument, handle: FileSystemFileHandle, adopt: boolean): Promise<boolean> {
   const revision = currentRevision()
   const state = editor.stateId()
+  writing++
   try {
     const { bytes } = await encode(doc)
     const writable = await handle.createWritable()
     await writable.write(bytes as Uint8Array<ArrayBuffer>)
     await writable.close()
-    if (adopt) markSaved(doc, { handle, name: handle.name, size: bytes.length, dropped: 0 }, revision, state)
+    const modified = await handle.getFile().then((f) => f.lastModified, () => undefined)
+    if (adopt) markSaved(doc, { handle, name: handle.name, size: bytes.length, dropped: 0, modified }, revision, state)
     toast(t.save.saved(handle.name))
     return true
   } catch (e) {
     console.error(e)
     toast(t.save.failed(handle.name))
     return false
+  } finally {
+    writing--
   }
+}
+
+// The open file's last-modified time on disk when something other than this tab
+// has changed it since it was last read or written here; null when it has not,
+// or when it cannot be read (moved, deleted, or no access given yet).
+export async function changedOnDisk(doc: OpenDocument): Promise<number | null> {
+  if (!doc.handle || doc.modified === undefined) return null
+  try {
+    const { lastModified } = await doc.handle.getFile()
+    return lastModified !== doc.modified ? lastModified : null
+  } catch {
+    return null
+  }
+}
+
+let reopen: (handle: FileSystemFileHandle) => Promise<unknown> = async () => {}
+
+// Reading the file again lives with opening files (open.ts), which this module cannot import.
+export function setReopen(fn: (handle: FileSystemFileHandle) => Promise<unknown>): void {
+  reopen = fn
+}
+
+// The file on disk has changed since Board read it: write over it, save this
+// board elsewhere, or open the file as it is now. Asked on Save, where saving a
+// copy is the safe default, and from the notice that it changed, where the
+// notice offered to reload.
+export async function resolveConflict(doc: OpenDocument, from: 'save' | 'notice'): Promise<boolean> {
+  const choice = await ask(t.save.changedTitle(doc.name), t.save.changedBody, [
+    { id: 'cancel', label: t.save.cancel },
+    { id: 'over', label: t.save.saveOverDisk },
+    { id: 'copy', label: t.save.saveCopy, primary: from === 'save' },
+    { id: 'reload', label: t.save.openDisk, primary: from === 'notice' },
+  ])
+  if (documentStore.get().doc !== doc || !doc.handle) return false
+  if (choice === 'reload') {
+    await reopen(doc.handle)
+    return false
+  }
+  if (choice === 'copy') return saveAs()
+  if (choice !== 'over') return false
+  if (!(await canWrite(doc.handle))) return saveAs()
+  return writeTo(doc, doc.handle, true)
 }
 
 async function download(doc: OpenDocument, adopt: boolean): Promise<boolean> {
@@ -107,6 +159,7 @@ export async function save(): Promise<boolean> {
     if (choice !== 'over') return false
   }
   if (!(await canWrite(doc.handle))) return saveAs()
+  if ((await changedOnDisk(doc)) !== null) return resolveConflict(doc, 'save')
   return writeTo(doc, doc.handle, true)
 }
 

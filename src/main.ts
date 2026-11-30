@@ -43,6 +43,7 @@ import { installLinks, setFlash } from './ui/links'
 import { registerShortcutsHelp } from './ui/shortcuts-help'
 import { registerViewCommands, view } from './ui/view-settings'
 import { installErrorNotice } from './ui/crash'
+import { installDiskWatch } from './storage/disk-watch'
 import { installOffline } from './storage/offline'
 
 registerViewCommands()
@@ -149,6 +150,7 @@ installKeyboard()
 installDrafts()
 installErrorNotice()
 installOffline()
+installDiskWatch()
 installSizeEstimate()
 void restoreDraft()
 

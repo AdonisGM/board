@@ -15,6 +15,9 @@ export type OpenDocument = {
   saved: boolean
   // Where the board is saved; only browsers with File System Access give one.
   handle?: FileSystemFileHandle | null
+  // The file's last-modified time (ms) when this app last read or wrote it, to
+  // notice when something else has changed it since.
+  modified?: number
   // How many damaged entries were left out on load; the first save over the original asks first.
   dropped?: number
 }
