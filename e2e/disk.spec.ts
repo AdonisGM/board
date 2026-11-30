@@ -130,3 +130,113 @@ test('Save asks before writing over a file changed on disk, and writes straight 
   await expect.poll(async () => (await onDisk(page)).elements.a.x).toBe(220)
   await expect(page.locator('.ui-confirm')).toHaveCount(0)
 })
+
+test('the click that brings the tab back may start a drag: the board is not swapped under it', async ({ app, page }) => {
+  await openFromDisk(app, first)
+  const from = await app.centre('a')
+  await page.mouse.move(from.x, from.y)
+  await page.mouse.down()
+  await changeOnDisk(page, changed)
+  await comeBack(page)
+  await page.waitForTimeout(100)
+  await page.mouse.move(from.x + 40, from.y, { steps: 4 })
+  await page.mouse.move(from.x + 80, from.y, { steps: 4 })
+  await page.mouse.up()
+  await expect(page.locator('.ui-toast-text')).toHaveText('plan.board changed on disk')
+  expect((await app.el('a')).x).toBe(180)
+  await expect(page.locator('.ui-board-title-text')).toHaveText('Plan')
+})
+
+test('a rename under way counts as unsaved: a notice, not a reload', async ({ app, page }) => {
+  await openFromDisk(app, first)
+  await page.click('.ui-board-title')
+  await expect(page.locator('.ui-board-title-input')).toBeFocused()
+  await changeOnDisk(page, changed)
+  await comeBack(page)
+  await expect(page.locator('.ui-toast-text')).toHaveText('plan.board changed on disk')
+  await expect(page.locator('.ui-board-title-input')).toBeFocused()
+})
+
+test('saving a copy from the question is not taken for a change on disk', async ({ app, page }) => {
+  await openFromDisk(app, first)
+  await app.drag(await app.centre('a'), { x: 80, y: 0 })
+  await changeOnDisk(page, changed)
+  // A save picker that hands the window back (a focus event) before the copy is written.
+  await page.evaluate(() => {
+    let copy = ''
+    const handle = {
+      kind: 'file',
+      name: 'copy.board',
+      getFile: async () => new File([copy], 'copy.board', { lastModified: 5_000_000 }),
+      createWritable: async () => {
+        const parts: BlobPart[] = []
+        return { write: async (part: BlobPart) => void parts.push(part), close: async () => void (copy = await new Blob(parts).text()) }
+      },
+      queryPermission: async () => 'granted',
+      requestPermission: async () => 'granted',
+    }
+    const w = window as never as Record<string, unknown>
+    w.copyText = () => copy
+    w.showSaveFilePicker = async () => {
+      window.dispatchEvent(new Event('focus'))
+      await new Promise((done) => setTimeout(done, 50))
+      return handle
+    }
+  })
+  // Every notice shown, since a later one takes the place of an earlier one.
+  await page.evaluate(() => {
+    const seen: string[] = []
+    ;(window as never as { toastsSeen: string[] }).toastsSeen = seen
+    new MutationObserver(() => document.querySelectorAll('.ui-toast-text').forEach((n) => seen.includes(n.textContent!) || seen.push(n.textContent!))).observe(document.body, {
+      childList: true,
+      subtree: true,
+    })
+  })
+  await page.keyboard.press('ControlOrMeta+s')
+  await page.click('.ui-confirm .ui-button--primary')
+  await expect(page.locator('.ui-toast-text')).toHaveText('Saved copy.board')
+  expect(await page.evaluate(() => (window as never as { toastsSeen: string[] }).toastsSeen)).toEqual(['Saved copy.board'])
+  expect(JSON.parse(await page.evaluate(() => (window as never as { copyText(): string }).copyText())).elements.a.x).toBe(180)
+  await expect(page.locator('.ui-board-title-text')).toHaveText('Plan')
+  // The copy is now the open file, and it has not changed.
+  await app.dismissToasts()
+  await comeBack(page)
+  await page.waitForTimeout(200)
+  await expect(page.locator('.ui-toast')).toHaveCount(0)
+})
+
+test('with a real file, the draft keeps it across a reload of the tab, and Save still notices a change on disk', async ({ app, page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Writable files in the origin private file system are Chromium-only here')
+  const write = (text: string, open: boolean) =>
+    page.evaluate(
+      async ([t, o]) => {
+        const root = await navigator.storage.getDirectory()
+        const handle = await root.getFileHandle('plan.board', { create: true })
+        const writable = await handle.createWritable()
+        await writable.write(t as string)
+        await writable.close()
+        if (o) await (window as never as { boardDev: { openHandle(h: unknown): Promise<boolean> } }).boardDev.openHandle(handle)
+      },
+      [text, open] as const,
+    )
+  await write(first, true)
+  await app.dismissToasts()
+  await app.camera(0, 0, 1)
+  await app.drag(await app.centre('a'), { x: 80, y: 0 })
+  // The draft is written a moment after the last change.
+  await page.waitForTimeout(1200)
+  page.on('dialog', (dialog) => void dialog.accept())
+  await page.reload()
+  await page.waitForFunction(() => 'boardDev' in window)
+  await expect(page.locator('.ui-board-title-text')).toHaveText('Plan')
+  expect((await app.el('a')).x).toBe(180)
+
+  await page.waitForTimeout(20)
+  await write(changed, false)
+  await page.keyboard.press('ControlOrMeta+s')
+  await expect(page.locator('.ui-confirm .ui-dialog-title')).toHaveText('plan.board changed on disk')
+  await page.click('.ui-confirm .ui-button:has-text("Save over it")')
+  await expect(page.locator('.ui-toast-text')).toHaveText('Saved plan.board')
+  const saved = await page.evaluate(async () => (await (await (await navigator.storage.getDirectory()).getFileHandle('plan.board')).getFile()).text())
+  expect(JSON.parse(saved).elements.a.x).toBe(180)
+})

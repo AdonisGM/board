@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.6.1
+
+- A file changed on disk is not read again under a drag that the click bringing the tab back started, or while a title or text is being typed: the drag finishes and the notice offers the choice instead. Saving a copy from the question no longer brings up a notice that the file changed.
+
 ## 1.6.0
 
 - A board opened from a file in Chrome or Edge notices when something else changes that file. Coming back to the tab, Board reads the file again, keeping the page and view, when nothing here is unsaved; with unsaved changes it says the file changed and offers to reload, and nothing is lost until you choose. Save checks first as well, and asks whether to save over the file, save a copy, or open the file as it is now.

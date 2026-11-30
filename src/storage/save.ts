@@ -40,14 +40,24 @@ async function encode(doc: OpenDocument) {
   return encodeBoardFile(doc.board, doc.files)
 }
 
-// While Board writes a file, the change it makes on disk is its own.
-let writing = 0
-export const isWriting = () => writing > 0
+// While a save is under way (its questions, the save picker, the writing), any
+// change to the file on disk is Board's own doing, and the window coming back
+// from the picker is not a return to the tab.
+let busy = 0
+export const isSaving = () => busy > 0
+
+async function whileSaving<T>(fn: () => Promise<T>): Promise<T> {
+  busy++
+  try {
+    return await fn()
+  } finally {
+    busy--
+  }
+}
 
 async function writeTo(doc: OpenDocument, handle: FileSystemFileHandle, adopt: boolean): Promise<boolean> {
   const revision = currentRevision()
   const state = editor.stateId()
-  writing++
   try {
     const { bytes } = await encode(doc)
     const writable = await handle.createWritable()
@@ -61,8 +71,6 @@ async function writeTo(doc: OpenDocument, handle: FileSystemFileHandle, adopt: b
     console.error(e)
     toast(t.save.failed(handle.name))
     return false
-  } finally {
-    writing--
   }
 }
 
@@ -90,7 +98,13 @@ export function setReopen(fn: (handle: FileSystemFileHandle) => Promise<unknown>
 // board elsewhere, or open the file as it is now. Asked on Save, where saving a
 // copy is the safe default, and from the notice that it changed, where the
 // notice offered to reload.
-export async function resolveConflict(doc: OpenDocument, from: 'save' | 'notice'): Promise<boolean> {
+export function resolveConflict(doc: OpenDocument, from: 'save' | 'notice'): Promise<boolean> {
+  return whileSaving(() => resolve(doc, from))
+}
+
+async function resolve(doc: OpenDocument, from: 'save' | 'notice'): Promise<boolean> {
+  // A save since the notice may have settled it already.
+  if (from === 'notice' && (await changedOnDisk(doc)) === null) return false
   const choice = await ask(t.save.changedTitle(doc.name), t.save.changedBody, [
     { id: 'cancel', label: t.save.cancel },
     { id: 'over', label: t.save.saveOverDisk },
@@ -125,7 +139,11 @@ async function download(doc: OpenDocument, adopt: boolean): Promise<boolean> {
 }
 
 // Saves under a new name. A read-only board is saved as a copy and stays read-only.
-export async function saveAs(): Promise<boolean> {
+export function saveAs(): Promise<boolean> {
+  return whileSaving(saveAsNow)
+}
+
+async function saveAsNow(): Promise<boolean> {
   const doc = documentStore.get().doc
   if (!doc) return false
   const adopt = !doc.readOnly
@@ -144,7 +162,11 @@ export async function saveAs(): Promise<boolean> {
   return ok
 }
 
-export async function save(): Promise<boolean> {
+export function save(): Promise<boolean> {
+  return whileSaving(saveNow)
+}
+
+async function saveNow(): Promise<boolean> {
   const doc = documentStore.get().doc
   if (!doc) return false
   if (doc.readOnly || !doc.handle) return saveAs()
