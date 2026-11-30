@@ -177,8 +177,8 @@ export function askEmbed(initial?: { kind: 'html' | 'bpmn'; text: string }): Pro
         return
       }
       const diagram = await readBpmn(area.value)
-      if (!diagram) {
-        error.textContent = t.insert.bpmnInvalid
+      if (!diagram || !diagram.drawn) {
+        error.textContent = diagram ? t.insert.bpmnNoDrawing : t.insert.bpmnInvalid
         error.hidden = false
         area.focus()
         return

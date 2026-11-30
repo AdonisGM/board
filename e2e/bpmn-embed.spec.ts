@@ -97,3 +97,22 @@ test('a BPMN file dropped on an open board is drawn there in a frame, without le
   await expect(page.locator('.ui-board-title-text')).toHaveText('Kept')
   await expect(page.locator('dialog[open]')).toHaveCount(0)
 })
+
+// A process with no drawing of it, as code often writes them.
+const undrawn = `<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"><process id="p">
+<startEvent id="s"/><task id="a" name="A"/><sequenceFlow id="f" sourceRef="s" targetRef="a"/></process></definitions>`
+
+test('a process with no drawing says so: in the frame when pasted, and in the dialog', async ({ app, page }) => {
+  await app.board([], 'Notes')
+  await page.mouse.move(600, 400)
+  await page.evaluate((text) => {
+    const data = new DataTransfer()
+    data.setData('text/plain', text)
+    document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  }, undrawn)
+  await expect(frame(page).getByText('This BPMN file has no drawing of its diagram')).toBeVisible()
+
+  await embedWithTool(app, undrawn)
+  await expect(page.locator('.ui-form-error')).toContainText('File › Import can lay it out as shapes')
+  expect(await embeds(app)).toHaveLength(1)
+})

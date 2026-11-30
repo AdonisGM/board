@@ -40,7 +40,7 @@ function bpmnViewer(): Promise<string> {
     import('bpmn-js/dist/assets/bpmn-js.css?raw'),
   ]).then(
     ([js, diagramCss, bpmnCss]) =>
-      `<style>${diagramCss.default}${bpmnCss.default}html,body{margin:0;height:100%;background:#fff;overflow:hidden}body>p{display:none}#diagram{position:absolute;inset:0}.board-embed-note{font:14px system-ui,sans-serif;color:#6b6b6b;margin:12px}</style>` +
+      `<style>${diagramCss.default}${bpmnCss.default}html,body{margin:0;height:100%;background:#fff;overflow:hidden}body>p:not(.board-embed-note){display:none}#diagram{position:absolute;inset:0}.board-embed-note{font:14px system-ui,sans-serif;color:#6b6b6b;margin:12px}</style>` +
       `<script>${inline(js.default)}</script>`,
   )
   return viewer
@@ -50,7 +50,7 @@ function bpmnViewer(): Promise<string> {
 // The viewer's bpmn.io mark (its licence wants it in full view) gets a strip of its own below the diagram.
 // A subprocess whose inside is drawn around it is open, though the file may not say so (Flowable leaves it out).
 function bpmnMount(): string {
-  const words = JSON.stringify({ empty: t.insert.bpmnEmpty, failed: t.insert.bpmnFailed })
+  const words = JSON.stringify({ empty: t.insert.bpmnEmpty, failed: t.insert.bpmnFailed, noDrawing: t.insert.bpmnNoDrawing })
   return `<script>(()=>{const words=${inline(words)};
 const host=document.createElement('div');host.id='diagram';document.body.append(host);
 const say=(text)=>{const p=document.createElement('p');p.className='board-embed-note';p.textContent=text;document.body.replaceChildren(p)};
@@ -63,7 +63,7 @@ board.onLoad(async(state)=>{const xml=state&&typeof state.bpmn==='string'?state.
 try{const v=new BpmnJS({container:host});
 v.on('import.parse.complete',({definitions})=>{for(const d of (definitions&&definitions.diagrams)||[]){const shapes=(d.plane&&d.plane.planeElement)||[];const drawn=new Set(shapes.map((s)=>s.bpmnElement));
 for(const s of shapes){const el=s.bpmnElement;if(s.isExpanded===undefined&&el&&/SubProcess|Transaction/.test(el.$type)&&(el.flowElements||[]).some((f)=>drawn.has(f)))s.isExpanded=true}}});
-await v.importXML(xml);shown=v;fit()}catch(e){say(words.failed+' '+String(e&&e.message||e))}});
+await v.importXML(xml);shown=v;fit()}catch(e){const m=String(e&&e.message||e);say(/no diagram to display/i.test(m)?words.noDrawing:words.failed+' '+m)}});
 addEventListener('resize',fit);
 })()</script>`
 }

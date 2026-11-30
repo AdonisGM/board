@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.8.1
+
+- A BPMN diagram that cannot be drawn says why in its frame instead of showing an empty white card. A BPMN file that holds only the process, with no drawing of it (as code often writes them), is turned down in the Embed dialog with a pointer to File › Import, which lays it out as shapes; pasted or dropped, its frame says the same.
 ## 1.8.0
 
 - **BPMN diagrams in a frame.** The Embed tool now offers HTML or BPMN: paste the XML of a BPMN 2.0 diagram (Flowable, Camunda, bpmn.io) or choose its file, and the diagram is drawn on the board as it is, in BPMN's own notation, filling a frame shaped like it. Pasting BPMN XML on a board, or dropping a `.bpmn` / `.bpmn20.xml` file on an open board, does the same where it lands (it no longer turns into shapes; File › Import still does that). Edit BPMN in the properties bar changes the diagram, and undo takes the change back. The viewer is bpmn-js, carried by the app and loaded only when a diagram is shown, so it works offline; the file keeps only the XML (FORMAT.md §8.8), and the bpmn.io mark sits below the diagram, clear of it. A subprocess drawn open is shown open, though Flowable's files may not say so.
