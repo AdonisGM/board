@@ -3,6 +3,7 @@ import { createBoardTitle } from './board-title'
 import { installBuddy } from './brand/buddy'
 import { createBrandButton } from './brand/surprise'
 import { createEmptyState } from './empty'
+import { createLinkBack } from './link-back'
 import { createMenubar } from './menubar'
 import { createNavbar } from './navbar'
 import { createPageSwitcher } from './page-switcher'
@@ -12,7 +13,7 @@ import { onLocaleChange } from './i18n'
 import { own, scoped } from './scope'
 import { view } from './view-settings'
 
-type DockPosition = 'top-left' | 'top-right' | 'bottom-center' | 'bottom-right' | 'context'
+type DockPosition = 'top-left' | 'top-right' | 'bottom-center' | 'bottom-right' | 'context' | 'link-back'
 
 export type LayoutHooks = {
   onSearchMatches(ids: Set<string>): void
@@ -151,6 +152,11 @@ function createPanels(brand: HTMLElement, hooks: LayoutHooks, fit: () => void): 
   context.hidden = true
   context.append(createPanel('ui-panel--bar ui-panel--props', hooks.createProperties((visible) => (context.hidden = !visible))))
 
+  // The way back after following a link, unfaded like the properties bar it sits above.
+  const linkBack = createDock('link-back')
+  linkBack.hidden = true
+  linkBack.append(createPanel('ui-panel--bar ui-panel--link-back', createLinkBack((visible) => (linkBack.hidden = !visible))))
+
   const bottomRight = createDock('bottom-right', { fade: true })
   bottomRight.append(createPanel('ui-panel--column', createNavbar()))
 
@@ -163,7 +169,7 @@ function createPanels(brand: HTMLElement, hooks: LayoutHooks, fit: () => void): 
   own(view.subscribe(syncView))
   syncView()
 
-  return [createEmptyState(), topLeft, topRight, bottomCenter, context, bottomRight]
+  return [createEmptyState(), topLeft, topRight, bottomCenter, context, linkBack, bottomRight]
 }
 
 function createDock(position: DockPosition, opts: { fade?: boolean } = {}): HTMLElement {

@@ -510,6 +510,94 @@
   translate: -50% 0;
 }
 
+/* The way back after following a link (link-back.ts): above the toolbar, and
+   above the properties bar while that shows. */
+.ui-dock--link-back {
+  bottom: calc(var(--ui-gap) + var(--ui-bar) + 10px);
+  left: 50%;
+  translate: -50% 0;
+}
+
+.ui-dock--context:not([hidden]) + .ui-dock--link-back {
+  bottom: calc(var(--ui-gap) + 2 * var(--ui-bar) + 20px);
+}
+
+.ui-panel--link-back {
+  transition:
+    opacity 0.2s ease,
+    translate 0.2s ease;
+}
+
+@starting-style {
+  .ui-panel--link-back {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+.ui-link-back {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.ui-link-back-go,
+.ui-link-back-close {
+  display: inline-flex;
+  align-items: center;
+  height: var(--ui-control);
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: var(--ui-control-radius);
+  cursor: default;
+}
+
+.ui-link-back-go {
+  gap: 8px;
+  min-width: 0;
+  padding: 0 12px 0 10px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.ui-link-back-close {
+  justify-content: center;
+  width: var(--ui-control);
+  color: var(--ui-ink-muted);
+}
+
+.ui-link-back-go:hover,
+.ui-link-back-close:hover {
+  color: var(--ui-ink);
+  background: var(--ui-hover);
+}
+
+.ui-link-back-go:focus-visible,
+.ui-link-back-close:focus-visible {
+  outline: 2px solid var(--ui-ink);
+  outline-offset: -2px;
+}
+
+.ui-link-back-go svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.ui-link-back-close svg {
+  width: 14px;
+  height: 14px;
+}
+
+.ui-link-back-text {
+  max-width: min(280px, 55vw);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
 .ui-props {
   display: flex;
   align-items: center;
@@ -707,6 +795,10 @@
   .ui-brand-btn.is-spinning .ui-brand,
   .ui.is-party .ui-dock {
     animation: none;
+  }
+
+  .ui-panel--link-back {
+    transition: none;
   }
 }
 

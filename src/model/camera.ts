@@ -36,6 +36,15 @@ class CameraStore {
     return this.history.length > 0
   }
 
+  // Where the camera is headed: the end of a move under way, or where it is.
+  destination(): Camera {
+    return this.goal ?? this.cam
+  }
+
+  get moving(): boolean {
+    return this.goal !== null
+  }
+
   viewport(): { w: number; h: number } {
     return this.size
   }

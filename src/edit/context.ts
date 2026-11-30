@@ -6,7 +6,7 @@ import { FINGER_REACH } from '../render/touch'
 import type { BoardContext } from '../render/viewport'
 import { openBoardMenu, type BoardMenuEntry } from '../ui/board-menu'
 import { t } from '../ui/i18n'
-import { followHref } from '../ui/links'
+import { followLink } from '../ui/links'
 import { pasteAt } from './commands'
 import { hitTest } from './hit'
 import { groupMates, pageOrder } from './ops'
@@ -41,7 +41,7 @@ export function installBoardContext(board: HTMLElement): void {
       const locked = els.every((el) => el.locked)
       // Where ⌘-click is out of reach (a finger on a tablet), the menu follows the element's link.
       const href = doc.board.elements[hit].href
-      const link: BoardMenuEntry[] = href && hrefKind(href) !== 'unsafe' ? [{ command: 'openLink', run: () => followHref(href) }, 'separator'] : []
+      const link: BoardMenuEntry[] = href && hrefKind(href) !== 'unsafe' ? [{ command: 'openLink', run: () => followLink(href) }, 'separator'] : []
       entries = editable
         ? [
             ...link,

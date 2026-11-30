@@ -207,7 +207,13 @@ export function flyToElement(id: string): number | null {
   const pageId = pageOf(doc.board, id)
   const bounds = el ? elementBounds(doc.board, el) : null
   if (!el || !pageId || !bounds) return null
-  const target = camera.fitting(bounds, 160, 1)
+  return flyToView(pageId, camera.fitting(bounds, 160, 1))
+}
+
+// Flies to a view of a page, switching page first if needed. Returns the flight time in ms, or null.
+export function flyToView(pageId: string, target: Camera): number | null {
+  const { doc } = state
+  if (!doc || !doc.board.pages.some((p) => p.id === pageId)) return null
   if (pageId === state.pageId) return camera.flyTo(target)
   // Record the old page before switching, then fly on from the same coordinates.
   camera.remember()

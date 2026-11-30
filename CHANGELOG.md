@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.0
+
+- After a link inside the board flies somewhere else, further along the page or to another page, a button above the toolbar leads back to where it was followed from (“Back to Overview” when that was another page). It goes away once the view is back there, by the button or by hand, when another page is picked, or when closed. Links followed one after another go back one at a time. Go Back in the navigation is unchanged.
+
 ## 1.4.1
 
 - After the party (five quick clicks on the logo) the panels stop hopping: the properties bar no longer hops again each time something is selected.
