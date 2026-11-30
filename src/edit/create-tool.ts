@@ -6,7 +6,8 @@ import { editor, newId, type Transaction } from '../model/editor'
 import { tools, type ToolId } from '../model/tools'
 import { touch } from '../render/touch'
 import { view } from '../ui/view-settings'
-import { askHtml, askLink } from './dialogs'
+import { bpmnElement } from './bpmn-embed'
+import { askEmbed, askLink } from './dialogs'
 import { hitTest } from './hit'
 import { connectable } from './overlay'
 import { normalizeOrder, pageOrder, reparent, snap } from './ops'
@@ -307,11 +308,12 @@ export function installCreateTools(board: HTMLElement, hooks: CreateHooks): Crea
   }
 
   async function htmlElement(p: Point): Promise<Element | null> {
-    const html = await askHtml()
+    const input = await askEmbed()
     const doc = documentStore.get().doc
-    if (html === null || !doc) return null
+    if (!input || !doc) return null
+    if (input.kind === 'bpmn') return bpmnElement(newId(doc.board, 'h'), input.diagram, p, now())
     const at = gridded({ x: p.x - 240, y: p.y - 160 }, false)
-    return { id: newId(doc.board, 'h'), type: 'html', x: at.x, y: at.y, w: 480, h: 320, html, createdAt: now(), updatedAt: now() }
+    return { id: newId(doc.board, 'h'), type: 'html', x: at.x, y: at.y, w: 480, h: 320, html: input.html, createdAt: now(), updatedAt: now() }
   }
 
   return {

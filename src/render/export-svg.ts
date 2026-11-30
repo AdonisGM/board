@@ -1,5 +1,6 @@
 import { createElement, FileText, Globe, LayoutDashboard, Link, Play, type IconNode } from 'lucide'
 import { bytesToBase64 } from '../format/codec'
+import { isBpmnEmbed } from '../format/embed-kinds'
 import { TEXT_SIZES } from '../format/colors'
 import { hrefKind } from '../format/links'
 import { parseMarkdown } from '../format/markdown'
@@ -369,7 +370,7 @@ function elementSvg(el: Element, ctx: Ctx): string {
     }
     case 'html': {
       // A live page cannot be a picture; the embed shows as its card.
-      const label = '</>'
+      const label = isBpmnEmbed(el) ? 'BPMN' : '</>'
       for (const ch of label) used.add(ch)
       return frame(el, `<rect x="${el.x}" y="${el.y}" width="${el.w}" height="${el.h}" rx="8" fill="#ffffff"/><text x="${el.x + el.w / 2}" y="${el.y + el.h / 2 + 6}" text-anchor="middle" font-family="${esc(SANS)}" font-size="16" fill="#9f9a92">${esc(label)}</text>`)
     }

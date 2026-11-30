@@ -6,7 +6,8 @@ import { arrowsAt } from '../model/arrow-slots'
 import { editor, type Change } from '../model/editor'
 import { onLocaleChange } from '../ui/i18n'
 import { drawnSizes } from './drawn'
-import { countVotes, createElementNode, type RenderContext } from './elements'
+import { countVotes, createElementNode, placeEmbed, type RenderContext } from './elements'
+import { showsSame } from './embed'
 import { createFarView } from './far'
 import { FAR_ZOOM } from './viewport'
 
@@ -192,7 +193,18 @@ export function mountScene(world: HTMLElement, onEmbedSave: (el: HtmlElement, st
       ctx.votes = countVotes(board, page.order)
       for (const id of page.order) if (board.elements[id]?.type === 'sticker') affected.add(id)
     }
-    for (const id of affected) drop(id)
+    for (const id of affected) {
+      const el = board.elements[id]
+      const node = nodes.get(id)
+      // A moved or resized embed keeps its frame: a new one would load the page inside again.
+      if (el?.type === 'html' && node && showsSame(node, el)) {
+        placeEmbed(node, el)
+        bounds.delete(id)
+        far.forget(id)
+        continue
+      }
+      drop(id)
+    }
     indexEntries()
     cull()
   }

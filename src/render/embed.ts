@@ -1,4 +1,6 @@
+import { isBpmnEmbed } from '../format/embed-kinds'
 import type { HtmlElement } from '../format/types'
+import { t } from '../ui/i18n'
 import { boardInput } from './input'
 
 // The CSP goes first in srcdoc so it covers everything after it, including the
@@ -21,6 +23,57 @@ addEventListener('wheel',(e)=>{if(!e.ctrlKey&&!e.metaKey&&scrollable(e.target,e.
 parent.postMessage({type:'board:wheel',deltaX:e.deltaX,deltaY:e.deltaY,deltaMode:e.deltaMode,ctrlKey:e.ctrlKey,metaKey:e.metaKey,clientX:e.clientX,clientY:e.clientY,wheelDeltaY:e.wheelDeltaY||0},'*')},{passive:false});
 for(const phase of['start','change','end'])addEventListener('gesture'+phase,(e)=>{e.preventDefault();parent.postMessage({type:'board:gesture',phase,scale:e.scale,clientX:e.clientX,clientY:e.clientY},'*')});
 })()</script>`
+
+// A BPMN diagram (format/embed-kinds.ts) gets the viewer and the script that
+// draws it added here, so the file keeps no code and every diagram is drawn by
+// the current viewer.
+
+// Script text inside <script>: the sequences that would end or confuse the element are written another way.
+const inline = (code: string) => code.replace(/<\/script/gi, '\\x3C/script').replace(/<!--/g, '\\x3C!--')
+
+// The viewer, loaded once and only when a diagram is shown.
+let viewer: Promise<string> | null = null
+function bpmnViewer(): Promise<string> {
+  viewer ??= Promise.all([
+    import('bpmn-js/dist/bpmn-viewer.production.min.js?raw'),
+    import('bpmn-js/dist/assets/diagram-js.css?raw'),
+    import('bpmn-js/dist/assets/bpmn-js.css?raw'),
+  ]).then(
+    ([js, diagramCss, bpmnCss]) =>
+      `<style>${diagramCss.default}${bpmnCss.default}html,body{margin:0;height:100%;background:#fff;overflow:hidden}body>p{display:none}#diagram{position:absolute;inset:0}.board-embed-note{font:14px system-ui,sans-serif;color:#6b6b6b;margin:12px}</style>` +
+      `<script>${inline(js.default)}</script>`,
+  )
+  return viewer
+}
+
+// Draws the diagram from the state, filling the frame with a margin, and fits it again when the frame changes size.
+// The viewer's bpmn.io mark (its licence wants it in full view) gets a strip of its own below the diagram.
+// A subprocess whose inside is drawn around it is open, though the file may not say so (Flowable leaves it out).
+function bpmnMount(): string {
+  const words = JSON.stringify({ empty: t.insert.bpmnEmpty, failed: t.insert.bpmnFailed })
+  return `<script>(()=>{const words=${inline(words)};
+const host=document.createElement('div');host.id='diagram';document.body.append(host);
+const say=(text)=>{const p=document.createElement('p');p.className='board-embed-note';p.textContent=text;document.body.replaceChildren(p)};
+let shown=null;
+const fit=()=>{if(!shown)return;try{const c=shown.get('canvas');c.resized();const{inner,outer}=c.viewbox();if(!inner.width||!outer.width)return;
+const mark=host.querySelector('.bjs-powered-by');const below=mark?host.getBoundingClientRect().bottom-mark.getBoundingClientRect().top+6:0;
+const room=Math.max(1,outer.height-below),pad=16,w=inner.width+2*pad,h=inner.height+2*pad,k=Math.min(outer.width/w,room/h);
+c.viewbox({x:inner.x-pad-(outer.width/k-w)/2,y:inner.y-pad-(room/k-h)/2,width:outer.width/k,height:outer.height/k})}catch{}};
+board.onLoad(async(state)=>{const xml=state&&typeof state.bpmn==='string'?state.bpmn:'';if(!xml.trim())return say(words.empty);
+try{const v=new BpmnJS({container:host});
+v.on('import.parse.complete',({definitions})=>{for(const d of (definitions&&definitions.diagrams)||[]){const shapes=(d.plane&&d.plane.planeElement)||[];const drawn=new Set(shapes.map((s)=>s.bpmnElement));
+for(const s of shapes){const el=s.bpmnElement;if(s.isExpanded===undefined&&el&&/SubProcess|Transaction/.test(el.$type)&&(el.flowElements||[]).some((f)=>drawn.has(f)))s.isExpanded=true}}});
+await v.importXML(xml);shown=v;fit()}catch(e){say(words.failed+' '+String(e&&e.message||e))}});
+addEventListener('resize',fit);
+})()</script>`
+}
+
+// What each frame was built from: moving or resizing it keeps the page inside running.
+const built = new WeakMap<Element, { html: string; state: unknown }>()
+export const showsSame = (node: Element, el: HtmlElement): boolean => {
+  const from = built.get(node)
+  return !!from && from.html === el.html && from.state === el.state
+}
 
 type Frame = { el: HtmlElement; iframe: HTMLIFrameElement; onSave: (state: unknown) => void }
 const frames = new Map<Window, Frame>()
@@ -80,12 +133,27 @@ export function createEmbed(el: HtmlElement, onSave: (state: unknown) => void): 
   iframe.setAttribute('referrerpolicy', 'no-referrer')
   iframe.setAttribute('loading', 'lazy')
   iframe.title = 'Embedded page'
-  iframe.srcdoc = `<meta http-equiv="Content-Security-Policy" content="${CSP}">${BRIDGE}${el.html}`
+  const from = { html: el.html, state: el.state }
+  built.set(iframe, from)
+  const head = `<meta http-equiv="Content-Security-Policy" content="${CSP}">${BRIDGE}`
+  if (isBpmnEmbed(el)) {
+    iframe.title = 'BPMN diagram'
+    void bpmnViewer().then(
+      (lib) => (iframe.srcdoc = `${head}${lib}${el.html}${bpmnMount()}`),
+      () => (iframe.srcdoc = `${head}${el.html}`),
+    )
+  } else {
+    iframe.srcdoc = `${head}${el.html}`
+  }
+  const saved = (state: unknown) => {
+    from.state = state
+    onSave(state)
+  }
   iframe.addEventListener('load', () => {
     const win = iframe.contentWindow
     if (!win) return
     for (const [w, f] of frames) if (f.el.id === el.id) frames.delete(w)
-    frames.set(win, { el, iframe, onSave })
+    frames.set(win, { el, iframe, onSave: saved })
     // The frame's origin is opaque, so '*' is the only target origin that reaches it.
     win.postMessage({ type: 'board:state', state: el.state }, '*')
   })

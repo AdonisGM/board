@@ -283,6 +283,13 @@ function table(el: TableElement): HTMLElement {
   return node
 }
 
+// Moves and sizes an embed's frame in place, so the page inside keeps running.
+export function placeEmbed(node: HTMLElement, el: HtmlElement): void {
+  node.style.transform = ''
+  node.style.opacity = ''
+  place(node, el)
+}
+
 function html(el: HtmlElement, ctx: RenderContext): HTMLElement {
   const frame = createEmbed(el, (state) => ctx.onEmbedSave(el, state))
   frame.className = 'el el--html'

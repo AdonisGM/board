@@ -63,24 +63,6 @@ test('other XML is not taken for a board', async ({ app, page }) => {
   await expect(page.locator('.ui-board-title-text')).toHaveText('Kept')
 })
 
-test('pastes the XML of a BPMN diagram as its shapes', async ({ app, page }) => {
-  await app.board([], 'Notes')
-  const xml = readFileSync('test/format/fixtures/order.bpmn', 'utf8')
-  await page.mouse.move(600, 400)
-  await page.evaluate((text) => {
-    const data = new DataTransfer()
-    data.setData('text/plain', text)
-    document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
-  }, xml)
-  await expect.poll(async () => Object.values(await app.elements()).filter((e) => e.type === 'arrow').length).toBeGreaterThan(5)
-  const els = Object.values(await app.elements())
-  expect(els.some((e) => e.type === 'container' && e.title === 'Shop')).toBe(true)
-  expect(els.some((e) => e.type === 'text' && !!e.text?.includes('<bpmn'))).toBe(false)
-  // Only the first diagram: the collapsed subprocess's inside, on its own page in the file, would land on top of it.
-  expect(els.some((e) => e.text === 'Fry')).toBe(false)
-  expect(els.some((e) => e.text === 'Send order')).toBe(true)
-})
-
 test('brings an unsaved board back after a reload', async ({ app, page }) => {
   await app.newBoard()
   await page.dblclick('[data-command=toolNote]')

@@ -520,6 +520,16 @@
   color: var(--ink-terracotta);
 }
 
+/* An embed's kind, above its box, and the file button at the start of the footer. */
+.ui-form-kinds {
+  width: fit-content;
+  margin: -4px 0 12px;
+}
+
+.ui-form-file {
+  margin-right: auto;
+}
+
 /* End credits: a dark screen with the names rolling up the middle. */
 .ui-credits {
   width: 100vw;

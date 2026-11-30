@@ -5,7 +5,7 @@ import { documentStore, openDocument, showPage } from '../model/document'
 import { showIssues, toast } from '../ui/notices'
 import { t } from '../ui/i18n'
 import { confirmDiscard } from './save'
-import { insertImages, isImage } from '../edit/insert'
+import { insertBpmn, insertImages, isImage } from '../edit/insert'
 import { toWorld } from '../edit/select-tool'
 
 type PickerWindow = Window & {
@@ -193,7 +193,10 @@ export function installDrop(target: HTMLElement): void {
     // The handle has to be asked for while the drop event is still running.
     const item = [...(e.dataTransfer?.items ?? [])].find((i) => i.kind === 'file') as HandleItem | undefined
     const handle = item?.getAsFileSystemHandle?.().catch(() => null) ?? Promise.resolve(null)
+    const at = toWorld(e.clientX, e.clientY)
     void (async () => {
+      // A BPMN diagram dropped on an open board is drawn there, in a frame; File › Import makes a board of it.
+      if (documentStore.get().doc && /\.(bpmn|xml)$/i.test(file.name) && (await insertBpmn(await file.text(), at))) return
       if (!(await confirmDiscard())) return
       const h = await handle
       await openFile(file, h?.kind === 'file' ? (h as FileSystemFileHandle) : null)

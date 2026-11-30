@@ -22,7 +22,8 @@ import {
 } from './ops'
 import { canEdit, nudge, toWorld } from './select-tool'
 import { selection } from './selection'
-import { insertImages, insertText, isImage } from './insert'
+import { looksLikeBpmn } from './bpmn-embed'
+import { insertBpmn, insertImages, insertText, isImage } from './insert'
 import type { TextEditor } from './text-editor'
 import { boardFragmentIn, clipboardContent, writeClipboard } from './clipboard'
 
@@ -122,9 +123,6 @@ function put(data: DataTransfer | null, fragment: Fragment): void {
   data?.setData('text/html', html)
 }
 
-// Worth handing to the BPMN importer, which makes sure.
-const looksLikeBpmn = (text: string) => text.trimStart().startsWith('<') && text.includes('http://www.omg.org/spec/BPMN/20100524/MODEL')
-
 // Elements copied in the Claude whiteboard travel inside the clipboard's HTML.
 async function whiteboardFragment(html: string): Promise<Fragment | null> {
   if (!html.includes('data-appifact-object')) return null
@@ -155,8 +153,8 @@ async function pasteFromClipboard(at: Point | null): Promise<void> {
       }
     }
     text = await navigator.clipboard.readText()
-    const diagram = looksLikeBpmn(text) ? await foreignFragment(text) : null
-    if (diagram) return paste(diagram, at)
+    // A BPMN diagram's XML is drawn in a frame.
+    if (looksLikeBpmn(text) && (await insertBpmn(text, at ?? undefined))) return
     const parsed = JSON.parse(text || 'null')
     if (isFragment(parsed)) fragment = parsed
     else fragment = null
@@ -173,17 +171,14 @@ export function pasteAt(at: Point): void {
 }
 
 // Another app's clipboard content as a fragment, through the same importer and loader as a file.
-// Text is XML (a BPMN diagram); anything else is parsed JSON.
 async function foreignFragment(value: unknown): Promise<Fragment | null> {
-  const [{ importForeign, importForeignXml }, { loadBoard }] = await Promise.all([import('../format/import'), import('../format/validate')])
-  const imported = typeof value === 'string' ? importForeignXml(value, 'Pasted') : importForeign(value, 'Pasted')
+  const [{ importForeign }, { loadBoard }] = await Promise.all([import('../format/import'), import('../format/validate')])
+  const imported = importForeign(value, 'Pasted')
   if (!imported) return null
   const result = loadBoard(imported.board)
   if (!result.ok) return null
   const board = result.board
-  // A BPMN file's other pages are other diagrams (a subprocess's inside), drawn on the same ground: only the first comes.
-  const pages = imported.source === 'bpmn' ? board.pages.slice(0, 1) : board.pages
-  const elements = pages.flatMap((p) => p.order.map((id) => board.elements[id]))
+  const elements = board.pages.flatMap((p) => p.order.map((id) => board.elements[id]))
   return elements.length ? { format: 'board-fragment', version: 1, elements, assets: board.assets } : null
 }
 
@@ -332,10 +327,10 @@ export function registerEditCommands(text: TextEditor): void {
     } catch {
       // Not a fragment: plain text below.
     }
-    // A BPMN diagram's XML, copied from a file.
+    // A BPMN diagram's XML, copied from a file, is drawn in a frame.
     if (looksLikeBpmn(textData)) {
       e.preventDefault()
-      void foreignFragment(textData).then((fragment) => (fragment ? paste(fragment, at) : insertText(textData, at ?? undefined)))
+      void insertBpmn(textData, at ?? undefined).then((done) => done || insertText(textData, at ?? undefined))
       return
     }
     if (textData.trim()) {

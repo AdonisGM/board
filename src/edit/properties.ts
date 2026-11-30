@@ -8,6 +8,7 @@ import {
   BetweenVerticalEnd,
   ChevronDown,
   CodeXml,
+  Workflow,
   CornerDownRight,
   createElement,
   Ellipsis,
@@ -30,7 +31,8 @@ import { runCommand } from '../ui/commands'
 import { t } from '../ui/i18n'
 import { createDivider } from '../ui/widgets'
 import { STICKERS, linkTitle, stickerChoice } from './create-tool'
-import { askHtml, askLink } from './dialogs'
+import { askEmbed, askLink } from './dialogs'
+import { bpmnOf, isBpmnEmbed } from '../format/embed-kinds'
 import { selection } from './selection'
 import { colIds, deleteCol, deleteRow, insertCol, insertRow, rowIds, type Table } from './table'
 import { tableCell } from './table-cell'
@@ -360,11 +362,20 @@ export function createPropertiesBar(measure: Measure, onVisible: (visible: boole
         ),
       )
     }
-    if (single?.type === 'html') {
+    if (single?.type === 'html' && isBpmnEmbed(single)) {
+      const b = button(t.props.editBpmn, Workflow)
+      b.addEventListener('click', async () => {
+        const input = await askEmbed({ kind: 'bpmn', text: bpmnOf(single) })
+        if (input?.kind === 'bpmn' && input.diagram.xml !== bpmnOf(single)) {
+          apply('Edit BPMN', (el) => (el.id === single.id ? { state: { bpmn: input.diagram.xml } } : null))
+        }
+      })
+      parts.push(group(b))
+    } else if (single?.type === 'html') {
       const b = button(t.props.editHtml, CodeXml)
       b.addEventListener('click', async () => {
-        const html = await askHtml(single.html)
-        if (html !== null && html !== single.html) apply('Edit HTML', (el) => (el.id === single.id ? { html } : null))
+        const input = await askEmbed({ kind: 'html', text: single.html })
+        if (input?.kind === 'html' && input.html !== single.html) apply('Edit HTML', (el) => (el.id === single.id ? { html: input.html } : null))
       })
       parts.push(group(b))
     }

@@ -392,3 +392,21 @@ export function importBpmn(root: XmlElement, title: string): RawBoard {
   return board
 }
 
+
+// The size a file draws its first diagram at, in its own units: for giving an embed of it the same shape.
+export function bpmnExtent(root: XmlElement): { w: number; h: number } | null {
+  const plane = root.children.find((c) => c.name === 'BPMNDiagram')?.children.find((c) => c.name === 'BPMNPlane')
+  if (!plane) return null
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const { el, parent } of descendants(plane)) {
+    if (el.name !== 'Bounds' && el.name !== 'waypoint') continue
+    if (parent.name === 'BPMNLabel') continue
+    const x = number(el.attrs.x)
+    const y = number(el.attrs.y)
+    x0 = Math.min(x0, x)
+    y0 = Math.min(y0, y)
+    x1 = Math.max(x1, x + number(el.attrs.width))
+    y1 = Math.max(y1, y + number(el.attrs.height))
+  }
+  return x1 > x0 && y1 > y0 ? { w: x1 - x0, h: y1 - y0 } : null
+}

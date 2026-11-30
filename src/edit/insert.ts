@@ -5,6 +5,7 @@ import { camera } from '../model/camera'
 import { documentStore } from '../model/document'
 import { editor, newId } from '../model/editor'
 import { tools } from '../model/tools'
+import { bpmnElement, readBpmn } from './bpmn-embed'
 import { pageOrder, reparent, snap } from './ops'
 import { canEdit } from './select-tool'
 import { selection } from './selection'
@@ -182,6 +183,21 @@ export function insertText(text: string, at: Point = viewCentre()): boolean {
   }
   reparent(tx, [el.id], pageId)
   tx.commit()
+  selection.set([el.id])
+  return true
+}
+
+// A BPMN diagram's XML, pasted or dropped: drawn in a frame where it lands.
+export async function insertBpmn(text: string, at: Point = viewCentre()): Promise<boolean> {
+  const diagram = await readBpmn(text)
+  // The board may have been closed or replaced while the diagram was read.
+  const { doc, pageId } = documentStore.get()
+  if (!diagram || !doc || !pageId || !canEdit()) return false
+  const el = bpmnElement(newId(doc.board, 'h'), diagram, at, now())
+  editor.transact('Paste', (tx) => {
+    tx.add(pageId, el)
+    reparent(tx, [el.id], pageId)
+  })
   selection.set([el.id])
   return true
 }
