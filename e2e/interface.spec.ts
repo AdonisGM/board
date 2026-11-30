@@ -1,4 +1,4 @@
-import { expect, test } from './app'
+import { expect, shape, test } from './app'
 
 test('File › Export opens on hover and works from the keyboard', async ({ app, page }) => {
   await app.openExample()
@@ -47,4 +47,18 @@ test('View › Playful Logo turns the play off and remembers it', async ({ app, 
   await page.click('[data-command=toolArrow]')
   await page.waitForTimeout(800)
   await expect(page.locator('.ui-buddy-bubble')).toHaveCount(0)
+})
+
+test('five quick clicks on the logo throw a party that ends, and the properties bar does not hop after it', async ({ app, page }) => {
+  await app.board([shape('a', 200, 150)])
+  for (let i = 0; i < 5; i++) await page.click('.ui-brand-btn')
+  const ui = page.locator('.ui')
+  await expect(ui).toHaveClass(/is-party/)
+  await expect(ui).not.toHaveClass(/is-party/, { timeout: 4000 })
+  await expect(page.locator('.ui-brand-btn')).not.toHaveClass(/is-spinning/)
+
+  await app.select('a')
+  const context = page.locator('.ui-dock--context')
+  await expect(context).toBeVisible()
+  expect(await context.evaluate((dock) => dock.getAnimations().length)).toBe(0)
 })

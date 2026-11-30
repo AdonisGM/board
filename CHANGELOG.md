@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.1
+
+- After the party (five quick clicks on the logo) the panels stop hopping: the properties bar no longer hops again each time something is selected.
+
 ## 1.4.0
 
 - The page on screen shows in its own panel beside the board's title, in place of the tabs at the bottom left. It opens the list of pages: pick one to go there. On an editable board the list also adds a page, renames one (the pencil or F2), deletes one (× or Delete) and moves one (drag it, by its grip with a finger, or Alt+↑/↓). The panel follows the page on screen however it was reached: a link, a search result, undo.

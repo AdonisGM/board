@@ -415,11 +415,24 @@ export function paperPlane(from: DOMRect): void {
   start()
 }
 
-// Restarts a CSS animation even when it is already running.
+// Restarts a CSS animation even when it is already running, and takes the class
+// off once the animation is over: left on, it would play again on anything that
+// shows up later under it (the properties bar, when something is selected).
+const plays = new WeakMap<Element, number>()
+
 export function replay(el: Element, className: string): void {
   el.classList.remove(className)
   void (el as HTMLElement).offsetWidth
   el.classList.add(className)
+  const play = (plays.get(el) ?? 0) + 1
+  plays.set(el, play)
+  const done = () => {
+    if (plays.get(el) === play) el.classList.remove(className)
+  }
+  // Only what is on screen now is playing; an animation cut short settles as well,
+  // and one that loops for ever (the logo asleep) is not waited for.
+  const playing = el.getAnimations({ subtree: true }).filter((a) => a.effect?.getComputedTiming().endTime !== Infinity)
+  Promise.allSettled(playing.map((a) => a.finished)).then(done)
 }
 
 export function createBrandButton(): HTMLButtonElement {
