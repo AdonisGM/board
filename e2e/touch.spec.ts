@@ -239,6 +239,37 @@ test.describe('with several fingers', () => {
     expect((await camera(app)).x).toBe(-80)
   })
 
+  test('in the list of pages, a finger moves a page by its grip and scrolls elsewhere', async ({ app }) => {
+    const now = '2026-11-29T00:00:00.000Z'
+    const titles = ['One', 'Two', 'Three']
+    await app.open({
+      format: 'board',
+      version: 1,
+      meta: { title: 'Pages', created: now, updated: now },
+      pages: titles.map((title, i) => ({ id: `p${i}`, title, order: [] })),
+      elements: {},
+    })
+    const touch = await Fingers.on(app.page)
+    const centre = async (selector: string) => {
+      const box = (await app.page.locator(selector).boundingBox())!
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    }
+    const pages = () => app.page.evaluate(() => (window as never as { boardDev: { document: { get(): { doc: { board: { pages: { title: string }[] } } } } } }).boardDev.document.get().doc.board.pages.map((p) => p.title))
+    await touch.tap(await centre('.ui-page-current'))
+    await expect(app.page.locator('.ui-page-menu')).toBeVisible()
+
+    // Dragged by its words, the row stays where it is.
+    const two = await centre('.ui-page-row:has-text("Two") .ui-menu-label')
+    await touch.drag(two, { x: 0, y: -60 })
+    expect(await pages()).toEqual(titles)
+
+    const grip = await centre('.ui-page-row:has-text("Three") .ui-page-grip')
+    const one = (await app.page.locator('.ui-page-row:has-text("One")').boundingBox())!
+    await touch.drag(grip, { x: 0, y: one.y + 6 - grip.y })
+    await expect.poll(pages).toEqual(['Three', 'One', 'Two'])
+    await expect(app.page.locator('.ui-page-current-text')).toHaveText('One')
+  })
+
   test('a finger reaches a handle by the larger area around it', async ({ app }) => {
     await twoShapes(app)
     const touch = await Fingers.on(app.page)

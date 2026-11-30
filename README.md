@@ -9,7 +9,7 @@ A whiteboard that runs entirely in the browser. There is no server and no accoun
 ## What it does
 
 - **Elements:** sticky notes, twelve shapes, text with light Markdown (edited as it looks: bold, italic, code, links and lists stay drawn while typing), sections that carry what is inside them, arrows (straight, curved or elbow, attached to elements, with bends), freehand pen, images, tables (merged cells, colour scales), sandboxed HTML embeds, link cards to the web or to another spot on the board, and emoji stickers that count as votes.
-- **Viewing:** several pages per board, search that ignores accents, links that fly to an element, deep links (`#element-id`), dark and light themes. Big boards stay smooth: only what is on screen is drawn, and far out it switches to a single canvas.
+- **Viewing:** several pages per board, picked from a list beside the title, search that ignores accents, links that fly to an element, deep links (`#element-id`), dark and light themes. Big boards stay smooth: only what is on screen is drawn, and far out it switches to a single canvas.
 - **Editing:** select, marquee, move with draw.io-style snapping to other elements, resize, rotate, group, lock, layer order, undo and redo, copy and paste (where the pointer is), and a shortcut for every tool. Help › Keyboard Shortcuts lists them all.
 - **Files:** open and save `.board` files. In Chrome and Edge, Save writes over the file you opened; elsewhere it downloads a copy. Boards with more than 2 MB of images are saved as a zip. Every tab keeps a draft in the browser, so a reload or a crash loses nothing.
 - **Import:** Excalidraw, JSON Canvas (Obsidian) and the Claude whiteboard, from files or by pasting.

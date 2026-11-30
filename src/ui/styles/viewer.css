@@ -1,84 +1,101 @@
-/* Viewer UI: page tabs, empty state, toasts, load problems, search results,
+/* Viewer UI: the page list, empty state, toasts, load problems, search results,
    the File Format reader and the drop hint. */
-
-.ui-dock--bottom-left {
-  bottom: var(--ui-gap);
-  left: var(--ui-gap);
-}
-
-.ui.is-pages-up .ui-pages {
-  max-width: min(520px, 32vw);
-}
 
 .ui-dock[hidden],
 .ui-panel[hidden] {
   display: none;
 }
 
-.ui-pages {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  /* Short of the bottom row's left end (--ui-row-left, from layout.ts), past the
-     add button, the panel's padding and the gaps between docks. */
-  max-width: min(520px, 32vw, calc(var(--ui-row-left, 100vw) - var(--ui-gap) - var(--ui-dock-gap) - 2 * var(--ui-panel-pad) - var(--ui-control) - 4px));
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.ui-pages-wrap {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
-.ui-page-add[hidden] {
-  display: none;
-}
-
-.ui-page-tab {
+/* The page on screen, beside the board title, and the list of pages it opens
+   (page-switcher.ts). */
+.ui-page-switcher {
   position: relative;
   display: flex;
-  flex: none;
   align-items: center;
-  gap: 2px;
+}
+
+.ui-page-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
   height: var(--ui-control);
-  padding: 0 12px;
-  line-height: var(--ui-control);
-  user-select: none;
+  padding: 0 8px 0 10px;
   font: inherit;
   font-size: 13px;
   font-weight: 500;
-  color: var(--ui-ink-muted);
-  white-space: nowrap;
+  color: inherit;
   background: none;
   border: 0;
   border-radius: var(--ui-control-radius);
   cursor: default;
 }
 
-.ui-page-tab:hover {
-  color: var(--ui-ink);
+.ui-page-current:hover,
+.ui-page-current[aria-expanded='true'] {
   background: var(--ui-hover);
 }
 
-.ui-page-tab[aria-selected='true'] {
-  color: var(--ui-ink);
-  background: var(--ui-hover);
-}
-
-.ui-page-tab:focus-visible {
+.ui-page-current:focus-visible {
   outline: 2px solid var(--ui-ink);
   outline-offset: -2px;
 }
 
-/* The delete button appears on hover, in place of some of the right padding. */
-.ui-page-close {
+.ui-page-current svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--ui-ink-muted);
+}
+
+.ui-page-current .ui-page-chevron {
+  width: 14px;
+  height: 14px;
+}
+
+.ui-page-current-text {
+  max-width: min(220px, 20vw);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Opens below the panel, its right edge on the panel's, towards the middle of the screen. */
+.ui-page-menu {
+  right: calc(-1 * (var(--ui-panel-pad) + 1px));
+  min-width: 248px;
+  max-width: min(360px, calc(100vw - 2 * var(--ui-gap)));
+}
+
+.ui-page-row {
+  gap: 2px;
+}
+
+.ui-page-row .ui-menu-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Rename, delete and the drag grip show on the row under the pointer or in focus;
+   with a finger, always. */
+.ui-page-actions {
   display: none;
+  flex: none;
+  align-items: center;
+  margin-right: -6px;
+}
+
+.ui-page-row:is(:hover, :focus, :focus-within) .ui-page-actions {
+  display: flex;
+}
+
+.ui-page-action,
+.ui-page-grip {
+  display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
-  margin: 0 -6px 0 2px;
+  width: 22px;
+  height: 22px;
   padding: 0;
   color: var(--ui-ink-muted);
   background: none;
@@ -86,39 +103,50 @@
   border-radius: 5px;
 }
 
-.ui-page-tab:hover .ui-page-close,
-.ui-page-tab:focus-within .ui-page-close {
-  display: grid;
-}
-
-.ui-page-close:hover {
+.ui-page-action:hover {
   color: var(--ui-ink);
   background: var(--ui-hover);
 }
 
-.ui-page-close svg {
+.ui-page-grip {
+  cursor: grab;
+}
+
+/* A finger on the grip drags the page instead of scrolling the list. Above the
+   manipulation every other element has (base.css), on the drawing inside too. */
+.ui .ui-page-grip,
+.ui .ui-page-grip * {
+  touch-action: none;
+}
+
+.ui-page-action svg,
+.ui-page-grip svg {
   width: 13px;
   height: 13px;
 }
 
-.ui-page-tab.is-dragging {
+.ui-page-row.is-dragging {
   opacity: 0.45;
 }
 
-.ui-page-marker {
-  flex: none;
-  width: 2px;
-  height: 18px;
-  margin: 0 -1px;
+.ui-page-drop {
+  height: 2px;
+  margin: -1px 8px;
   background: var(--ui-ink);
   border-radius: 1px;
 }
 
-.ui-page-tab.is-renaming {
-  padding: 0 6px;
+.ui-page-row.is-renaming {
+  padding-right: 4px;
+}
+
+.ui-page-add-item .ui-menu-check svg {
+  color: var(--ui-ink-muted);
 }
 
 .ui-page-input {
+  flex: 1;
+  min-width: 0;
   height: 24px;
   padding: 0 6px;
   font: inherit;
@@ -129,6 +157,22 @@
   border: 1px solid var(--ui-line-strong);
   border-radius: 6px;
   outline: none;
+}
+
+@media (pointer: coarse) {
+  .ui-page-actions {
+    display: flex;
+  }
+
+  .ui-page-action,
+  .ui-page-grip {
+    width: 32px;
+    height: 32px;
+  }
+
+  .ui-page-input {
+    height: 32px;
+  }
 }
 
 /* Empty state */

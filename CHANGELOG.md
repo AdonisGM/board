@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+
+- The page on screen shows in its own panel beside the board's title, in place of the tabs at the bottom left. It opens the list of pages: pick one to go there. On an editable board the list also adds a page, renames one (the pencil or F2), deletes one (× or Delete) and moves one (drag it, by its grip with a finger, or Alt+↑/↓). The panel follows the page on screen however it was reached: a link, a search result, undo.
+- Where the title and the page would run into the menu bar (an iPad held upright, a long title), they go down a row. Window › Pages still shows and hides the page panel.
+
 ## 1.3.0
 
 - Text is edited as it looks: in notes, shapes, text and table cells, bold, italic, code, links and lists stay drawn while typing instead of showing their Markdown. ⌘B and ⌘I (Ctrl elsewhere, or the iPad's format buttons) make words bold or italic, and Enter in a list adds an item. The text is still stored as the same Markdown, and opening and closing it untouched leaves it exactly as it was.

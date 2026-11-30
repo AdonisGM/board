@@ -1,35 +1,36 @@
 import { expect, shape, test, type App } from './app'
 
-// The panels along the bottom (page tabs, Undo and Redo, the tools, search, zoom)
-// stay on screen and clear of each other, on a computer and on an iPad held either
-// way. Where the row of tools leaves no room, the page tabs go up under the menu bar.
+// The panels (the menu bar, the page and the title along the top; Undo and Redo,
+// the tools, search and zoom along the bottom) stay on screen and clear of each
+// other, on a computer and on an iPad held either way. Where the title and the page
+// would run into the menu bar, they go down a row.
 
 const SIZES = [
-  { name: 'a desktop', width: 1440, height: 900, finger: false, pagesUp: false },
-  { name: 'a laptop', width: 1280, height: 800, finger: false, pagesUp: false },
-  { name: 'an iPad on its side', width: 1180, height: 820, finger: true, pagesUp: true },
-  { name: 'an iPad upright', width: 820, height: 1180, finger: true, pagesUp: true },
-  { name: 'an iPad mini upright', width: 744, height: 1133, finger: true, pagesUp: true },
+  { name: 'a desktop', width: 1440, height: 900, finger: false, below: false },
+  { name: 'a laptop', width: 1280, height: 800, finger: false, below: false },
+  { name: 'an iPad on its side', width: 1180, height: 820, finger: true, below: false },
+  { name: 'an iPad upright', width: 820, height: 1180, finger: true, below: true },
+  { name: 'an iPad mini upright', width: 744, height: 1133, finger: true, below: true },
 ]
 
 const PANELS = {
-  pages: '.ui-dock--bottom-left',
+  pages: '.ui-panel--pages',
   history: '.ui-panel--history',
   tools: '.ui-dock--bottom-center > .ui-panel:not(.ui-panel--history, .ui-panel--search)',
   search: '.ui-panel--search',
   zoom: '.ui-dock--bottom-right',
   menu: '.ui-dock--top-left',
-  title: '.ui-dock--top-right',
+  title: '.ui-dock--top-right > .ui-panel:not(.ui-panel--pages)',
 }
 
-// A board with enough pages that the tabs would run under the tools if left alone.
+// A board with several pages, and long names for the title and the page on screen.
 async function manyPages(app: App) {
   const now = '2026-11-29T00:00:00.000Z'
-  const titles = ['Overview', 'Second page', 'Plans', 'Ideas', 'Notes']
+  const titles = ['Giới thiệu hệ thống Core BO', 'Second page', 'Plans', 'Ideas', 'Notes']
   await app.open({
     format: 'board',
     version: 1,
-    meta: { title: 'Pages', created: now, updated: now },
+    meta: { title: 'Giới thiệu hệ thống Core BO', created: now, updated: now },
     pages: titles.map((title, i) => ({ id: `p${i}`, title, order: i ? [] : ['a'] })),
     elements: { a: shape('a', 100, 100) },
   })
@@ -42,7 +43,9 @@ for (const size of SIZES) {
     test('the panels stay on screen and clear of each other', async ({ app, page }) => {
       await manyPages(app)
       expect(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)).toBe(size.finger)
-      await expect(page.locator('.ui-page-tab')).toHaveCount(5)
+      await expect(page.locator('.ui-page-current')).toHaveText('Giới thiệu hệ thống Core BO')
+      // The top row is fitted on the frame after the board opens.
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
 
       const boxes = await page.evaluate((panels) => {
         const out: Record<string, { left: number; right: number; top: number; bottom: number }> = {}
@@ -66,7 +69,8 @@ for (const size of SIZES) {
           const overlap = p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom
           expect(overlap, `${a} and ${b} overlap`).toBe(false)
         }
-      expect(boxes.pages.top < boxes.tools.top, 'page tabs above the tools').toBe(size.pagesUp)
+      expect(boxes.pages.top > boxes.menu.bottom, 'the page and title a row below the menu bar').toBe(size.below)
+      expect(boxes.pages.top, 'the page beside the title').toBe(boxes.title.top)
     })
   })
 }

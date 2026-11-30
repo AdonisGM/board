@@ -27,7 +27,7 @@ export function installPanelFading(covers: (world: Rect) => boolean): void {
   editor.subscribe(schedule)
   documentStore.subscribe(schedule)
   window.addEventListener('resize', schedule)
-  // Docks change size too: the toolbar hides, the search field opens, the page tabs grow.
+  // Docks change size too: the toolbar hides, the search field opens, a page name grows.
   const observer = new ResizeObserver(schedule)
   const observe = () => {
     observer.disconnect()

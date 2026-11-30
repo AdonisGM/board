@@ -49,13 +49,14 @@
   bottom: var(--ui-gap);
 }
 
-/* Where the bottom row leaves no room beside it (fitBottomRow in layout.ts), the
-   page tabs go up under the menu bar and the zoom buttons rise above the row. */
-.ui.is-pages-up .ui-dock--bottom-left {
+/* Where the title and page panels would run into the menu bar (fitTopRow in
+   layout.ts), they go down a row. */
+.ui.is-top-below .ui-dock--top-right {
   top: calc(var(--ui-gap) + var(--ui-bar) + var(--ui-dock-gap));
-  bottom: auto;
 }
 
+/* Where the bottom row reaches them (fitBottomRow in layout.ts), the zoom buttons
+   rise above it. */
 .ui.is-nav-up .ui-dock--bottom-right {
   bottom: calc(var(--ui-gap) + var(--ui-bar) + var(--ui-dock-gap));
 }
@@ -680,10 +681,6 @@
   animation-delay: 0.08s;
 }
 
-.ui.is-party .ui-dock--bottom-left {
-  animation-delay: 0.16s;
-}
-
 .ui.is-party .ui-dock--bottom-center,
 .ui.is-party .ui-dock--context {
   animation-delay: 0.24s;
@@ -1178,8 +1175,9 @@
 }
 
 /* With a menu open, the menu bar's dock is in front of all the others, also of a
-   dock that a tap on an iPad left hovered. */
-.ui-dock--top-left.is-active {
+   dock that a tap on an iPad left hovered; so is the title's, with the list of pages open. */
+.ui-dock--top-left.is-active,
+.ui-dock--top-right.is-active {
   z-index: 12;
 }
 

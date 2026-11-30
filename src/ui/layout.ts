@@ -1,17 +1,18 @@
+import { documentStore } from '../model/document'
 import { createBoardTitle } from './board-title'
 import { installBuddy } from './brand/buddy'
 import { createBrandButton } from './brand/surprise'
 import { createEmptyState } from './empty'
 import { createMenubar } from './menubar'
 import { createNavbar } from './navbar'
-import { createPageTabs } from './pages'
+import { createPageSwitcher } from './page-switcher'
 import { createSearch } from './search'
 import { createHistory, createToolbar } from './toolbar'
 import { onLocaleChange } from './i18n'
 import { own, scoped } from './scope'
 import { view } from './view-settings'
 
-type DockPosition = 'top-left' | 'top-right' | 'bottom-left' | 'bottom-center' | 'bottom-right' | 'context'
+type DockPosition = 'top-left' | 'top-right' | 'bottom-center' | 'bottom-right' | 'context'
 
 export type LayoutHooks = {
   onSearchMatches(ids: Set<string>): void
@@ -38,7 +39,10 @@ export function mountLayout(root: HTMLElement, hooks: LayoutHooks): void {
   // selection and undo live outside them, so nothing else changes; toasts and
   // other things added to .ui later stay where they are.
   let panels: HTMLElement[] = []
-  const fit = () => fitBottomRow(ui)
+  const fit = () => {
+    fitTopRow(ui)
+    fitBottomRow(ui)
+  }
   const build = () => {
     const take = scoped(() => (panels = createPanels(brand, hooks, fit)))
     ui.prepend(...panels)
@@ -49,6 +53,17 @@ export function mountLayout(root: HTMLElement, hooks: LayoutHooks): void {
   fit()
   window.addEventListener('resize', fit)
   matchMedia('(pointer: coarse)').addEventListener('change', fit)
+  // A new title or page name changes how wide the top right is. Once the panels
+  // have shown it: they may have subscribed after this, when rebuilt.
+  let fitting = false
+  documentStore.subscribe(() => {
+    if (fitting) return
+    fitting = true
+    requestAnimationFrame(() => {
+      fitting = false
+      fit()
+    })
+  })
   installBuddy(brand)
   onLocaleChange(() =>
     // After the click that chose the language has finished with the old menus.
@@ -62,15 +77,20 @@ export function mountLayout(root: HTMLElement, hooks: LayoutHooks): void {
   )
 }
 
-// How far from the left the bottom row must start for the page tabs to stay beside
-// it, in pixels: room for about two tabs.
-const PAGES_BESIDE_ROW = 280
+// The title and the page on screen sit in the top right corner, level with the
+// menu bar. Where they would run into it (an iPad held upright, a long title), they
+// go down a row.
+function fitTopRow(ui: HTMLElement): void {
+  const menu = ui.querySelector<HTMLElement>('.ui-dock--top-left')?.getBoundingClientRect()
+  const right = ui.querySelector<HTMLElement>('.ui-dock--top-right')?.getBoundingClientRect()
+  const dockGap = parseFloat(getComputedStyle(ui).getPropertyValue('--ui-dock-gap')) || 8
+  ui.classList.toggle('is-top-below', !!menu && !!right?.width && right.left < menu.right + dockGap)
+}
 
 // The bottom row (Undo and Redo, the tools, the search button) is centred on the
-// tools. In a window too narrow for that it moves along to stay on screen. Where it
-// leaves too little room on its left (an iPad, held either way), the page tabs go up
-// under the menu bar; where it reaches the zoom buttons, those rise above it.
-// Measured on resize rather than observed, so a change made here never feeds back.
+// tools. In a window too narrow for that it moves along to stay on screen; where it
+// reaches the zoom buttons, those rise above it. Measured on resize rather than
+// observed, so a change made here never feeds back.
 function fitBottomRow(ui: HTMLElement): void {
   const history = ui.querySelector<HTMLElement>('.ui-panel--history')
   const search = ui.querySelector<HTMLElement>('.ui-panel--search')
@@ -78,8 +98,7 @@ function fitBottomRow(ui: HTMLElement): void {
   ui.style.removeProperty('--ui-row-shift')
   const row = history?.getBoundingClientRect()
   if (!search || !nav || !row?.width) {
-    ui.style.removeProperty('--ui-row-left')
-    ui.classList.remove('is-pages-up', 'is-nav-up')
+    ui.classList.remove('is-nav-up')
     return
   }
   const css = getComputedStyle(ui)
@@ -95,8 +114,6 @@ function fitBottomRow(ui: HTMLElement): void {
   else if (right > width - gap) shift = width - gap - right
   if (left + shift < gap || right + shift > width - gap) shift = (width - left - right) / 2
   if (shift) ui.style.setProperty('--ui-row-shift', `${shift}px`)
-  ui.style.setProperty('--ui-row-left', `${left + shift}px`)
-  ui.classList.toggle('is-pages-up', left + shift < PAGES_BESIDE_ROW)
   const zoom = nav.getBoundingClientRect()
   ui.classList.toggle('is-nav-up', zoom.width > 0 && right + shift + dockGap > zoom.left)
 }
@@ -107,21 +124,22 @@ function createPanels(brand: HTMLElement, hooks: LayoutHooks, fit: () => void): 
   const menubar = createMenubar((open) => topLeft.classList.toggle('is-active', open))
   topLeft.append(createPanel('ui-panel--brand', brand), createPanel('ui-panel--bar', menubar))
 
+  // The page on screen, in a panel of its own beside the title. With a list open,
+  // the dock stays lit and in front, as the menu bar's does.
   const topRight = createDock('top-right', { fade: true })
-  topRight.append(createPanel('ui-panel--bar', createBoardTitle((visible) => topRight.toggleAttribute('hidden', !visible))))
-
-  const bottomLeft = createDock('bottom-left', { fade: true })
+  const pages = createPanel('ui-panel--bar ui-panel--pages')
   let hasBoard = false
-  const syncPages = () => bottomLeft.toggleAttribute('hidden', !hasBoard || !view.get().pages)
-  bottomLeft.append(
-    createPanel(
-      'ui-panel--bar',
-      createPageTabs((visible) => {
+  const syncPages = () => pages.toggleAttribute('hidden', !hasBoard || !view.get().pages)
+  pages.append(
+    createPageSwitcher(
+      (visible) => {
         hasBoard = visible
         syncPages()
-      }),
+      },
+      (open) => topRight.classList.toggle('is-active', open),
     ),
   )
+  topRight.append(pages, createPanel('ui-panel--bar', createBoardTitle((visible) => topRight.toggleAttribute('hidden', !visible))))
 
   const bottomCenter = createDock('bottom-center', { fade: true })
   const toolbar = createPanel('ui-panel--bar', createToolbar())
@@ -145,7 +163,7 @@ function createPanels(brand: HTMLElement, hooks: LayoutHooks, fit: () => void): 
   own(view.subscribe(syncView))
   syncView()
 
-  return [createEmptyState(), topLeft, topRight, bottomLeft, bottomCenter, context, bottomRight]
+  return [createEmptyState(), topLeft, topRight, bottomCenter, context, bottomRight]
 }
 
 function createDock(position: DockPosition, opts: { fade?: boolean } = {}): HTMLElement {
