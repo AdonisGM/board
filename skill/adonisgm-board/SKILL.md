@@ -1,6 +1,6 @@
 ---
 name: adonisgm-board
-description: Create and edit whiteboards as .board files for AdonisGM Board, a self-hosted whiteboard app that opens .board files. Covers sticky notes, shapes, flowcharts, process and architecture diagrams, mind maps, sections, arrows, tables, link cards and emoji votes. Use this skill whenever the user asks for a whiteboard, board, canvas, diagram, flowchart, mind map, user journey, retro or brainstorming board, kanban-style board, sticky notes or a ".board" file, or uploads a .board file to change it, even if they never name the app. Also use it for Vietnamese requests such as "vẽ sơ đồ", "tạo board", "bảng trắng", "giấy nhớ", "sơ đồ luồng". The result is always a validated .board file the user opens in Board.
+description: Create and edit whiteboards as .board files for AdonisGM Board, a self-hosted whiteboard app that opens .board files. Covers sticky notes, shapes, flowcharts, process and architecture diagrams, mind maps, sections, arrows, tables, link cards, emoji votes, math formulas in LaTeX and BPMN diagrams. Use this skill whenever the user asks for a whiteboard, board, canvas, diagram, flowchart, mind map, user journey, retro or brainstorming board, kanban-style board, sticky notes or a ".board" file, or uploads a .board file to change it, even if they never name the app. Also use it for Vietnamese requests such as "vẽ sơ đồ", "tạo board", "bảng trắng", "giấy nhớ", "sơ đồ luồng". The result is always a validated .board file the user opens in Board.
 ---
 
 # AdonisGM Board files
@@ -86,7 +86,7 @@ Every element has `id`, `type`, `x`, `y`, `w`, `h` (arrows omit the box), and ma
 | `stroke` | Freehand: `points` `[x0, y0, x1, y1, …]` relative to `x`, `y`; `pressure`, `color`, `width` |
 | `image` | `src` (an asset id), `crop`, `alt`, `href` |
 | `table` | `cols` `{id: {at, w}}`, `rows` `{id: {at, cells: {colId: text}}}`, first row is the header; `fills`, `heat`, `spans` |
-| `html` | `html` (a full page run in a sandbox, no network), `state`. For a BPMN 2.0 diagram: `html` is the `bpmn` mark and `state.bpmn` the XML; for a formula: the `latex` mark and `state.latex` the LaTeX, without `$$` (format.md §8.8) |
+| `html` | `html` (a full page run in a sandbox, no network), `state`. Formulas and BPMN diagrams are `html` elements too: write them with `formula()` and `bpmn()` (below) |
 | `link` | Card: `title`, `href` (URL or `#element-id`), `kind` (`website`, `board`, `video`, `doc`) |
 | `sticker` | `emoji`, `on` (element it sticks to). Two or more of the same emoji on one element show a vote count |
 
@@ -97,6 +97,10 @@ Text in shapes, text elements and table cells supports `**bold**`, `*italic*`, `
 **Links:** any element's `href`, a link card or a Markdown link can be `https://…`, `mailto:…` or `#element-id`. An `#id` link flies the camera to that element, even on another page, so use link cards to tie pages together.
 
 **Images:** call `b.add_image(path)` to embed a file as an asset and get its id, then add `{"type": "image", "src": asset_id, …}` with the image's aspect ratio.
+
+**Formulas:** for real mathematics (fractions, sums, integrals, roots, matrices, equations lined up) call `p.formula(r"\int_0^1 x^2\,dx = \frac{1}{3}", x, y)`. Always pass a raw string (see the mistakes below). Write the LaTeX as you would between `$$` and `$$`, without them; `\\` starts a new line and `\begin{aligned} … \end{aligned}` lines equations up at `&`. The app draws it with KaTeX, which covers math only: no `\documentclass`, `\usepackage`, TikZ or chemistry (`\ce`). The formula is scaled to fill its frame, so the helper sizes the frame from the formula; to show it larger, scale `w` and `h` together. Keep simple things such as x², 50 % or O(n) as ordinary text, and put explanations in a text element beside the formula rather than in `\text{}`.
+
+**BPMN diagrams:** to show a BPMN 2.0 file from Flowable, Camunda or bpmn.io as it is drawn there, call `p.bpmn(xml, x, y)`; the frame takes the drawing's shape. A file with no drawing (no `BPMNDiagram`, as code often writes them) cannot be shown this way, and the helper says so: draw the process with shapes and arrows instead.
 
 ## Colours
 
@@ -119,10 +123,12 @@ These come from older descriptions of the format and are rejected by the validat
 - `state` as a JSON string on an `html` element: store the value itself.
 - An image `src` that is a URL or data URI: images must be assets.
 
+**Single backslashes in LaTeX** break a formula without any error. In JSON and in ordinary Python strings `\f`, `\t`, `\n`, `\r` and `\b` are escapes, so `\frac`, `\theta`, `\times`, `\text`, `\nabla`, `\neq`, `\rho`, `\right` and `\beta` turn into control characters, tabs or line breaks, and the file is still valid JSON. Pass LaTeX to `formula()` as a raw string (`r"\frac{a}{b}"`), and in JSON written by hand double every backslash (`"\\frac{a}{b}"`). `formula()` refuses a formula holding control characters, and the validator warns about these and about `$$` left around a formula.
+
 ## References
 
 - `references/format.md`: the full format specification. Read section 8 for every field of an element type, and section 12 for what the app repairs on load.
 - `references/board.schema.json`: the JSON Schema the validator uses.
 - `references/example.board`: a two-page board that uses every element type. Copy patterns from it when unsure.
 - `scripts/validate.py`: `python3 scripts/validate.py file.board [--json]` checks the schema, references and layout.
-- `scripts/boardkit.py`: the Python helper used above (`Board`, `Board.load`, `find`, and per page `note`, `shape`, `text`, `section`, `arrow`, `table`, `link`, `image`, `sticker`, `fit_section`, `fit_sections`); read its docstrings for the remaining options. Pass `id="…"` to any helper to choose an id yourself.
+- `scripts/boardkit.py`: the Python helper used above (`Board`, `Board.load`, `find`, and per page `note`, `shape`, `text`, `section`, `arrow`, `table`, `link`, `image`, `sticker`, `formula`, `bpmn`, `fit_section`, `fit_sections`); read its docstrings for the remaining options. Pass `id="…"` to any helper to choose an id yourself.

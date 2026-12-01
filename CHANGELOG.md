@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.9.1
+
+- **The Claude skill writes formulas and BPMN diagrams.** Its Python helper gains `formula()`, which writes a LaTeX formula in the frame the app draws it in, sized from an estimate of the formula, and `bpmn()`, which does the same for a BPMN file and turns down one with no drawing. The skill says when a formula is worth it (real mathematics, not x² or O(n)) and what KaTeX can draw, and warns that single backslashes break LaTeX without any error: in JSON and in ordinary Python strings `\frac`, `\theta`, `\nabla` or `\rho` turn into control characters, tabs or line breaks. `formula()` refuses such a formula, and the validator warns about it, about `$$` left around a formula, about LaTeX that KaTeX cannot draw (`\usepackage`, TikZ, `\ce`), and about an embed whose mark and state do not match.
 ## 1.9.0
 
 - **LaTeX formulas in a frame.** The Embed tool now offers HTML, BPMN or LaTeX: type a formula as you would between `$$` and `$$` (`\\` starts a new line; `$$` or `\[ \]` pasted around it are left out) and a preview shows it as it will be drawn, or says what KaTeX can't read. On the board it sits in a frame shaped like it, scaled to fill the frame, sharp at any zoom. Edit formula in the properties bar, or a double-click, changes it; the frame keeps its corner and the formula its size, and undo takes the change back. KaTeX is carried by the app and loaded only when a formula is shown, so it works offline, and each frame gets only the fonts its formula uses. The file keeps only the LaTeX (FORMAT.md §8.8). Exported to JSON Canvas, a formula is a `$$` block that Obsidian draws; in PNG, SVG and PDF it is a card marked TeX.

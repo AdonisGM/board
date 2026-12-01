@@ -6,6 +6,9 @@ import { describe, expect, it } from 'vitest'
 import { unzipSync } from 'fflate'
 import { SKILL_COPIES, SKILL_DIR, SKILL_NAME, skillZip } from '../tools/skill.ts'
 import { readText, root, showcase } from './format/helpers'
+import { BPMN_EMBED_HTML, LATEX_EMBED_HTML, embedKind, latexOf } from '../src/format/embed-kinds'
+import type { HtmlElement } from '../src/format/types'
+import { loadBoard } from '../src/format/validate'
 
 const python = (() => {
   try {
@@ -81,6 +84,91 @@ describe('Claude skill', () => {
     const result = validate(file)
     expect(result.code).toBe(0)
     expect(result.out).toContain('/elements/a-x: runs through s-api-gateway')
+  })
+
+  it.skipIf(!python)('boardkit writes formulas and BPMN diagrams as the app shows them', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'board-'))
+    const script = join(dir, 'make.py')
+    writeFileSync(
+      script,
+      [
+        'import sys',
+        'sys.dont_write_bytecode = True',
+        `sys.path.insert(0, ${JSON.stringify(root(`${SKILL_DIR}/scripts`))})`,
+        'from boardkit import Board',
+        'b = Board("Maths")',
+        'p = b.pages[0]',
+        'p.formula(r"\\frac{a}{b} + \\sqrt{x^2+1} = \\sum_{k=1}^{n} k", 0, 0, id="h-wide")',
+        'p.formula("$$ E = mc^2 $$", 0, 144, id="h-energy")',
+        `p.bpmn(open(${JSON.stringify(root('test/format/fixtures/order.bpmn'))}, encoding="utf-8").read(), 0, 288, id="h-order")`,
+        // Written without r, as is easy to do: a form feed and a backspace where \\f and \\b were meant.
+        'for bad in ("\\frac{a}{b}", "\\beta + 1"):',
+        '    try:',
+        '        p.formula(bad, 0, 0)',
+        '    except ValueError as e:',
+        '        print("refused:", e)',
+        'try:',
+        '    p.bpmn(\'<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"><process id="p"/></definitions>\', 0, 0)',
+        'except ValueError as e:',
+        '    print("refused:", e)',
+        `b.save(${JSON.stringify(join(dir, 'maths.board'))})`,
+      ].join('\n'),
+    )
+    const out = execFileSync('python3', [script], { encoding: 'utf8' })
+    expect(out.match(/refused: the formula holds a control character/g)).toHaveLength(2)
+    expect(out).toContain('refused: this BPMN file has no drawing')
+    expect(out.trim().split('\n').at(-1)).toBe('OK: 3 elements on 1 page')
+
+    const result = loadBoard(JSON.parse(readFileSync(join(dir, 'maths.board'), 'utf8')))
+    if (!result.ok) throw new Error(JSON.stringify(result.issues))
+    expect(result.issues).toEqual([])
+    const el = (id: string) => result.board.elements[id] as HtmlElement
+    // The very page the app writes, so the app draws them with its viewers.
+    expect(el('h-wide').html).toBe(LATEX_EMBED_HTML)
+    expect(el('h-order').html).toBe(BPMN_EMBED_HTML)
+    expect(embedKind(el('h-wide'))).toBe('latex')
+    expect(latexOf(el('h-energy'))).toBe('E = mc^2')
+    expect(el('h-wide').w / el('h-wide').h).toBeGreaterThan(2.5)
+    expect(el('h-order').state).toEqual({ bpmn: readText('test/format/fixtures/order.bpmn') })
+    expect(el('h-order').w / el('h-order').h).toBeGreaterThan(1.5)
+  })
+
+  it.skipIf(!python)('validate.py warns about LaTeX broken by single backslashes and embeds that do not show their state', () => {
+    const doc = showcase()
+    const mark = LATEX_EMBED_HTML
+    const embeds: [string, string, unknown][] = [
+      ['h-feed', mark, { latex: '\x0crac{a}{b}' }],
+      ['h-tab', mark, { latex: '\theta + 1' }],
+      ['h-break', mark, { latex: 'f(x) = \nabla g' }],
+      ['h-dollars', mark, { latex: '$$x^2$$' }],
+      ['h-document', mark, { latex: '\\usepackage{amsmath} x' }],
+      ['h-unmarked', '<p>x</p>', { latex: 'x' }],
+      ['h-empty', mark, {}],
+      ['h-undrawn', BPMN_EMBED_HTML, { bpmn: '<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"/>' }],
+      ['h-fine', mark, { latex: '\\begin{aligned} a &= b \\\\\nu &= c \\end{aligned}' }],
+    ]
+    embeds.forEach(([id, html, state], i) => {
+      doc.elements[id] = { id, type: 'html', x: 2400 + (i % 3) * 360, y: (Math.floor(i / 3)) * 240, w: 288, h: 168, html, state }
+      doc.pages[0].order.push(id)
+    })
+    const file = join(mkdtempSync(join(tmpdir(), 'board-')), 'formulas.board')
+    writeFileSync(file, JSON.stringify(doc))
+    const result = validate(file)
+    expect(result.code).toBe(0)
+    const warned = (where: string) => result.out.split('\n').find((line) => line.startsWith(`warning ${where}: `))
+    for (const [where, words] of [
+      ['/elements/h-feed/state/latex', 'control character'],
+      ['/elements/h-tab/state/latex', 'tab where \\theta was meant'],
+      ['/elements/h-break/state/latex', 'line break where \\nabla was meant'],
+      ['/elements/h-dollars/state/latex', 'leave out the $$'],
+      ['/elements/h-document/state/latex', 'KaTeX draws math only'],
+      ['/elements/h-unmarked/html', 'state.latex is shown only when html holds the latex mark'],
+      ['/elements/h-empty/state', 'missing or empty'],
+      ['/elements/h-undrawn/state/bpmn', 'has no drawing'],
+    ])
+      expect(warned(where), where).toContain(words)
+    // A line of an aligned formula that starts with u is meant.
+    expect(result.out).not.toContain('h-fine')
   })
 
   it('keeps the SKILL.md reference list in step with the bundled files', () => {

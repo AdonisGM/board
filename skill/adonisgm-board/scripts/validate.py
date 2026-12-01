@@ -27,6 +27,55 @@ GRID = 24
 TEXT_SIZES = {"small": 14, "body": 16, "large": 28, "title": 48, "huge": 96}
 SAFE_HREF = re.compile(r"^(https?://|mailto:)", re.I)
 
+# Embeds the app draws with a viewer it carries (format.md 8.8): the page is the
+# mark and a line for other apps, and the state holds what the viewer shows.
+_EMBED_NOTE = '<p style="font:14px system-ui,sans-serif;color:#6b6b6b;margin:12px">%s</p>'
+EMBED_HTML = {
+    "bpmn": '<meta name="board-embed" content="bpmn">\n' + _EMBED_NOTE % "A BPMN diagram, drawn by Board 1.8 and later.",
+    "latex": '<meta name="board-embed" content="latex">\n' + _EMBED_NOTE % "A formula in LaTeX, drawn by Board 1.9 and later.",
+}
+# The margin a formula's frame keeps around it.
+FORMULA_MARGIN = 12
+EMBED_MARK = re.compile(r"""<meta\s+name=["']board-embed["']\s+content=["']([a-z]+)["']""", re.I)
+
+# LaTeX whose backslashes were not doubled: in JSON and in ordinary Python strings
+# \f, \t, \r, \n, \b (and \a, \v in Python) are escapes, so \frac, \beta, \alpha,
+# \vec become control characters, \theta and \text a tab, \rho and \right a carriage
+# return, \nabla and \neq a line break. Tabs and line breaks that are meant (indenting,
+# lines of an aligned formula) are told apart by what follows them.
+LATEX_CONTROL = re.compile(r"[\x07\x08\x0b\x0c]|\r(?!\n)")
+LATEX_LOST = re.compile(
+    r"\t(heta|ext[a-z]*|imes|au|o|an|anh|ilde|op|riangle[a-z]*|frac|binom|hinspace|extstyle|wo[a-z]*)(?![A-Za-z])"
+    r"|\n(abla|eq|eg|ot|otin|u|i|e|ewline|leq|geq|mid|parallel|subseteq|supseteq|exists|ormalsize|atural|"
+    r"leftarrow|rightarrow|Leftarrow|Rightarrow|leftrightarrow|cong|sim|vdash|prec|succ|less|gtr)(?![A-Za-z])"
+)
+LATEX_DOCUMENT = re.compile(r"\\(documentclass|usepackage|begin\{document\}|begin\{tikzpicture\}|ce\{)")
+
+
+def strip_delimiters(latex):
+    """The formula without the $$ … $$, \\[ … \\] or $ … $ that came along with it."""
+    s = latex.strip()
+    for pattern in (r"^\$\$([\s\S]*)\$\$$", r"^\\\[([\s\S]*)\\\]$", r"^\\\(([\s\S]*)\\\)$", r"^\$([^$]+)\$$"):
+        m = re.match(pattern, s)
+        if m:
+            return m.group(1).strip()
+    return s
+
+
+def latex_escape_problem(latex):
+    """Why this LaTeX looks broken by single backslashes, or None."""
+    hint = 'double every backslash in JSON ("\\\\frac"), or pass a raw string in Python (r"\\frac")'
+    if LATEX_CONTROL.search(latex):
+        return "holds a control character where a LaTeX command was meant (\\frac, \\beta, \\rho, \\alpha…): " + hint
+    for m in LATEX_LOST.finditer(latex):
+        lost = "\\t" + m.group(1) if m.group(1) else "\\n" + m.group(2)
+        # A line of an aligned formula may well start with u, i or e: after \\ or \begin{…} the break is meant.
+        before = latex[: m.start()].rstrip(" \t")
+        if m.group(2) and len(m.group(2)) == 1 and (before.endswith("\\\\") or re.search(r"\\begin\{[^}]*\}$", before)):
+            continue
+        return "has a %s where %s was meant: %s" % ("tab" if m.group(1) else "line break", lost, hint)
+    return None
+
 
 # --- A small JSON Schema (draft-07) validator for the keywords the board schema uses.
 
@@ -287,6 +336,8 @@ def check_board(doc, schema):
                         err("%s/%s" % (path, end), "%s is on another page" % json.dumps(target))
                     elif elements[target].get("type") == "arrow":
                         warn("%s/%s" % (path, end), "arrows should connect boxes, not other arrows")
+        elif kind == "html":
+            check_embed(el, path, warn)
         elif kind == "sticker" and el.get("on") is not None and el["on"] not in elements:
             err(path + "/on", "%s is not an element" % json.dumps(el["on"]))
         elif kind == "image" and el["src"] not in assets:
@@ -333,6 +384,36 @@ def check_board(doc, schema):
 
     lint(valid, page_of, warn)
     return errors, warnings
+
+
+def check_embed(el, path, warn):
+    """An embed with a viewer: the mark and the state it shows agree, and a formula is LaTeX KaTeX can draw."""
+    m = EMBED_MARK.search(el["html"])
+    kind = m.group(1).lower() if m else None
+    state = el.get("state") if isinstance(el.get("state"), dict) else {}
+    if kind is None:
+        for key in EMBED_HTML:
+            if key in state:
+                warn(path + "/html", "state.%s is shown only when html holds the %s mark; use boardkit's %s()" % (key, key, "formula" if key == "latex" else key))
+        return
+    if kind not in EMBED_HTML:
+        warn(path + "/html", "Board has no viewer called %s (it has %s)" % (json.dumps(kind), ", ".join(EMBED_HTML)))
+        return
+    value = state.get(kind)
+    if not isinstance(value, str) or not value.strip():
+        warn(path + "/state", "a %s embed shows state.%s, which is missing or empty" % (kind, kind))
+    elif kind == "latex":
+        where = path + "/state/latex"
+        problem = latex_escape_problem(value)
+        if problem:
+            warn(where, problem)
+        if strip_delimiters(value) != value.strip():
+            warn(where, "leave out the $$ (or \\[ \\]) around the formula")
+        document = LATEX_DOCUMENT.search(value)
+        if document:
+            warn(where, "KaTeX draws math only, not \\%s; keep to what goes between $$ and $$" % document.group(1))
+    elif "BPMNDiagram" not in value:
+        warn(path + "/state/bpmn", "has no drawing (BPMNDiagram), so the app cannot show it; lay the process out with shapes and arrows instead")
 
 
 # --- Layout hints: not errors, but things that make a board look broken.

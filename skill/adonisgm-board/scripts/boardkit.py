@@ -11,6 +11,7 @@
     a = p.shape("rounded", "Open app", 24, 96, parent=sec)
     c = p.shape("rounded", "Sign in", 264, 96, parent=sec)
     p.arrow(a, c, label="tap")
+    p.formula(r"\\int_0^1 x^2\\,dx = \\frac{1}{3}", 24, 288)   # LaTeX: always a raw string
     b.save("login-flow.board")              # writes the file and prints validate.py's report
 
 Every helper returns the element's id; pass id="..." to choose it yourself.
@@ -24,6 +25,7 @@ import re
 import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
+from xml.etree import ElementTree
 
 import validate
 
@@ -44,6 +46,69 @@ def snap(v):
 
 def _up(v, step=12):
     return int(-(-v // step) * step)
+
+
+# The pieces of a formula that make it taller than a line of text.
+_TALL = re.compile(r"\\(d?frac|tfrac|sum|prod|coprod|int|iint|iiint|oint|sqrt|binom|lim|bigcup|bigcap|overbrace|underbrace|begin\{(?:[pbvBV]?matrix|cases)\})")
+_FRAC = re.compile(r"\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}")
+
+
+def _tex_width(tex):
+    """About how many characters wide a line of LaTeX is drawn: a command is one symbol, a fraction as wide as its wider part."""
+    while True:
+        flat = _FRAC.sub(lambda m: "x" * max(_tex_width(m.group(1)), _tex_width(m.group(2)), 1), tex)
+        if flat == tex:
+            break
+        tex = flat
+    tex = re.sub(r"\\(?:text|mathrm|operatorname|textbf|mathbf)\s*\{([^{}]*)\}", r"\1", tex)
+    tex = re.sub(r"\\(?:left|right|begin\{[^}]*\}|end\{[^}]*\}|displaystyle|limits|[,;:!])", "", tex)
+    tex = re.sub(r"\\q?quad", "xx", tex)
+    symbols = len(re.findall(r"\\[A-Za-z]+|\\.", tex))
+    return symbols + len(re.sub(r"\\[A-Za-z]+|\\.|[\s{}^_&]", "", tex))
+
+
+def _formula_size(latex, scale=1.25):
+    """A frame for a formula, from an estimate of its size: the app fits the formula into whatever frame it gets."""
+    lines = [l for l in re.split(r"\\\\", latex) if l.strip()] or [latex]
+    w = max(_tex_width(l) for l in lines) * 11
+    h = sum(42 if _TALL.search(l) else 24 for l in lines) + 6 * (len(lines) - 1)
+    margin = 2 * validate.FORMULA_MARGIN
+    return max(72, _up(w * scale + margin)), max(48, _up(h * scale + margin))
+
+
+_BPMN = {
+    "model": "http://www.omg.org/spec/BPMN/20100524/MODEL",
+    "di": "http://www.omg.org/spec/BPMN/20100524/DI",
+}
+
+
+def _bpmn_extent(xml):
+    """Width and height of the first drawing in a BPMN file, labels left out, as the app measures it."""
+    try:
+        root = ElementTree.fromstring(xml.encode("utf-8"))
+    except ElementTree.ParseError as e:
+        raise ValueError("the BPMN is not well-formed XML: %s" % e)
+    if root.tag != "{%s}definitions" % _BPMN["model"]:
+        raise ValueError("not a BPMN 2.0 file: its root must be <definitions> in the BPMN model namespace")
+    diagram = root.find("{%s}BPMNDiagram" % _BPMN["di"])
+    plane = diagram.find("{%s}BPMNPlane" % _BPMN["di"]) if diagram is not None else None
+    xs, ys = [], []
+
+    def walk(node):
+        for child in node:
+            if child.tag.endswith("}BPMNLabel"):
+                continue
+            if child.tag.endswith("}Bounds") or child.tag.endswith("}waypoint"):
+                x, y = float(child.get("x", 0)), float(child.get("y", 0))
+                xs.extend((x, x + float(child.get("width", 0))))
+                ys.extend((y, y + float(child.get("height", 0))))
+            walk(child)
+
+    if plane is not None:
+        walk(plane)
+    if not xs or max(xs) <= min(xs) or max(ys) <= min(ys):
+        raise ValueError("this BPMN file has no drawing of its diagram (no BPMNDiagram), so Board cannot show it; lay the process out with shapes and arrows instead")
+    return max(xs) - min(xs), max(ys) - min(ys)
 
 
 def fold(text):
@@ -109,6 +174,28 @@ class Page:
 
     def image(self, asset_id, x, y, w, h, alt=None, parent=None, **extra):
         return self._add("img", alt or "image", dict(type="image", x=x, y=y, w=w, h=h, src=asset_id, alt=alt, parent=parent, **extra))
+
+    def formula(self, latex, x, y, w=None, h=None, parent=None, **extra):
+        """Mathematics in LaTeX, drawn by KaTeX and scaled to fill its frame. Pass a raw string, r"\\frac{a}{b}",
+        without $$ around it; \\\\ starts a new line. Without w and h the frame is sized from an estimate of the
+        formula; give both to set how large it shows, keeping about the same proportions."""
+        # Checked before trimming, which would take a form feed at the start (a lost \f of \frac) for white space.
+        if validate.LATEX_CONTROL.search(latex):
+            raise ValueError("the formula " + validate.latex_escape_problem(latex))
+        latex = validate.strip_delimiters(latex)
+        if w is None or h is None:
+            w, h = _formula_size(latex)
+        return self._add("h", "formula", dict(type="html", x=x, y=y, w=w, h=h, html=validate.EMBED_HTML["latex"], state={"latex": latex}, parent=parent, **extra))
+
+    def bpmn(self, xml, x, y, w=None, h=None, parent=None, **extra):
+        """A BPMN 2.0 diagram's XML (Flowable, Camunda, bpmn.io), drawn as it is in a frame shaped like its drawing.
+        Raises ValueError when the XML is not BPMN or has no drawing (BPMNDiagram) for the app to show."""
+        dw, dh = _bpmn_extent(xml)
+        if w is None or h is None:
+            k = min(1.5, 1500 / dw, 1000 / dh)
+            # Room below for the viewer's bpmn.io mark.
+            w, h = max(336, _up(dw * k)), max(204, _up(dh * k + 40))
+        return self._add("h", "bpmn", dict(type="html", x=x, y=y, w=w, h=h, html=validate.EMBED_HTML["bpmn"], state={"bpmn": xml}, parent=parent, **extra))
 
     def sticker(self, emoji, on=None, x=None, y=None, size=28, **extra):
         """Stuck to element `on`; placed at its top-right corner unless x and y are given."""
