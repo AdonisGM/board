@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.9.0
+
+- **LaTeX formulas in a frame.** The Embed tool now offers HTML, BPMN or LaTeX: type a formula as you would between `$$` and `$$` (`\\` starts a new line; `$$` or `\[ \]` pasted around it are left out) and a preview shows it as it will be drawn, or says what KaTeX can't read. On the board it sits in a frame shaped like it, scaled to fill the frame, sharp at any zoom. Edit formula in the properties bar, or a double-click, changes it; the frame keeps its corner and the formula its size, and undo takes the change back. KaTeX is carried by the app and loaded only when a formula is shown, so it works offline, and each frame gets only the fonts its formula uses. The file keeps only the LaTeX (FORMAT.md §8.8). Exported to JSON Canvas, a formula is a `$$` block that Obsidian draws; in PNG, SVG and PDF it is a card marked TeX.
 ## 1.8.1
 
 - A BPMN diagram that cannot be drawn says why in its frame instead of showing an empty white card. A BPMN file that holds only the process, with no drawing of it (as code often writes them), is turned down in the Embed dialog with a pointer to File › Import, which lays it out as shapes; pasted or dropped, its frame says the same.

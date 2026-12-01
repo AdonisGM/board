@@ -86,7 +86,7 @@ Every element has `id`, `type`, `x`, `y`, `w`, `h` (arrows omit the box), and ma
 | `stroke` | Freehand: `points` `[x0, y0, x1, y1, …]` relative to `x`, `y`; `pressure`, `color`, `width` |
 | `image` | `src` (an asset id), `crop`, `alt`, `href` |
 | `table` | `cols` `{id: {at, w}}`, `rows` `{id: {at, cells: {colId: text}}}`, first row is the header; `fills`, `heat`, `spans` |
-| `html` | `html` (a full page run in a sandbox, no network), `state`. For a BPMN 2.0 diagram: `html` is the `bpmn` mark and `state.bpmn` the XML (format.md §8.8) |
+| `html` | `html` (a full page run in a sandbox, no network), `state`. For a BPMN 2.0 diagram: `html` is the `bpmn` mark and `state.bpmn` the XML; for a formula: the `latex` mark and `state.latex` the LaTeX, without `$$` (format.md §8.8) |
 | `link` | Card: `title`, `href` (URL or `#element-id`), `kind` (`website`, `board`, `video`, `doc`) |
 | `sticker` | `emoji`, `on` (element it sticks to). Two or more of the same emoji on one element show a vote count |
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { exportCanvas, importCanvas, isJsonCanvas } from '../../src/format/canvas'
+import { BPMN_EMBED_HTML, LATEX_EMBED_HTML, bpmnOf, embedKind, latexOf } from '../../src/format/embed-kinds'
 import { loadBoard } from '../../src/format/validate'
 import { readText, showcase } from './helpers'
 
@@ -57,5 +58,42 @@ describe('JSON Canvas', () => {
     const { canvas } = exportCanvas(board, 'p-overview', new Set(['s-rect', 's-rounded', 'a-flow']))
     expect(canvas.nodes!.map((n) => n.id).sort()).toEqual(['s-rect', 's-rounded'])
     expect(canvas.edges).toHaveLength(1)
+  })
+
+  it('exports a formula as Markdown math, and other embeds as a mark', () => {
+    const board = load(showcase())
+    const page = board.pages[0]
+    const at = '2026-01-01T00:00:00.000Z'
+    const embed = (id: string, html: string, state: unknown) => {
+      board.elements[id] = { id, type: 'html', x: 0, y: 0, w: 160, h: 56, html, state, createdAt: at, updatedAt: at }
+      page.order.push(id)
+    }
+    embed('h-euler', LATEX_EMBED_HTML, { latex: String.raw`e^{i\pi} + 1 = 0` })
+    embed('h-page', '<p>hi</p>', null)
+    const { canvas } = exportCanvas(board, page.id, new Set(['h-euler', 'h-page']))
+    expect(canvas.nodes!.map((n) => [n.id, n.text])).toEqual([
+      ['h-euler', String.raw`$$
+e^{i\pi} + 1 = 0
+$$`],
+      ['h-page', '‹HTML›'],
+    ])
+  })
+})
+
+describe('embed kinds', () => {
+  const at = '2026-01-01T00:00:00.000Z'
+  const el = (html: string, state: unknown = null) => ({ id: 'h', type: 'html' as const, x: 0, y: 0, w: 1, h: 1, html, state, createdAt: at, updatedAt: at })
+  it('are told by the mark in the page, whatever its quotes or case', () => {
+    expect(embedKind(el(LATEX_EMBED_HTML))).toBe('latex')
+    expect(embedKind(el(BPMN_EMBED_HTML))).toBe('bpmn')
+    expect(embedKind(el("<META name='board-embed' content='LaTeX'>"))).toBe('latex')
+    expect(embedKind(el('<meta name="board-embed" content="video">'))).toBeNull()
+    expect(embedKind(el('<p>latex</p>'))).toBeNull()
+  })
+  it('read their content from the state, and nothing from a state of another shape', () => {
+    expect(latexOf(el(LATEX_EMBED_HTML, { latex: 'x^2' }))).toBe('x^2')
+    expect(latexOf(el(LATEX_EMBED_HTML, { latex: 2 }))).toBe('')
+    expect(latexOf(el(LATEX_EMBED_HTML, 'x^2'))).toBe('')
+    expect(bpmnOf(el(BPMN_EMBED_HTML, null))).toBe('')
   })
 })

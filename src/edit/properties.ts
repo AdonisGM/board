@@ -8,6 +8,7 @@ import {
   BetweenVerticalEnd,
   ChevronDown,
   CodeXml,
+  Sigma,
   Workflow,
   CornerDownRight,
   createElement,
@@ -32,7 +33,8 @@ import { t } from '../ui/i18n'
 import { createDivider } from '../ui/widgets'
 import { STICKERS, linkTitle, stickerChoice } from './create-tool'
 import { askEmbed, askLink } from './dialogs'
-import { bpmnOf, isBpmnEmbed } from '../format/embed-kinds'
+import { editFormula } from './formula'
+import { bpmnOf, embedKind } from '../format/embed-kinds'
 import { selection } from './selection'
 import { colIds, deleteCol, deleteRow, insertCol, insertRow, rowIds, type Table } from './table'
 import { tableCell } from './table-cell'
@@ -362,7 +364,11 @@ export function createPropertiesBar(measure: Measure, onVisible: (visible: boole
         ),
       )
     }
-    if (single?.type === 'html' && isBpmnEmbed(single)) {
+    if (single?.type === 'html' && embedKind(single) === 'latex') {
+      const b = button(t.props.editFormula, Sigma)
+      b.addEventListener('click', () => void editFormula(single.id))
+      parts.push(group(b))
+    } else if (single?.type === 'html' && embedKind(single) === 'bpmn') {
       const b = button(t.props.editBpmn, Workflow)
       b.addEventListener('click', async () => {
         const input = await askEmbed({ kind: 'bpmn', text: bpmnOf(single) })

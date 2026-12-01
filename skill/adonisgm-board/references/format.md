@@ -291,15 +291,21 @@ The page gets a global `board` object:
 { "id": "h-counter", "type": "html", "x": 0, "y": 0, "w": 320, "h": 160, "html": "<button>Clicked 3 times</button>", "state": { "count": 3 } }
 ```
 
-A page may ask for a viewer the app carries instead of holding code of its own, by containing `<meta name="board-embed" content="KIND">`. The app adds that viewer to the page when it runs it. An app without the viewer runs the page as it is, so the page should also say in plain words what it holds. This adds nothing to the format: such an element is an ordinary embed. One kind exists:
+A page may ask for a viewer the app carries instead of holding code of its own, by containing `<meta name="board-embed" content="KIND">`. The app adds that viewer to the page when it runs it. An app without the viewer runs the page as it is, so the page should also say in plain words what it holds. This adds nothing to the format: such an element is an ordinary embed. Two kinds exist:
 
 | Kind | `state` | Shown as |
 | --- | --- | --- |
 | `bpmn` | `{ "bpmn": "…" }`, the XML of a BPMN 2.0 diagram (`.bpmn`, `.bpmn20.xml`) | The diagram as BPMN draws it (bpmn-js), filling the frame. Read-only. |
+| `latex` | `{ "latex": "…" }`, a formula in LaTeX math, without `$$` around it; `\\` starts a new line | The formula in display style (KaTeX), scaled to fill the frame with a 12 px margin, centred. |
 
 <!-- example: element -->
 ```json
 { "id": "h-process", "type": "html", "x": 0, "y": 0, "w": 640, "h": 240, "html": "<meta name=\"board-embed\" content=\"bpmn\">\n<p>A BPMN diagram, drawn by Board 1.8 and later.</p>", "state": { "bpmn": "<definitions xmlns=\"http://www.omg.org/spec/BPMN/20100524/MODEL\" …>…</definitions>" } }
+```
+
+<!-- example: element -->
+```json
+{ "id": "h-euler", "type": "html", "x": 0, "y": 0, "w": 160, "h": 56, "html": "<meta name=\"board-embed\" content=\"latex\">\n<p>A formula in LaTeX, drawn by Board 1.9 and later.</p>", "state": { "latex": "e^{i\\pi} + 1 = 0" } }
 ```
 
 ### 8.9 `link` (card)

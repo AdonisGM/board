@@ -7,7 +7,7 @@ import { createBrandLockup, createBrandMark } from './brand'
 // Movie-style end credits, rolled by ⌘/Ctrl-clicking the logo.
 
 const SPEED = 60 // px per second
-const TOOLS = ['TypeScript', 'Vite', 'TypeBox', 'marked', 'fflate', 'bpmn-js', 'Lucide', 'Inter', 'JetBrains Mono']
+const TOOLS = ['TypeScript', 'Vite', 'TypeBox', 'marked', 'fflate', 'bpmn-js', 'KaTeX', 'Lucide', 'Inter', 'JetBrains Mono']
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag)

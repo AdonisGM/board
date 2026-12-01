@@ -8,6 +8,8 @@ import { editor, type Transaction } from '../model/editor'
 import { arrowRoute } from '../render/elements'
 import type { Scene } from '../render/scene'
 import { runCommand } from '../ui/commands'
+import { embedKind } from '../format/embed-kinds'
+import { editFormula } from './formula'
 import { deleteElements } from './ops'
 import { editedMarkdown, guardRichInput, renderEditable } from './rich-text'
 import { selection } from './selection'
@@ -218,6 +220,12 @@ export function mountTextEditor(board: HTMLElement, scene: Scene): TextEditor {
     const doc = documentStore.get().doc
     const el = doc?.board.elements[id]
     if (!doc || !el) return false
+    if (el.type === 'html' && !created && embedKind(el) === 'latex') {
+      // A formula has nothing to click inside: it opens for typing instead.
+      selection.set([id])
+      if (!doc.readOnly && !el.locked) void editFormula(id)
+      return true
+    }
     if (el.type === 'html' && !created) {
       // An embed becomes interactive until it is deselected, locked or not.
       selection.set([id])

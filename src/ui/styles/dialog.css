@@ -530,6 +530,27 @@
   margin-right: auto;
 }
 
+/* A formula as it will be drawn, under the box it is typed in. */
+.ui-form[data-kind='latex'] .ui-field--code {
+  min-height: 0;
+  height: 104px;
+}
+
+.ui-form-preview {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 140px;
+  margin: 0 0 8px;
+  background: #fff;
+  border: 1px solid var(--ui-line);
+  border-radius: 8px;
+}
+
+.ui-form-preview[hidden] {
+  display: none;
+}
+
 /* End credits: a dark screen with the names rolling up the middle. */
 .ui-credits {
   width: 100vw;

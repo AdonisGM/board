@@ -1,4 +1,5 @@
 import type { Board, Element } from './types'
+import { embedKind, latexOf } from './embed-kinds'
 import { hrefKind } from './links'
 import { plainText } from './markdown'
 import { emptyBoard, hexColor, idMaker, num, parentsFirst, type RawBoard, type RawElement } from './import/shared'
@@ -153,7 +154,8 @@ export function exportCanvas(board: Board, pageId: string, only?: Set<string>): 
         node = { id, type: 'text', ...box(el), text: el.alt ? `🖼 ${el.alt}` : '🖼' }
         break
       case 'html':
-        node = { id, type: 'text', ...box(el), text: '‹HTML›' }
+        // A formula stays one where Markdown reads LaTeX between $$.
+        node = { id, type: 'text', ...box(el), text: embedKind(el) === 'latex' ? `$$\n${latexOf(el)}\n$$` : '‹HTML›' }
         break
       case 'sticker':
         node = { id, type: 'text', ...box(el), text: el.emoji }

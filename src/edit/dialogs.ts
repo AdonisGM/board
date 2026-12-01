@@ -1,10 +1,12 @@
 import { hrefKind } from '../format/links'
+import { previewFormula } from '../render/embed'
 import { readBpmn, type Bpmn } from './bpmn-embed'
+import { FORMULA_SCALE, readLatex, stripDelimiters, type Formula } from './latex-embed'
 import { createDialog } from '../ui/dialog'
 import { t } from '../ui/i18n'
 
 // Small forms for things that need typing before they exist: a link's address
-// and an embed's HTML or BPMN diagram.
+// and an embed's HTML, BPMN diagram or formula.
 
 function form(title: string, submitLabel: string, fields: HTMLElement[], note?: string) {
   const dialog = createDialog(title, { className: 'ui-confirm ui-form', footer: true })
@@ -94,17 +96,26 @@ const SAMPLE_HTML = `<button id="b">Clicked 0 times</button>
   function show() { document.getElementById('b').textContent = 'Clicked ' + n + ' times' }
 </script>`
 
-export type EmbedInput = { kind: 'html'; html: string } | { kind: 'bpmn'; diagram: Bpmn }
+export type EmbedType = 'html' | 'bpmn' | 'latex'
+export type EmbedInput = { kind: 'html'; html: string } | { kind: 'bpmn'; diagram: Bpmn } | { kind: 'latex'; formula: Formula }
 
-// An embed's content: a page of HTML, or a BPMN diagram's XML. Editing keeps the kind the embed has.
-export function askEmbed(initial?: { kind: 'html' | 'bpmn'; text: string }): Promise<EmbedInput | null> {
-  let kind = initial?.kind ?? 'html'
-  const texts = { html: SAMPLE_HTML, bpmn: '', [kind]: initial?.text ?? (kind === 'html' ? SAMPLE_HTML : '') }
+const KIND_NAMES: Record<EmbedType, string> = { html: 'HTML', bpmn: 'BPMN', latex: 'LaTeX' }
+
+// An embed's content: a page of HTML, a BPMN diagram's XML or a formula in LaTeX. Editing keeps the kind the embed has.
+export function askEmbed(initial?: { kind: EmbedType; text: string }): Promise<EmbedInput | null> {
+  let kind: EmbedType = initial?.kind ?? 'html'
+  const texts: Record<EmbedType, string> = { html: SAMPLE_HTML, bpmn: '', latex: '' }
+  if (initial) texts[initial.kind] = initial.text
   const area = document.createElement('textarea')
   area.className = 'ui-field ui-field--code'
   area.spellcheck = false
   area.rows = 12
-  const { dialog, submit, error } = form(t.insert.htmlTitle, initial ? t.insert.apply : t.insert.add, [area])
+  // A formula as it will be drawn, while it is typed.
+  const preview = document.createElement('iframe')
+  preview.className = 'ui-form-preview'
+  preview.title = t.insert.latexPreview
+  preview.tabIndex = -1
+  const { dialog, submit, error } = form(t.insert.htmlTitle, initial ? t.insert.apply : t.insert.add, [area, preview])
   dialog.element.classList.add('ui-form--wide')
   const heading = dialog.body.querySelector('.ui-dialog-title')!
   const note = document.createElement('p')
@@ -131,15 +142,52 @@ export function askEmbed(initial?: { kind: 'html' | 'bpmn'; text: string }): Pro
   })
   dialog.footer!.prepend(choose)
 
+  // The preview follows the typing; a formula KaTeX cannot read says why and keeps the last one drawn.
+  let typing = 0
+  const redraw = async () => {
+    if (kind !== 'latex') return
+    const turn = ++typing
+    const latex = stripDelimiters(area.value)
+    const { renderLatex, latexError } = await import('../render/latex')
+    if (turn !== typing || kind !== 'latex') return
+    let problem = ''
+    try {
+      if (latex) renderLatex(latex)
+    } catch (e) {
+      problem = `${t.insert.latexInvalid} ${latexError(e)}`
+    }
+    error.textContent = problem
+    error.hidden = !problem
+    if (!problem) previewFormula(preview, latex, FORMULA_SCALE)
+  }
+  let pending = 0
+  area.addEventListener('input', () => {
+    clearTimeout(pending)
+    pending = window.setTimeout(() => void redraw(), 150)
+  })
+
+  const titles: Record<EmbedType, string> = {
+    html: t.insert.htmlTitle,
+    bpmn: initial ? t.insert.bpmnEditTitle : t.insert.bpmnTitle,
+    latex: initial ? t.insert.latexEditTitle : t.insert.latexTitle,
+  }
+  const notes: Record<EmbedType, string> = { html: t.insert.htmlNote, bpmn: t.insert.bpmnNote, latex: t.insert.latexNote }
+  const placeholders: Record<EmbedType, string> = {
+    html: '',
+    bpmn: '<?xml version="1.0" encoding="UTF-8"?>\n<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" …>',
+    latex: '\\int_0^1 x^2\\,dx = \\frac{1}{3}',
+  }
   const show = () => {
-    const bpmn = kind === 'bpmn'
-    heading.textContent = bpmn ? (initial ? t.insert.bpmnEditTitle : t.insert.bpmnTitle) : t.insert.htmlTitle
+    heading.textContent = titles[kind]
     dialog.element.setAttribute('aria-label', heading.textContent)
-    note.textContent = bpmn ? t.insert.bpmnNote : t.insert.htmlNote
+    dialog.element.dataset.kind = kind
+    note.textContent = notes[kind]
     area.value = texts[kind]
-    area.placeholder = bpmn ? '<?xml version="1.0" encoding="UTF-8"?>\n<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" …>' : ''
-    choose.hidden = !bpmn
+    area.placeholder = placeholders[kind]
+    choose.hidden = kind !== 'bpmn'
+    preview.hidden = kind !== 'latex'
     error.hidden = true
+    void redraw()
   }
   // A new embed picks its kind; one being edited stays what it is.
   if (!initial) {
@@ -147,10 +195,10 @@ export function askEmbed(initial?: { kind: 'html' | 'bpmn'; text: string }): Pro
     kinds.className = 'ui-segmented ui-form-kinds'
     kinds.setAttribute('role', 'radiogroup')
     kinds.setAttribute('aria-label', t.insert.embedKind)
-    const buttons = (['html', 'bpmn'] as const).map((k) => {
+    const buttons = (['html', 'bpmn', 'latex'] as const).map((k) => {
       const b = document.createElement('button')
       b.type = 'button'
-      b.textContent = k.toUpperCase()
+      b.textContent = KIND_NAMES[k]
       b.dataset.kind = k
       b.setAttribute('role', 'radio')
       b.setAttribute('aria-checked', String(k === kind))
@@ -170,21 +218,26 @@ export function askEmbed(initial?: { kind: 'html' | 'bpmn'; text: string }): Pro
 
   return new Promise((resolve) => {
     let result: EmbedInput | null = null
+    const fail = (text: string) => {
+      error.textContent = text
+      error.hidden = false
+      area.focus()
+    }
     const done = async () => {
       if (kind === 'html') {
         result = { kind, html: area.value }
         dialog.close()
-        return
+      } else if (kind === 'bpmn') {
+        const diagram = await readBpmn(area.value)
+        if (!diagram || !diagram.drawn) return fail(diagram ? t.insert.bpmnNoDrawing : t.insert.bpmnInvalid)
+        result = { kind, diagram }
+        dialog.close()
+      } else {
+        const read = await readLatex(area.value)
+        if ('error' in read) return fail(read.error)
+        result = { kind, formula: read.formula }
+        dialog.close()
       }
-      const diagram = await readBpmn(area.value)
-      if (!diagram || !diagram.drawn) {
-        error.textContent = diagram ? t.insert.bpmnNoDrawing : t.insert.bpmnInvalid
-        error.hidden = false
-        area.focus()
-        return
-      }
-      result = { kind, diagram }
-      dialog.close()
     }
     submit.addEventListener('click', () => void done())
     area.addEventListener('keydown', (e) => {
@@ -196,6 +249,7 @@ export function askEmbed(initial?: { kind: 'html' | 'bpmn'; text: string }): Pro
     dialog.element.addEventListener(
       'close',
       () => {
+        clearTimeout(pending)
         dialog.element.remove()
         resolve(result)
       },

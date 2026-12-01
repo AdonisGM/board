@@ -1,4 +1,4 @@
-import { isBpmnEmbed } from '../format/embed-kinds'
+import { embedKind, latexOf } from '../format/embed-kinds'
 import type { HtmlElement } from '../format/types'
 import { t } from '../ui/i18n'
 import { boardInput } from './input'
@@ -24,9 +24,8 @@ parent.postMessage({type:'board:wheel',deltaX:e.deltaX,deltaY:e.deltaY,deltaMode
 for(const phase of['start','change','end'])addEventListener('gesture'+phase,(e)=>{e.preventDefault();parent.postMessage({type:'board:gesture',phase,scale:e.scale,clientX:e.clientX,clientY:e.clientY},'*')});
 })()</script>`
 
-// A BPMN diagram (format/embed-kinds.ts) gets the viewer and the script that
-// draws it added here, so the file keeps no code and every diagram is drawn by
-// the current viewer.
+// A BPMN diagram or a formula (format/embed-kinds.ts) gets its viewer added
+// here, so the file keeps no code and each is drawn by the current viewer.
 
 // Script text inside <script>: the sequences that would end or confuse the element are written another way.
 const inline = (code: string) => code.replace(/<\/script/gi, '\\x3C/script').replace(/<!--/g, '\\x3C!--')
@@ -66,6 +65,24 @@ for(const s of shapes){const el=s.bpmnElement;if(s.isExpanded===undefined&&el&&/
 await v.importXML(xml);shown=v;fit()}catch(e){const m=String(e&&e.message||e);say(/no diagram to display/i.test(m)?words.noDrawing:words.failed+' '+m)}});
 addEventListener('resize',fit);
 })()</script>`
+}
+
+// A formula, drawn by KaTeX in the app (render/latex.ts) and fitted to the frame.
+function formulaPage(latex: string, max?: number): Promise<string> {
+  const words = { empty: t.insert.latexEmpty, failed: t.insert.latexFailed }
+  return import('./latex').then(async ({ latexPage, fitScript }) => `${await latexPage(latex, words)}${fitScript(max)}`)
+}
+
+// The formula being typed in the Embed dialog, as its frame will show it, no larger than `max` times its size.
+const previews = new WeakMap<HTMLIFrameElement, number>()
+export function previewFormula(iframe: HTMLIFrameElement, latex: string, max: number): void {
+  iframe.setAttribute('sandbox', 'allow-scripts')
+  iframe.setAttribute('csp', CSP)
+  const turn = (previews.get(iframe) ?? 0) + 1
+  previews.set(iframe, turn)
+  void formulaPage(latex, max).then((page) => {
+    if (previews.get(iframe) === turn) iframe.srcdoc = `<meta http-equiv="Content-Security-Policy" content="${CSP}">${page}`
+  })
 }
 
 // What each frame was built from: moving or resizing it keeps the page inside running.
@@ -136,10 +153,17 @@ export function createEmbed(el: HtmlElement, onSave: (state: unknown) => void): 
   const from = { html: el.html, state: el.state }
   built.set(iframe, from)
   const head = `<meta http-equiv="Content-Security-Policy" content="${CSP}">${BRIDGE}`
-  if (isBpmnEmbed(el)) {
+  const kind = embedKind(el)
+  if (kind === 'bpmn') {
     iframe.title = 'BPMN diagram'
     void bpmnViewer().then(
       (lib) => (iframe.srcdoc = `${head}${lib}${el.html}${bpmnMount()}`),
+      () => (iframe.srcdoc = `${head}${el.html}`),
+    )
+  } else if (kind === 'latex') {
+    iframe.title = 'Formula'
+    void formulaPage(latexOf(el)).then(
+      (page) => (iframe.srcdoc = `${head}${el.html}${page}`),
       () => (iframe.srcdoc = `${head}${el.html}`),
     )
   } else {

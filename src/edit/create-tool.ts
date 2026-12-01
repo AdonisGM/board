@@ -8,6 +8,7 @@ import { touch } from '../render/touch'
 import { view } from '../ui/view-settings'
 import { bpmnElement } from './bpmn-embed'
 import { askEmbed, askLink } from './dialogs'
+import { latexElement } from './latex-embed'
 import { hitTest } from './hit'
 import { connectable } from './overlay'
 import { normalizeOrder, pageOrder, reparent, snap } from './ops'
@@ -312,6 +313,7 @@ export function installCreateTools(board: HTMLElement, hooks: CreateHooks): Crea
     const doc = documentStore.get().doc
     if (!input || !doc) return null
     if (input.kind === 'bpmn') return bpmnElement(newId(doc.board, 'h'), input.diagram, p, now())
+    if (input.kind === 'latex') return latexElement(newId(doc.board, 'h'), input.formula, p, now())
     const at = gridded({ x: p.x - 240, y: p.y - 160 }, false)
     return { id: newId(doc.board, 'h'), type: 'html', x: at.x, y: at.y, w: 480, h: 320, html: input.html, createdAt: now(), updatedAt: now() }
   }
