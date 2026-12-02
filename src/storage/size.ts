@@ -1,4 +1,5 @@
 import { estimateBoardFileSize } from '../format/codec'
+import { HEADER_SIZE, TAG_SIZE } from '../format/crypt'
 import { currentRevision, documentStore, setSize, type OpenDocument } from '../model/document'
 import { editor } from '../model/editor'
 
@@ -17,7 +18,7 @@ export function installSizeEstimate(): void {
     const at = currentRevision()
     if (!current || current !== doc || at === measured) return
     measured = at
-    setSize(current, estimateBoardFileSize(current.board, current.files))
+    setSize(current, estimateBoardFileSize(current.board, current.files) + (current.seal ? HEADER_SIZE + TAG_SIZE : 0))
   }
 
   const schedule = () => {

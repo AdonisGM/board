@@ -28,10 +28,25 @@ A board is saved with the extension `.board`, in one of two forms:
 | --- | --- | --- |
 | JSON | Default | The board document, UTF-8, no byte order mark. |
 | Zip | When embedded images exceed about 2 MB in total | `board.json` (the same document) and an `assets/` folder with one file per image. |
+| Encrypted | When the board is locked with a password | One of the two forms above, encrypted, behind a 42-byte header. |
 
-Both forms use the same extension. A reader tells them apart by the first bytes: `PK\x03\x04` is a zip, `{` (after optional whitespace) is JSON. This lets an application overwrite a file it opened even when the save switches between the two forms.
+All forms use the same extension. A reader tells them apart by the first bytes: `PK\x03\x04` is a zip, `BOARDENC` is an encrypted board, `{` (after optional whitespace) is JSON. This lets an application overwrite a file it opened even when the save switches between forms.
 
 In the zip form, assets reference their file with `path` (for example `assets/d4794b5b85e93ea2.svg`) instead of carrying `data`. Nothing else in the document changes.
+
+The encrypted form wraps the bytes of a JSON or zip file exactly as they would be saved, so the document inside is an ordinary board of this version, and nothing in it records that it was encrypted. It is a container, not a format version: it has its own version byte. All numbers are big-endian.
+
+| Offset | Bytes | Content |
+| --- | --- | --- |
+| 0 | 8 | `BOARDENC` in ASCII. |
+| 8 | 1 | Container version: `1`. |
+| 9 | 1 | Key derivation: `1` is PBKDF2-HMAC-SHA256. |
+| 10 | 4 | Iterations. Board writes 600 000. |
+| 14 | 16 | Salt. |
+| 30 | 12 | Initialisation vector. |
+| 42 | the rest | The inner file encrypted with AES-256-GCM, ending in the 16-byte tag. |
+
+The 256-bit key is PBKDF2-HMAC-SHA256 of the password (UTF-8, in Unicode NFC) with the salt and the iteration count. The whole 42-byte header is the cipher's additional authenticated data, so a change to any byte of the file makes decryption fail; a reader cannot tell a wrong password from a damaged file. Every save draws a new initialisation vector, and every new password a new salt. A reader that does not know the container version or the key derivation says the file needs a newer version of the application; one that finds more than 10 000 000 iterations treats the file as damaged rather than spend minutes on it. Writers must never reuse an initialisation vector with the same key.
 
 ## 2. Top level
 

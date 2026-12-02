@@ -1,6 +1,7 @@
 import { documentStore, renameBoard } from '../model/document'
 import { editor } from '../model/editor'
-import { registerCommand } from './commands'
+import { createElement, Lock } from 'lucide'
+import { registerCommand, runCommand } from './commands'
 import { t, DEFAULT_LOCALE } from './i18n'
 import { createDivider } from './widgets'
 import { own } from './scope'
@@ -17,7 +18,8 @@ export function formatBytes(bytes: number): string {
   return `${new Intl.NumberFormat(DEFAULT_LOCALE, { maximumFractionDigits: digits }).format(value)} ${units[unit]}`
 }
 
-// The open board's title, element count and file size. Click the title to rename it.
+// The open board's title, element count and file size, and a lock when it has a password.
+// Click the title to rename it, the lock to change the password.
 export function createBoardTitle(onVisibility: (visible: boolean) => void): HTMLElement {
   const bar = document.createElement('div')
   bar.className = 'ui-board-info'
@@ -45,8 +47,15 @@ export function createBoardTitle(onVisibility: (visible: boolean) => void): HTML
   size.className = 'ui-board-meta'
   const badge = document.createElement('span')
   badge.className = 'ui-board-badge'
+  const lock = document.createElement('button')
+  lock.type = 'button'
+  lock.className = 'ui-board-lock'
+  lock.dataset.tip = t.lock.protected
+  lock.setAttribute('aria-label', t.lock.protected)
+  lock.append(createElement(Lock, { 'aria-hidden': 'true' }))
+  lock.addEventListener('click', () => runCommand('password'))
 
-  bar.append(title, input, createDivider(), items, createDivider(), size, badge)
+  bar.append(title, input, createDivider(), items, createDivider(), size, lock, badge)
 
   let editing = false
   const startRename = () => {
@@ -91,6 +100,7 @@ export function createBoardTitle(onVisibility: (visible: boolean) => void): HTML
     title.disabled = doc.readOnly
     items.textContent = t.viewer.items(Object.keys(doc.board.elements).length)
     size.textContent = formatBytes(doc.size)
+    lock.hidden = !doc.seal
     badge.textContent = doc.readOnly ? t.viewer.readOnly : doc.saved ? '' : t.viewer.notSaved
     badge.hidden = !badge.textContent
   }

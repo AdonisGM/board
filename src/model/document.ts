@@ -1,3 +1,4 @@
+import type { Seal } from '../format/crypt'
 import type { Board, Element } from '../format/types'
 import { SECTION_TITLE_BAND, rotatedBounds, union, type Rect } from '../geometry/bounds'
 import { routeOnBoard } from './arrow-slots'
@@ -20,6 +21,8 @@ export type OpenDocument = {
   modified?: number
   // How many damaged entries were left out on load; the first save over the original asks first.
   dropped?: number
+  // The key of a board locked with a password: saves and drafts are encrypted with it.
+  seal?: Seal
 }
 
 type State = { doc: OpenDocument | null; pageId: string | null }
@@ -154,6 +157,15 @@ export function markSaved(doc: OpenDocument, patch: Partial<OpenDocument>, atRev
     savedState = atState
     outOfBand = false
   }
+  emit()
+}
+
+// Locks the board with a new password, or unlocks it. The file changes on the next save, so the board
+// is unsaved until then; undo does not take it back.
+export function setSeal(doc: OpenDocument, seal: Seal | undefined): void {
+  doc.seal = seal
+  if (doc !== state.doc) return
+  markDirty(true)
   emit()
 }
 

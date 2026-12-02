@@ -1,4 +1,5 @@
 import { encodeBoardFile } from '../format/codec'
+import { encrypt } from '../format/crypt'
 import { editor } from '../model/editor'
 import { currentRevision, documentStore, hasUnsavedWork, markSaved, type OpenDocument } from '../model/document'
 import { ask } from '../ui/confirm'
@@ -35,9 +36,12 @@ async function canWrite(handle: FileSystemFileHandle): Promise<boolean> {
   return (await h.requestPermission?.({ mode: 'readwrite' })) === 'granted'
 }
 
+// A board locked with a password is written encrypted, with a fresh IV each time.
 async function encode(doc: OpenDocument) {
   doc.board.meta.updated = new Date().toISOString()
-  return encodeBoardFile(doc.board, doc.files)
+  const seal = doc.seal
+  const file = await encodeBoardFile(doc.board, doc.files)
+  return seal ? { ...file, bytes: await encrypt(file.bytes, seal) } : file
 }
 
 // While a save is under way (its questions, the save picker, the writing), any

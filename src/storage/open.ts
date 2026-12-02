@@ -1,10 +1,12 @@
 import { decodeBoardFile, missingAssetFiles } from '../format/codec'
+import { isEncrypted, type Seal } from '../format/crypt'
 import type { Issue } from '../format/validate'
 import { camera } from '../model/camera'
 import { documentStore, openDocument, showPage } from '../model/document'
 import { showIssues, toast } from '../ui/notices'
 import { t } from '../ui/i18n'
 import { confirmDiscard } from './save'
+import { askToUnlock, lockProblem, unlockWithOpenKey } from './lock'
 import { insertBpmn, insertImages, isImage } from '../edit/insert'
 import { toWorld } from '../edit/select-tool'
 
@@ -21,11 +23,28 @@ type OpenOptions = {
   modified?: number
   // Said instead of "Opened …".
   notice?: (name: string) => string
+  // Gives up on a file locked with a password the open board does not hold, without asking for it.
+  quiet?: boolean
 }
 
 // A failed open leaves the current board untouched.
 export async function openBytes(bytes: Uint8Array, name: string, options: OpenOptions = {}): Promise<boolean> {
   let handle = options.handle ?? null
+  const size = bytes.length
+  // A board locked with a password is opened with its key, then read as any other.
+  let seal: Seal | undefined
+  if (isEncrypted(bytes)) {
+    const problem = lockProblem(bytes)
+    if (problem) {
+      if (!options.quiet) toast(`${t.notices.couldNotOpen(name)}: ${problem}`)
+      return false
+    }
+    const unlocked =
+      (await unlockWithOpenKey(bytes)) ?? (options.quiet ? null : await askToUnlock(bytes, { title: t.lock.unlockTitle(name), note: t.lock.unlockNote }))
+    if (!unlocked) return false
+    bytes = unlocked.plain
+    seal = unlocked.seal
+  }
   const decoded = await decodeBoardFile(bytes)
   if (!decoded.ok) {
     showIssues(t.notices.couldNotOpen(name), '', [{ level: 'error', code: 'not-board', path: '', detail: decoded.reason }])
@@ -60,11 +79,12 @@ export async function openBytes(bytes: Uint8Array, name: string, options: OpenOp
     name,
     files: decoded.files,
     readOnly: result.readOnly,
-    size: bytes.length,
+    size,
     saved: !foreign,
     handle,
     modified: handle ? options.modified : undefined,
     dropped: foreign ? 0 : result.dropped.length,
+    seal: foreign ? undefined : seal,
   })
 
   const problems = issues.filter((i) => i.code !== 'newer-version')
@@ -104,8 +124,9 @@ export async function openFile(file: File, handle: FileSystemFileHandle | null =
 }
 
 // Reads the open file again from disk, after something else changed it, keeping
-// the page and the view where they were.
-export async function reopenFile(handle: FileSystemFileHandle): Promise<boolean> {
+// the page and the view where they were. Quietly, a file locked with another
+// password is left for someone to choose to reload.
+export async function reopenFile(handle: FileSystemFileHandle, quiet = false): Promise<boolean> {
   const { pageId } = documentStore.get()
   const view = camera.get()
   let file: File
@@ -115,7 +136,7 @@ export async function reopenFile(handle: FileSystemFileHandle): Promise<boolean>
     toast(t.notices.couldNotOpen(handle.name))
     return false
   }
-  const ok = await openBytes(new Uint8Array(await file.arrayBuffer()), file.name, { handle, modified: file.lastModified, notice: t.notices.reloaded })
+  const ok = await openBytes(new Uint8Array(await file.arrayBuffer()), file.name, { handle, modified: file.lastModified, notice: t.notices.reloaded, quiet })
   if (ok && pageId && documentStore.get().doc?.board.pages.some((p) => p.id === pageId)) {
     showPage(pageId, true)
     camera.show(view)

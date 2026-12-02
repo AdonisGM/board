@@ -43,10 +43,8 @@ export function installDiskWatch(): void {
         waiting = true
         return
       }
-      if (doc.saved && !typing()) {
-        await reopenFile(handle)
-        return
-      }
+      // Read again at once, unless it is now locked with a password this board does not hold: then the notice.
+      if (doc.saved && !typing() && (await reopenFile(handle, true))) return
       if (told === modified) return
       told = modified
       toast(t.notices.changedOnDisk(doc.name), { label: t.notices.reload, run: () => void resolveConflict(doc, 'notice') })

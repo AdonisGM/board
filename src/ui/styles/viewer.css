@@ -644,6 +644,38 @@ body.is-dropping::after {
   font-variant-numeric: tabular-nums;
 }
 
+.ui-board-lock {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 3px;
+  color: var(--ui-ink-muted);
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.ui-board-lock:hover {
+  color: var(--ui-ink);
+  background: var(--ui-hover);
+}
+
+.ui-board-lock:focus-visible {
+  outline: 2px solid var(--ui-ink);
+  outline-offset: -2px;
+}
+
+.ui-board-lock[hidden] {
+  display: none;
+}
+
+.ui-board-lock svg {
+  width: 14px;
+  height: 14px;
+}
+
 .ui-board-badge {
   flex: none;
   margin-left: 10px;

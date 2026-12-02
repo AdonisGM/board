@@ -9,6 +9,8 @@ import { readText, root, showcase } from './format/helpers'
 import { BPMN_EMBED_HTML, LATEX_EMBED_HTML, embedKind, latexOf } from '../src/format/embed-kinds'
 import type { HtmlElement } from '../src/format/types'
 import { loadBoard } from '../src/format/validate'
+import { encodeBoardFile } from '../src/format/codec'
+import { encrypt, newSeal } from '../src/format/crypt'
 
 const python = (() => {
   try {
@@ -169,6 +171,33 @@ describe('Claude skill', () => {
       expect(warned(where), where).toContain(words)
     // A line of an aligned formula that starts with u is meant.
     expect(result.out).not.toContain('h-fine')
+  })
+
+  it.skipIf(!python)('a board locked with a password is reported as such, not as broken JSON', async () => {
+    const { bytes } = await encodeBoardFile(showcase(), {})
+    const dir = mkdtempSync(join(tmpdir(), 'board-'))
+    const file = join(dir, 'locked.board')
+    writeFileSync(file, await encrypt(bytes, await newSeal('secret password', 1000)))
+    const result = validate(file)
+    expect(result.code).toBe(1)
+    expect(result.out).toContain('error   /: this board is locked with a password')
+    expect(result.out).toContain('Remove password')
+    expect(result.out).not.toContain('JSON')
+    const script = join(dir, 'load.py')
+    writeFileSync(
+      script,
+      [
+        'import sys',
+        'sys.dont_write_bytecode = True',
+        `sys.path.insert(0, ${JSON.stringify(root(`${SKILL_DIR}/scripts`))})`,
+        'from boardkit import Board',
+        'try:',
+        `    Board.load(${JSON.stringify(file)})`,
+        'except ValueError as e:',
+        '    print("refused:", e)',
+      ].join('\n'),
+    )
+    expect(execFileSync('python3', [script], { encoding: 'utf8' })).toContain('refused: this board is locked with a password')
   })
 
   it('keeps the SKILL.md reference list in step with the bundled files', () => {

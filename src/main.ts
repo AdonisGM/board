@@ -45,6 +45,7 @@ import { registerViewCommands, view } from './ui/view-settings'
 import { installErrorNotice } from './ui/crash'
 import { installDiskWatch } from './storage/disk-watch'
 import { installOffline } from './storage/offline'
+import { registerPasswordCommand } from './storage/lock'
 
 registerViewCommands()
 registerCommand('zoomIn', () => camera.zoomStep(1))
@@ -59,6 +60,7 @@ registerExportCommands()
 registerCommand('openExample', () => void openExample())
 registerCommand('save', () => void save())
 registerCommand('saveAs', () => void saveAs())
+registerPasswordCommand()
 // A new board opens straight into renaming, so its first act is to get a name.
 registerCommand('newBoard', async () => {
   if (!(await confirmDiscard())) return

@@ -259,3 +259,92 @@ export function askEmbed(initial?: { kind: EmbedType; text: string }): Promise<E
     area.focus()
   })
 }
+
+export type PasswordOptions = {
+  title: string
+  note: string
+  submit: string
+  // A new password: typed twice, and at least this long.
+  repeat?: { minLength: number }
+  // Says what is wrong with the password, or null to take it. The dialog waits, busy, while it runs.
+  check: (password: string) => Promise<string | null>
+  // Another way out, at the start of the footer.
+  other?: { label: string; run: () => void }
+}
+
+function passwordField(label: string, autocomplete: string): HTMLInputElement {
+  const el = input(label)
+  el.type = 'password'
+  el.autocomplete = autocomplete as AutoFill
+  el.setAttribute('aria-label', label)
+  return el
+}
+
+// A password, to lock a board or to open one. Resolves to null when cancelled.
+export function askPassword(options: PasswordOptions): Promise<string | null> {
+  const fresh = !!options.repeat
+  const first = passwordField(fresh ? t.lock.newPassword : t.lock.password, fresh ? 'new-password' : 'current-password')
+  const second = fresh ? passwordField(t.lock.repeat, 'new-password') : null
+  const { dialog, submit, error } = form(options.title, options.submit, second ? [first, second] : [first], options.note)
+  dialog.element.classList.add('ui-form--password')
+  return new Promise((resolve) => {
+    let result: string | null = null
+    let busy = false
+    let closed = false
+    const fail = (text: string, field: HTMLInputElement) => {
+      error.textContent = text
+      error.hidden = false
+      field.focus()
+      field.select()
+    }
+    const done = async () => {
+      if (busy) return
+      const password = first.value
+      if (options.repeat && password.length < options.repeat.minLength) return fail(t.lock.tooShort, first)
+      if (second && second.value !== password) return fail(t.lock.mismatch, second)
+      if (!password) return first.focus()
+      busy = true
+      submit.disabled = true
+      dialog.element.setAttribute('aria-busy', 'true')
+      const problem = await options.check(password).catch(() => t.lock.damaged)
+      busy = false
+      submit.disabled = false
+      dialog.element.removeAttribute('aria-busy')
+      if (closed) return
+      if (problem) return fail(problem, first)
+      result = password
+      dialog.close()
+    }
+    if (options.other) {
+      const other = document.createElement('button')
+      other.type = 'button'
+      other.className = 'ui-button ui-form-file'
+      other.textContent = options.other.label
+      other.addEventListener('click', () => {
+        if (busy) return
+        dialog.close()
+        options.other!.run()
+      })
+      dialog.footer!.prepend(other)
+    }
+    submit.addEventListener('click', () => void done())
+    for (const field of second ? [first, second] : [first])
+      field.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.isComposing) {
+          e.preventDefault()
+          void done()
+        }
+      })
+    dialog.element.addEventListener(
+      'close',
+      () => {
+        closed = true
+        dialog.element.remove()
+        resolve(result)
+      },
+      { once: true },
+    )
+    dialog.open()
+    first.focus()
+  })
+}

@@ -243,7 +243,10 @@ class Board:
     @classmethod
     def load(cls, path):
         """Open an existing board for editing. Everything not touched is written back unchanged."""
-        doc = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+        raw = Path(path).read_bytes()
+        if raw[:8] == validate.ENCRYPTED_MAGIC:
+            raise ValueError(validate.LOCKED)
+        doc = json.loads(raw.decode("utf-8-sig"))
         board = cls.__new__(cls)
         board._source = doc
         board.meta = doc["meta"]

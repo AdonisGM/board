@@ -655,6 +655,14 @@ def lint(valid, page_of, warn):
             warn(path, "is off the 24-unit grid (x=%s, y=%s); snapping to multiples of 24 keeps layouts tidy" % (el["x"], el["y"]))
 
 
+# A board locked with a password in Board (FORMAT.md section 1): encrypted, so nothing here can read it.
+ENCRYPTED_MAGIC = b"BOARDENC"
+LOCKED = (
+    "this board is locked with a password, so its content is encrypted and cannot be read here; "
+    "ask the user to remove the password in Board (File > Password... > Remove password), save, and upload it again"
+)
+
+
 def main(argv):
     if len(argv) < 2 or argv[1] in ("-h", "--help"):
         print(__doc__.strip())
@@ -669,12 +677,15 @@ def main(argv):
 
         with zipfile.ZipFile(io.BytesIO(raw)) as z:
             raw = z.read("board.json")
-    try:
-        doc = json.loads(raw.decode("utf-8-sig"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as e:
-        doc, errors, warnings = {}, [("/", "not valid JSON: %s" % e)], []
+    if raw[:8] == ENCRYPTED_MAGIC:
+        doc, errors, warnings = {}, [("/", LOCKED)], []
     else:
-        errors, warnings = check_board(doc, schema)
+        try:
+            doc = json.loads(raw.decode("utf-8-sig"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as e:
+            doc, errors, warnings = {}, [("/", "not valid JSON: %s" % e)], []
+        else:
+            errors, warnings = check_board(doc, schema)
 
     if as_json:
         print(json.dumps({"ok": not errors, "errors": errors, "warnings": warnings}, indent=2))
