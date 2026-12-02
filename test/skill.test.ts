@@ -135,6 +135,55 @@ describe('Claude skill', () => {
     expect(el('h-order').w / el('h-order').h).toBeGreaterThan(1.5)
   })
 
+  it.skipIf(!python)('boardkit puts a formula inside a table cell, in a row tall enough for it', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'board-'))
+    const script = join(dir, 'make.py')
+    writeFileSync(
+      script,
+      [
+        'import sys',
+        'sys.dont_write_bytecode = True',
+        `sys.path.insert(0, ${JSON.stringify(root(`${SKILL_DIR}/scripts`))})`,
+        'from boardkit import Board',
+        'b = Board("Formulas")',
+        'p = b.pages[0]',
+        't = p.table([["Name", "Formula"], ["Sum", ""], ["Note", "text"]], 0, 0, col_widths=[144, 240], row_heights=[None, 72], id="tb")',
+        'p.formula_in_cell(r"S = \\sum_{k=1}^{n} k", t, 1, 1, id="h-sum")',
+        // A cell smaller than the formula shrinks it to fit.
+        't2 = p.table([["Name", "Formula"], ["Wide", ""]], 0, 240, col_widths=[144, 96], id="tb2")',
+        'p.formula_in_cell(r"\\frac{a}{b} + \\sqrt{x^2+1} = \\sum_{k=1}^{n} k", t2, 1, 1, id="h-wide")',
+        `b.save(${JSON.stringify(join(dir, 'cells.board'))})`,
+      ].join('\n'),
+    )
+    // Inside an empty cell, a formula is neither an overlap nor off the grid.
+    expect(execFileSync('python3', [script], { encoding: 'utf8' }).trim().split('\n').at(-1)).toBe('OK: 4 elements on 1 page')
+    const board = JSON.parse(readFileSync(join(dir, 'cells.board'), 'utf8'))
+    const table = board.elements.tb
+    expect(table.rows.r1.h).toBe(72)
+    expect(table.rows.r0.h).toBeUndefined()
+    expect(table.h).toBe(36 + 72 + 36)
+    const inside = (id: string, cell: { x: number; y: number; w: number; h: number }) => {
+      const f = board.elements[id]
+      expect(f.x).toBeGreaterThanOrEqual(cell.x)
+      expect(f.y).toBeGreaterThanOrEqual(cell.y)
+      expect(f.x + f.w).toBeLessThanOrEqual(cell.x + cell.w)
+      expect(f.y + f.h).toBeLessThanOrEqual(cell.y + cell.h)
+      // Centred in it.
+      expect(f.x + f.w / 2).toBeCloseTo(cell.x + cell.w / 2, 0)
+      expect(f.y + f.h / 2).toBeCloseTo(cell.y + cell.h / 2, 0)
+    }
+    inside('h-sum', { x: 144, y: 36, w: 240, h: 72 })
+    inside('h-wide', { x: 144, y: 276, w: 96, h: 36 })
+
+    // A formula over a cell that has text, or reaching past its cell, still overlaps the table.
+    board.elements['h-sum'].y = 108
+    board.elements['h-wide'].x = 100
+    writeFileSync(join(dir, 'cells.board'), JSON.stringify(board))
+    const result = validate(join(dir, 'cells.board'))
+    expect(result.out).toContain('/elements/tb: overlaps h-sum')
+    expect(result.out).toContain('/elements/tb2: overlaps h-wide')
+  })
+
   it.skipIf(!python)('validate.py warns about LaTeX broken by single backslashes and embeds that do not show their state', () => {
     const doc = showcase()
     const mark = LATEX_EMBED_HTML

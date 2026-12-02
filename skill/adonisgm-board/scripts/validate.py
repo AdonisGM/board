@@ -432,6 +432,27 @@ def overlap(a, b):
     return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
 
 
+TABLE_ROW = 36
+
+
+def in_empty_cell(el, table):
+    """Whether el lies inside one empty cell of table, as a formula or picture placed in it does. Rows without a
+    height are taken at one line of text."""
+    x, y, w, h = box(el)
+    cols = sorted(table["cols"].items(), key=lambda c: c[1]["at"])
+    rows = sorted(table["rows"].items(), key=lambda r: r[1]["at"])
+    top = table["y"]
+    for _, row in rows:
+        rh = max(TABLE_ROW, row.get("h") or TABLE_ROW)
+        left = table["x"]
+        for cid, col in cols:
+            if not row["cells"].get(cid) and left <= x and x + w <= left + col["w"] and top <= y and y + h <= top + rh:
+                return True
+            left += col["w"]
+        top += rh
+    return False
+
+
 def ancestors(el, valid):
     out = set()
     while el.get("parent") in valid and el["parent"] not in out:
@@ -593,11 +614,17 @@ def lint(valid, page_of, warn):
         if el["type"] in solid:
             by_page.setdefault(page_of.get(id_), []).append(id_)
 
+    in_cells = set()
     for ids in by_page.values():
         for i, a in enumerate(ids):
             for b in ids[i + 1 :]:
                 ea, eb = valid[a], valid[b]
                 if a in ancestors(eb, valid) or b in ancestors(ea, valid):
+                    continue
+                # A formula or picture in an empty cell sits in the table on purpose, centred in the cell rather than on the grid.
+                inside = (b if ea["type"] == "table" and in_empty_cell(eb, ea) else a if eb["type"] == "table" and in_empty_cell(ea, eb) else None)
+                if inside:
+                    in_cells.add(inside)
                     continue
                 if overlap(box(ea), box(eb)):
                     warn("/elements/" + a, "overlaps %s; leave at least 24 units between boxes" % b)
@@ -651,7 +678,7 @@ def lint(valid, page_of, warn):
                     if under:
                         warn(path, "label sits on top of %s; move the arrow, shorten the label or add a bend so the middle of the route is clear" % ", ".join(under))
 
-        if el["type"] in solid and (el["x"] % 12 or el["y"] % 12):
+        if el["type"] in solid and (el["x"] % 12 or el["y"] % 12) and id_ not in in_cells:
             warn(path, "is off the 24-unit grid (x=%s, y=%s); snapping to multiples of 24 keeps layouts tidy" % (el["x"], el["y"]))
 
 

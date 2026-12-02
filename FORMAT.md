@@ -259,7 +259,7 @@ SVG images are drawn as images, never inlined into the page, so scripts inside t
 | Field | Type | Notes |
 | --- | --- | --- |
 | `cols` | `{ id: { at, w } }` | `at` orders the columns, ascending. `w` is the column width. |
-| `rows` | `{ id: { at, h?, cells } }` | `at` orders the rows. `cells` maps a column id to the cell text. The first row is the header and is drawn bold. |
+| `rows` | `{ id: { at, h?, cells } }` | `at` orders the rows. `h` is the row's least height: a row is as tall as its tallest cell's text, and never shorter than `h`. `cells` maps a column id to the cell text. The first row is the header and is drawn bold. |
 | `fills` | `{ rowId: { colId: fill } }` | Background of single cells. |
 | `heat` | `{ axis, id, from?, to? }` | Colours the cells of one column (`axis: "col"`) or row (`axis: "row"`) by their numeric value, from the `from` fill (lowest) to the `to` fill (highest). |
 | `spans` | `{ row, col, rows, cols }[]` | Merges a block of cells, starting at the given row and column. |

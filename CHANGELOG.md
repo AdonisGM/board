@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.13.0
+
+- **Table rows keep their height.** A row's `h` in the file is now its least height on the board, as it already was in SVG, PNG and PDF exports: before, every row shrank to its text, so formulas or pictures placed in a tall row spilled out of the table. Longer text still makes a row taller. FORMAT.md §8.7 says what `h` means.
+- **The Claude skill puts formulas in table cells.** Its table helper takes `row_heights`, and `formula_in_cell()` centres a formula in an empty cell, shrinking it if the cell is smaller. The validator no longer warns about a formula or picture lying inside an empty cell (as an overlap or off the grid), and still does when it covers a cell with text or reaches past its cell.
+
 ## 1.12.0
 
 - **Auto-lock.** A board with a password locks itself after 30 minutes with nothing done in its tab: no click, key, scroll or mouse movement. Time spent away from the tab counts. File › Auto-Lock sets the wait to 5, 15 or 30 minutes or 1 hour, or turns it off; the choice is kept in the browser. Locking cancels any dialog left open, since what it shows may come from the board, and then works as Lock Board does. A board without a password is never locked by itself.

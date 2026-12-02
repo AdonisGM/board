@@ -226,6 +226,8 @@ function table(el: TableElement): HTMLElement {
   const rows = Object.entries(el.rows).sort((a, b) => a[1].at - b[1].at)
   node.style.width = `${cols.reduce((sum, [, c]) => sum + c.w, 0)}px`
   node.style.gridTemplateColumns = cols.map(([, c]) => `${c.w}px`).join(' ')
+  // A row's height is its least: longer text grows it, as in an export.
+  node.style.gridTemplateRows = rows.map(([, row]) => (row.h ? `minmax(${row.h}px, auto)` : 'auto')).join(' ')
   node.style.fontSize = `${fontSize(el.size)}px`
   node.style.textAlign = el.textAlign ?? 'left'
 

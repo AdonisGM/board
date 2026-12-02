@@ -30,6 +30,9 @@ from xml.etree import ElementTree
 import validate
 
 GRID = 24
+# A table row without a height, and the room kept around a formula in a cell.
+ROW = 36
+CELL_INSET = 8
 _SLUG = re.compile(r"[^a-z0-9]+")
 _ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _TOP = ("arrow", "sticker")
@@ -161,13 +164,35 @@ class Page:
         ends = {"from": list(frm) if isinstance(frm, tuple) else frm, "to": list(to) if isinstance(to, tuple) else to}
         return self._add("a", name, dict(type="arrow", **ends, label=label, fromSide=from_side, toSide=to_side, route=route, bends=[list(b) for b in bends] if bends else None, dash=dash, heads=list(heads) if heads else None, color=color, **extra))
 
-    def table(self, rows, x, y, col_widths=None, size=None, heat=None, fills=None, parent=None, **extra):
-        """rows: a list of lists of cell text; the first row is the header. Columns are c0, c1, ...; rows r0, r1, ..."""
+    def table(self, rows, x, y, col_widths=None, row_heights=None, size=None, heat=None, fills=None, parent=None, **extra):
+        """rows: a list of lists of cell text; the first row is the header. Columns are c0, c1, ...; rows r0, r1, ...
+        row_heights: one per row, None for a row that fits its text; a height is the row's least, and longer text
+        still grows it. Give a row room for a formula or picture placed over one of its cells."""
         ncols = max(len(r) for r in rows)
         widths = col_widths or [144] * ncols
+        heights = list(row_heights or []) + [None] * (len(rows) - len(row_heights or []))
         cols = {"c%d" % i: {"at": i, "w": widths[i]} for i in range(ncols)}
-        table_rows = {"r%d" % r: {"at": r, "cells": {"c%d" % c: str(v) for c, v in enumerate(row) if v not in (None, "")}} for r, row in enumerate(rows)}
-        return self._add("tbl", str(rows[0][0]), dict(type="table", x=x, y=y, w=sum(widths), h=36 * len(rows), cols=cols, rows=table_rows, size=size, heat=heat, fills=fills, parent=parent, **extra))
+        table_rows = {}
+        for r, row in enumerate(rows):
+            table_rows["r%d" % r] = {"at": r, "cells": {"c%d" % c: str(v) for c, v in enumerate(row) if v not in (None, "")}}
+            if heights[r]:
+                table_rows["r%d" % r]["h"] = heights[r]
+        h = sum(max(ROW, rh or ROW) for rh in heights[: len(rows)])
+        return self._add("tbl", str(rows[0][0]), dict(type="table", x=x, y=y, w=sum(widths), h=h, cols=cols, rows=table_rows, size=size, heat=heat, fills=fills, parent=parent, **extra))
+
+    def formula_in_cell(self, latex, table_id, row, col, **extra):
+        """A formula centred in an empty cell of a table, shrunk to fit if the cell is smaller than it. row and col
+        count from 0, the header being row 0. Give the row a height (table's row_heights) the formula fits in."""
+        t = self.board.elements[table_id]
+        cols = sorted(t["cols"].values(), key=lambda c: c["at"])
+        rows = sorted(t["rows"].values(), key=lambda r: r["at"])
+        height = lambda r: max(ROW, r.get("h") or ROW)
+        x, y = t["x"] + sum(c["w"] for c in cols[:col]), t["y"] + sum(height(r) for r in rows[:row])
+        cw, ch = cols[col]["w"], height(rows[row])
+        w, h = _formula_size(validate.strip_delimiters(latex))
+        k = min(1, (cw - 2 * CELL_INSET) / w, (ch - 2 * CELL_INSET) / h)
+        w, h = round(w * k), round(h * k)
+        return self.formula(latex, x + (cw - w) / 2, y + (ch - h) / 2, w, h, parent=t.get("parent"), **extra)
 
     def link(self, title, href, x, y, w=240, h=72, kind=None, parent=None, **extra):
         return self._add("l", title, dict(type="link", x=x, y=y, w=w, h=h, title=title, href=href, kind=kind, parent=parent, **extra))

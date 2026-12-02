@@ -66,3 +66,43 @@ test('draws a big board on one canvas when zoomed far out', async ({ app, page }
   await expect(far).toBeHidden()
   await expect(page.locator('.board-world')).toHaveCSS('visibility', 'visible')
 })
+
+test('gives a table row the height it asks for, and lets a longer text grow it', async ({ app, page }) => {
+  const long = 'A note long enough to wrap onto several lines in a narrow column, well past its row.'
+  await app.board([
+    {
+      id: 'tb',
+      type: 'table',
+      x: 100,
+      y: 100,
+      w: 240,
+      h: 300,
+      cols: { c1: { at: 0, w: 120 }, c2: { at: 1, w: 120 } },
+      rows: {
+        r0: { at: 0, cells: { c1: 'Name', c2: 'Formula' } },
+        r1: { at: 1, h: 96, cells: { c1: 'Tall' } },
+        r2: { at: 2, h: 48, cells: { c1: long } },
+        r3: { at: 3, h: 24, cells: { c1: 'Short' } },
+      },
+      spans: [{ row: 'r1', col: 'c2', rows: 2, cols: 1 }],
+    },
+  ])
+  const height = async (row: string, col = 'c1') => (await page.locator(`.board-world [data-id="tb"] [data-row="${row}"][data-col="${col}"]`).boundingBox())!.height
+  // A row without a height fits its line of text; one with a height is at least that tall.
+  const line = await height('r0')
+  expect(line).toBeLessThan(48)
+  expect(await height('r1')).toBeCloseTo(96, 0)
+  // Text longer than the row grows it, as in an export.
+  expect(await height('r2')).toBeGreaterThan(48)
+  // A height below a line of text still leaves room for the line.
+  expect(await height('r3')).toBeCloseTo(line, 0)
+  // A cell spanning rows covers them all.
+  expect(await height('r1', 'c2')).toBeCloseTo(96 + (await height('r2')), 0)
+  // The selection frame follows the table as drawn.
+  await app.select('tb')
+  const table = (await page.locator('.board-world [data-id="tb"]').boundingBox())!
+  // Rows, and the table's border above and below.
+  expect(table.height).toBeCloseTo(line + 96 + (await height('r2')) + line + 2, 0)
+  const corner = (await page.locator('.board-overlay .ov-handle[data-handle="se"]').boundingBox())!
+  expect(corner.y + corner.height / 2).toBeCloseTo(table.y + table.height, -1)
+})
