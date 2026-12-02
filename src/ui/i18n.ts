@@ -109,6 +109,8 @@ const en = {
     lockedNote: 'Enter its password to go back to it. Unsaved changes are kept, encrypted.',
     unlockBoard: 'Unlock',
     closeLocked: 'Close board',
+    // File › Auto-Lock, for boards with a password.
+    after: { off: 'Off', 5: 'After 5 minutes', 15: 'After 15 minutes', 30: 'After 30 minutes', 60: 'After 1 hour' } as Record<string, string>,
   },
   surprise: {
     party: 'You found the party. 🎉',
@@ -520,6 +522,7 @@ const en = {
   },
   submenu: {
     export: 'Export',
+    autoLock: 'Auto-Lock',
   },
   menu: {
     file: 'File',
@@ -537,6 +540,11 @@ const en = {
     rename: 'Rename…',
     password: 'Password…',
     lockBoard: 'Lock Board',
+    autoLockOff: 'Auto-Lock Off',
+    autoLock5: 'Auto-Lock After 5 Minutes',
+    autoLock15: 'Auto-Lock After 15 Minutes',
+    autoLock30: 'Auto-Lock After 30 Minutes',
+    autoLock60: 'Auto-Lock After 1 Hour',
     import: 'Import…',
     exportPng: 'Export as PNG…',
     exportSvg: 'Export as SVG…',
@@ -710,6 +718,7 @@ const vi: Strings = {
     lockedNote: 'Nhập mật khẩu để quay lại. Thay đổi chưa lưu vẫn được giữ, đã mã hoá.',
     unlockBoard: 'Mở khoá',
     closeLocked: 'Đóng board',
+    after: { off: 'Tắt', 5: 'Sau 5 phút', 15: 'Sau 15 phút', 30: 'Sau 30 phút', 60: 'Sau 1 giờ' } as Record<string, string>,
   },
   surprise: {
     party: 'Bạn đã tìm ra bữa tiệc. 🎉',
@@ -1116,6 +1125,7 @@ const vi: Strings = {
   },
   submenu: {
     export: 'Xuất',
+    autoLock: 'Tự khoá',
   },
   menu: {
     file: 'Tệp',
@@ -1133,6 +1143,11 @@ const vi: Strings = {
     rename: 'Đổi tên…',
     password: 'Mật khẩu…',
     lockBoard: 'Khoá board',
+    autoLockOff: 'Tắt tự khoá',
+    autoLock5: 'Tự khoá sau 5 phút',
+    autoLock15: 'Tự khoá sau 15 phút',
+    autoLock30: 'Tự khoá sau 30 phút',
+    autoLock60: 'Tự khoá sau 1 giờ',
     import: 'Nhập…',
     exportPng: 'Xuất PNG…',
     exportSvg: 'Xuất SVG…',

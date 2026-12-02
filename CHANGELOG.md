@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.0
+
+- **Auto-lock.** A board with a password locks itself after 30 minutes with nothing done in its tab: no click, key, scroll or mouse movement. Time spent away from the tab counts. File › Auto-Lock sets the wait to 5, 15 or 30 minutes or 1 hour, or turns it off; the choice is kept in the browser. Locking cancels any dialog left open, since what it shows may come from the board, and then works as Lock Board does. A board without a password is never locked by itself.
+
 ## 1.11.0
 
 - **Lock a board for a while.** File › Lock Board, or the lock beside the title of a board with a password, locks it: the board is written to the tab's draft, encrypted, and taken off the page, and a screen covering the app asks for its password. The password brings the board back as it was, with its unsaved changes, page and view; undo starts afresh. Nothing gets past the lock screen except the password or Close board. Close board drops the draft of a saved board, whose file is on disk, and keeps unsaved changes, encrypted, for the next time Board starts. A reload while locked asks for the password as well. A board without a password gets one first. Since the lock beside the title now locks the board, the password is changed from File › Password….

@@ -1,5 +1,5 @@
 import { getLocale, t, type CommandId, type MenuId, type SubmenuId } from './i18n'
-import { isFullScreen, view } from './view-settings'
+import { AUTO_LOCK_MINUTES, autoLockCommand, isFullScreen, view } from './view-settings'
 
 // `checked` and `label` may be functions, read each time the menu opens; `label`
 // replaces the command's own name where the menu around it already says it.
@@ -21,6 +21,14 @@ export const MENUS: MenuDef[] = [
       { command: 'rename' },
       { command: 'password' },
       { command: 'lockBoard' },
+      {
+        submenu: 'autoLock',
+        items: AUTO_LOCK_MINUTES.map((minutes) => ({
+          command: autoLockCommand(minutes),
+          checked: () => view.get().autoLock === minutes,
+          label: () => t.lock.after[minutes || 'off'],
+        })),
+      },
       'separator',
       { command: 'import' },
       {

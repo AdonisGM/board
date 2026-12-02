@@ -1,7 +1,7 @@
 import { registerCommand } from './commands'
-import { setLocale } from './i18n'
+import { setLocale, type CommandId } from './i18n'
 
-// View preferences that live in the browser, not in the board file.
+// Preferences that live in the browser, not in the board file: mostly how boards are shown.
 export type ViewSettings = {
   theme: 'dark' | 'light'
   grid: boolean
@@ -11,11 +11,13 @@ export type ViewSettings = {
   snapObjects: boolean
   // The logo plays on its own now and then (brand/buddy.ts).
   playful: boolean
+  // Minutes with nothing done in the tab before a board with a password locks itself; 0 is never (storage/auto-lock.ts).
+  autoLock: number
 }
 
 const KEY = 'board.view'
 // Moving is free by default; elements still snap to each other. Grid snapping is opt-in.
-const DEFAULTS: ViewSettings = { theme: 'dark', grid: true, toolbar: true, pages: true, snapGrid: false, snapObjects: true, playful: true }
+const DEFAULTS: ViewSettings = { theme: 'dark', grid: true, toolbar: true, pages: true, snapGrid: false, snapObjects: true, playful: true, autoLock: 30 }
 // Bumped when a default changes in a way stored settings should not keep.
 const VERSION = 2
 
@@ -54,6 +56,9 @@ export const view = {
   },
 }
 
+export const AUTO_LOCK_MINUTES = [0, 5, 15, 30, 60] as const
+export const autoLockCommand = (minutes: number) => (minutes ? `autoLock${minutes}` : 'autoLockOff') as CommandId
+
 type FullScreenDocument = Document & { webkitFullscreenElement?: Element | null; webkitExitFullscreen?: () => void }
 type FullScreenElement = HTMLElement & { webkitRequestFullscreen?: () => void }
 
@@ -81,6 +86,7 @@ export function registerViewCommands(): void {
   registerCommand('snapObjects', () => view.set({ snapObjects: !settings.snapObjects }))
   registerCommand('playfulLogo', () => view.set({ playful: !settings.playful }))
   registerCommand('fullScreen', toggleFullScreen)
+  for (const minutes of AUTO_LOCK_MINUTES) registerCommand(autoLockCommand(minutes), () => view.set({ autoLock: minutes }))
   registerCommand('languageEnglish', () => setLocale('en'))
   registerCommand('languageVietnamese', () => setLocale('vi'))
 }

@@ -47,6 +47,7 @@ import { installDiskWatch } from './storage/disk-watch'
 import { installOffline } from './storage/offline'
 import { registerPasswordCommand } from './storage/lock'
 import { lockBoard } from './storage/lock-board'
+import { installAutoLock } from './storage/auto-lock'
 
 registerViewCommands()
 registerCommand('zoomIn', () => camera.zoomStep(1))
@@ -160,6 +161,7 @@ installErrorNotice()
 installOffline()
 installDiskWatch()
 installSizeEstimate()
+installAutoLock(() => runCommand('lockBoard'))
 void restoreDraft()
 
 if (import.meta.env.DEV) {

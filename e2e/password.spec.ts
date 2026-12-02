@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
-import { expect, shape, test, type App } from './app'
+import { App, expect, shape, test } from './app'
 
 // A board locked with a password: its file and its draft are encrypted, and
 // opening either asks for the password.
@@ -355,4 +355,77 @@ test('a locked board survives a reload, and closing it keeps unsaved changes for
   await expect(dialog(page).locator('.ui-dialog-title')).toHaveText('Unlock test.board')
   await unlocked(page)
   expect((await app.el('a')).text).toBe(SECRET)
+})
+
+// A fresh app on a clock the test moves on.
+async function onClock(page: Page): Promise<App> {
+  await page.clock.install()
+  const app = new App(page)
+  await app.start()
+  return app
+}
+
+test('a board with a password locks itself after 30 minutes with nothing done', async ({ page }) => {
+  const app = await onClock(page)
+  await app.board([shape('a', 100, 100, { text: SECRET })], 'Secret plan')
+  await setPassword(app)
+  await page.clock.fastForward('29:00')
+  await expect(screen(page)).toHaveCount(0)
+  // Anything done in the tab starts the wait again.
+  await page.mouse.move(300, 300)
+  await page.mouse.move(320, 310)
+  await page.clock.fastForward('29:00')
+  await expect(screen(page)).toHaveCount(0)
+  // A dialog left open goes too. Opening it counts as something done.
+  await app.menu('file', 'password')
+  await page.clock.fastForward('29:00')
+  await expect(screen(page)).toHaveCount(0)
+  await page.clock.fastForward('02:00')
+  await expect(screen(page)).toBeVisible()
+  await expect(page.locator('dialog[open]')).toHaveCount(1)
+  await expect(page.locator('.board-world [data-id]')).toHaveCount(0)
+  // The closed dialog leaves the page once its closing animation has run, on the test's clock.
+  await page.clock.runFor(1000)
+  await unlocked(page)
+  expect((await app.el('a')).text).toBe(SECRET)
+})
+
+test('a board without a password is never locked by itself', async ({ page }) => {
+  const app = await onClock(page)
+  await app.board([shape('a', 100, 100)], 'Open plan')
+  await page.clock.fastForward('02:00:00')
+  await expect(page.locator('dialog[open]')).toHaveCount(0)
+  expect(await app.el('a')).toBeDefined()
+})
+
+test('File › Auto-Lock sets how long to wait, or turns it off, and is remembered', async ({ page }) => {
+  const app = await onClock(page)
+  const choose = async (command: string) => {
+    await app.menu('file', command, 'autoLock')
+  }
+  const checked = async () => {
+    await page.click('#ui-menu-trigger-file')
+    await page.hover('[data-submenu=autoLock]')
+    const label = await page.locator('.ui-submenu [aria-checked=true] .ui-menu-label').textContent()
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    return label
+  }
+  await app.board([shape('a', 100, 100)], 'Secret plan')
+  await setPassword(app)
+  expect(await checked()).toBe('After 30 minutes')
+
+  await choose('autoLockOff')
+  await page.clock.fastForward('02:00:00')
+  await expect(screen(page)).toHaveCount(0)
+
+  await choose('autoLock5')
+  await page.clock.fastForward('06:00')
+  await expect(screen(page)).toBeVisible()
+  await unlocked(page)
+
+  await page.reload()
+  await page.waitForFunction(() => 'boardDev' in window)
+  await unlocked(page)
+  expect(await checked()).toBe('After 5 minutes')
 })
