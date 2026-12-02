@@ -746,3 +746,8 @@
   outline: 2px solid var(--ui-ink-muted);
   outline-offset: 1px;
 }
+
+/* A board locked until its password is given: the app behind is covered, not dimmed. */
+.ui-form--locked::backdrop {
+  background: var(--bg);
+}

@@ -6,7 +6,7 @@ import { documentStore, hasUnsavedWork, openDocument, showPage, type OpenDocumen
 import { editor } from '../model/editor'
 import { t } from '../ui/i18n'
 import { toast } from '../ui/notices'
-import { askToUnlock } from './lock'
+import { askToUnlock, type Unlocked } from './lock'
 
 // The open board is kept in IndexedDB as it changes, so a closed or crashed tab
 // comes back where it was, unsaved changes included.
@@ -19,7 +19,7 @@ import { askToUnlock } from './lock'
 // board itself, and its key is not kept at all: coming back to it asks for the
 // password again.
 
-type Draft = {
+export type Draft = {
   board?: Board
   files?: Record<string, Uint8Array>
   // The board's file encrypted with its password, in place of board and files.
@@ -90,17 +90,13 @@ async function run<T>(mode: IDBTransactionMode, fn: (store: IDBObjectStore) => I
 // Encrypting takes a moment, so a write may finish after a later one has started; only the latest is kept.
 let writes = 0
 // While a locked draft waits for its password, nothing is open, and that must not count as closing it.
-let unlocking = false
+let keep = false
+export const keepDraft = (on: boolean) => void (keep = on)
+const put = (value: Draft, key = keyOf(tabId)) => run('readwrite', (s) => s.put(value, key))
 
-function write(): void {
-  const { doc, pageId } = documentStore.get()
-  const turn = ++writes
-  if (!doc) {
-    if (unlocking) return
-    void run('readwrite', (s) => s.delete(keyOf(tabId))).catch(() => {})
-    return
-  }
-  const draft: Draft = {
+// Everything a draft keeps besides the board itself.
+function draftOf(doc: OpenDocument, pageId: string | null): Draft {
+  return {
     name: doc.name,
     readOnly: doc.readOnly,
     size: doc.size,
@@ -112,8 +108,17 @@ function write(): void {
     camera: camera.get(),
     at: Date.now(),
   }
-  const key = keyOf(tabId)
-  const put = (value: Draft) => run('readwrite', (s) => s.put(value, key))
+}
+
+function write(): void {
+  const { doc, pageId } = documentStore.get()
+  const turn = ++writes
+  if (!doc) {
+    if (keep) return
+    void run('readwrite', (s) => s.delete(keyOf(tabId))).catch(() => {})
+    return
+  }
+  const draft = draftOf(doc, pageId)
   if (!doc.seal) {
     // put() copies the board when it runs. Edits apply in whole synchronous steps, so the copy is never half-changed.
     void put({ ...draft, board: doc.board, files: doc.files }).catch((e) => console.warn('Draft not saved', e))
@@ -127,17 +132,68 @@ function write(): void {
     .catch((e) => console.warn('Draft not saved', e))
 }
 
-// A locked draft opened with its password, or null if the dialog was closed.
-async function unlockDraft(draft: Draft, discard: () => void): Promise<Pick<Draft, 'board' | 'files'> & { seal: NonNullable<OpenDocument['seal']> } | null> {
-  const unlocked = await askToUnlock(
-    draft.locked!,
-    { title: t.lock.draftTitle(draft.name), note: t.lock.draftNote },
-    { label: t.lock.discardDraft, run: discard },
-  )
-  if (!unlocked) return null
+// The open board, locked with its password, written as this tab's draft now; resolves once it is stored.
+export async function writeLockedDraft(): Promise<Draft | null> {
+  const { doc, pageId } = documentStore.get()
+  if (!doc?.seal) return null
+  clearTimeout(timer)
+  timer = 0
+  // Any write still encrypting is older than this one, and gives way to it.
+  ++writes
+  const draft = draftOf(doc, pageId)
+  const { bytes } = await encodeBoardFile(doc.board, doc.files)
+  const locked: Draft = { ...draft, locked: await encrypt(bytes, doc.seal) }
+  await put(locked)
+  return locked
+}
+
+// Leaves this tab's locked draft for later, as the draft of a closed tab, offered again the next time Board starts.
+export async function shelveDraft(draft: Draft): Promise<void> {
+  await put(draft, keyOf(randomId())).catch(() => {})
+  await run('readwrite', (s) => s.delete(keyOf(tabId))).catch(() => {})
+}
+
+export async function dropDraft(): Promise<void> {
+  await run('readwrite', (s) => s.delete(keyOf(tabId))).catch(() => {})
+}
+
+type Contents = { board: Board; files: Record<string, Uint8Array>; seal?: OpenDocument['seal'] }
+
+// A locked draft's board, once its password has opened it.
+export async function contentsOf(unlocked: Unlocked): Promise<Contents | null> {
   const decoded = await decodeBoardFile(unlocked.plain)
   if (!decoded.ok) return null
   return { board: JSON.parse(decoded.text) as Board, files: decoded.files, seal: unlocked.seal }
+}
+
+// Opens a draft's board on the page and in the view it was left at.
+export function openDraft(draft: Draft, { board, files, seal }: Contents, announce: boolean): void {
+  openDocument({
+    board,
+    name: draft.name,
+    files,
+    readOnly: draft.readOnly,
+    size: draft.size,
+    saved: draft.saved,
+    handle: draft.handle,
+    modified: draft.modified,
+    dropped: draft.dropped,
+    seal,
+  })
+  if (draft.pageId && board.pages.some((p) => p.id === draft.pageId)) showPage(draft.pageId)
+  if (draft.camera) camera.show(draft.camera)
+  if (announce && !draft.saved) toast(t.save.restored(draft.handle ? draft.name : board.meta.title))
+}
+
+// A locked draft opened with its password, or null if the dialog was closed.
+async function unlockDraft(draft: Draft, discard: () => void): Promise<Contents | null> {
+  const unlocked = await askToUnlock(
+    draft.locked!,
+    { title: t.lock.draftTitle(draft.name), note: t.lock.draftNote },
+    // A saved board loses nothing by closing; its file is on disk.
+    { label: draft.saved ? t.lock.closeLocked : t.lock.discardDraft, run: discard },
+  )
+  return unlocked && contentsOf(unlocked)
 }
 
 let timer = 0
@@ -200,46 +256,29 @@ export async function restoreDraft(): Promise<boolean> {
   const chosen = own ?? orphan
   const draft = chosen?.draft
   if (!(draft?.board || draft?.locked) || documentStore.get().doc) return false
-  let opened: Pick<Draft, 'board' | 'files'> & { seal?: OpenDocument['seal'] } = draft
+  let opened: Contents | null = draft.board ? { board: draft.board, files: draft.files ?? {} } : null
   if (draft.locked) {
     let discarded = false
-    unlocking = true
-    const unlocked = await unlockDraft(draft, () => (discarded = true)).finally(() => (unlocking = false))
+    keep = true
+    const unlocked = await unlockDraft(draft, () => (discarded = true)).finally(() => (keep = false))
     if (discarded) {
       await run('readwrite', (s) => s.delete(chosen.key)).catch(() => {})
       return false
     }
     if (!unlocked) {
       // Left for later: as the draft of a closed tab, offered again the next time Board starts.
-      if (chosen === own) {
-        await run('readwrite', (s) => s.put(draft, keyOf(randomId()))).catch(() => {})
-        await run('readwrite', (s) => s.delete(chosen.key)).catch(() => {})
-      }
+      if (chosen === own) await shelveDraft(draft)
       return false
     }
     if (documentStore.get().doc) return false
     opened = unlocked
   }
-  const board = opened.board!
+  if (!opened) return false
   // A closed tab's draft now belongs to this tab.
   if (chosen !== own) {
-    await run('readwrite', (s) => s.put(draft, keyOf(tabId))).catch(() => {})
+    await put(draft).catch(() => {})
     await run('readwrite', (s) => s.delete(chosen.key)).catch(() => {})
   }
-  openDocument({
-    board,
-    name: draft.name,
-    files: opened.files ?? {},
-    readOnly: draft.readOnly,
-    size: draft.size,
-    saved: draft.saved,
-    handle: draft.handle,
-    modified: draft.modified,
-    dropped: draft.dropped,
-    seal: opened.seal,
-  })
-  if (draft.pageId && board.pages.some((p) => p.id === draft.pageId)) showPage(draft.pageId)
-  if (draft.camera) camera.show(draft.camera)
-  if (!draft.saved) toast(t.save.restored(draft.handle ? draft.name : board.meta.title))
+  openDraft(draft, opened, true)
   return true
 }

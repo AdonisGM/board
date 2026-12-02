@@ -110,8 +110,7 @@ test('the password can be changed or removed; removing it saves the file readabl
   await setPassword(app)
   await saved(page)
 
-  // The lock beside the title opens the same dialog.
-  await lock(page).click()
+  await app.menu('file', 'password')
   await expect(dialog(page).locator('.ui-dialog-title')).toHaveText('Change password')
   await dialog(page).locator('input >> nth=0').fill('another password')
   await dialog(page).locator('input >> nth=1').fill('another password')
@@ -284,4 +283,76 @@ test('a locked file saved elsewhere with the same password is read again without
   await expect(dialog(page).locator('.ui-dialog-title')).toHaveText('plan.board is protected')
   await unlocked(page, 'a new password')
   await expect(page.locator('.ui-board-title-text')).toHaveText('Plan, edited elsewhere')
+})
+
+const screen = (page: Page) => page.locator('.ui-form--locked')
+
+test('locking a board takes it off the page until its password is given, unsaved changes and all', async ({ app, page }) => {
+  await app.board([shape('a', 100, 100, { text: SECRET })], 'Secret plan')
+  await setPassword(app)
+  await app.drag(await app.centre('a'), { x: 80, y: 0 })
+  await app.camera(-40, -30, 1.25)
+
+  // The lock beside the title.
+  await expect(lock(page)).toHaveAttribute('data-tip', 'Lock now')
+  await lock(page).click()
+  await expect(screen(page).locator('.ui-dialog-title')).toHaveText('test.board is locked')
+  // Nothing of the board is left on the page, nor in the tab's title.
+  await expect(page.locator('.board-world [data-id]')).toHaveCount(0)
+  expect(await page.evaluate(() => document.body.innerText)).not.toContain(SECRET)
+  expect(await page.title()).not.toContain('Secret plan')
+  expect(await page.evaluate(() => (window as never as { boardDev: { document: { get(): { doc: unknown } } } }).boardDev.document.get().doc)).toBeNull()
+  // There is no getting past it: no cancel, Escape and the backdrop do nothing, and shortcuts are off.
+  await expect(screen(page).locator('.ui-button:has-text("Cancel")')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await page.mouse.click(10, 400)
+  await expect(screen(page)).toBeVisible()
+  // The draft is kept, encrypted, while it is locked.
+  await page.waitForTimeout(1000)
+  const [draft] = await drafts(page)
+  expect(draft.keys).toContain('locked')
+  expect(draft.text).not.toContain(SECRET)
+
+  await unlock(page, 'wrong password')
+  await expect(screen(page).locator('.ui-form-error')).toHaveText('Wrong password, or the file is damaged.')
+  await unlocked(page)
+  await expect(page.locator('.ui-board-title-text')).toHaveText('Secret plan')
+  expect((await app.el('a')).x).toBe(180)
+  expect(await page.evaluate(() => (window as never as { boardDev: { camera: { get(): unknown } } }).boardDev.camera.get())).toEqual({ x: -40, y: -30, z: 1.25 })
+  await expect(page.locator('.ui-board-badge')).toHaveText('Not saved')
+  await expect(lock(page)).toBeVisible()
+  // Saving still uses the password.
+  expect((await saved(page)).subarray(0, 8).toString()).toBe('BOARDENC')
+})
+
+test('Lock Board on a board without a password sets one first', async ({ app, page }) => {
+  await app.board([shape('a', 100, 100, { text: SECRET })], 'Secret plan')
+  await app.menu('file', 'lockBoard')
+  await expect(dialog(page).locator('.ui-dialog-title')).toHaveText('Protect with a password')
+  await dialog(page).locator('input >> nth=0').fill(PASSWORD)
+  await dialog(page).locator('input >> nth=1').fill(PASSWORD)
+  await dialog(page).locator('.ui-button--primary').click()
+  await expect(screen(page)).toBeVisible()
+  await expect(page.locator('.board-world [data-id]')).toHaveCount(0)
+  await unlocked(page)
+  expect((await app.el('a')).text).toBe(SECRET)
+})
+
+test('a locked board survives a reload, and closing it keeps unsaved changes for next time', async ({ app, page }) => {
+  await app.board([shape('a', 100, 100, { text: SECRET })], 'Secret plan')
+  await setPassword(app)
+  await app.menu('file', 'lockBoard')
+  await expect(screen(page)).toBeVisible()
+  await page.reload()
+  await expect(dialog(page).locator('.ui-dialog-title')).toHaveText('Unlock test.board')
+  await unlocked(page)
+  expect((await app.el('a')).text).toBe(SECRET)
+
+  await app.menu('file', 'lockBoard')
+  await screen(page).locator('.ui-button:has-text("Close board")').click()
+  await expect(page.locator('.ui-empty')).toBeVisible()
+  await page.reload()
+  await expect(dialog(page).locator('.ui-dialog-title')).toHaveText('Unlock test.board')
+  await unlocked(page)
+  expect((await app.el('a')).text).toBe(SECRET)
 })

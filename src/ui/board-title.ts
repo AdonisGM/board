@@ -19,7 +19,7 @@ export function formatBytes(bytes: number): string {
 }
 
 // The open board's title, element count and file size, and a lock when it has a password.
-// Click the title to rename it, the lock to change the password.
+// Click the title to rename it, the lock to lock the board until its password is given.
 export function createBoardTitle(onVisibility: (visible: boolean) => void): HTMLElement {
   const bar = document.createElement('div')
   bar.className = 'ui-board-info'
@@ -50,10 +50,10 @@ export function createBoardTitle(onVisibility: (visible: boolean) => void): HTML
   const lock = document.createElement('button')
   lock.type = 'button'
   lock.className = 'ui-board-lock'
-  lock.dataset.tip = t.lock.protected
-  lock.setAttribute('aria-label', t.lock.protected)
+  lock.dataset.tip = t.lock.lockNow
+  lock.setAttribute('aria-label', `${t.lock.lockNow} · ${t.lock.protected}`)
   lock.append(createElement(Lock, { 'aria-hidden': 'true' }))
-  lock.addEventListener('click', () => runCommand('password'))
+  lock.addEventListener('click', () => runCommand('lockBoard'))
 
   bar.append(title, input, createDivider(), items, createDivider(), size, lock, badge)
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.11.0
+
+- **Lock a board for a while.** File › Lock Board, or the lock beside the title of a board with a password, locks it: the board is written to the tab's draft, encrypted, and taken off the page, and a screen covering the app asks for its password. The password brings the board back as it was, with its unsaved changes, page and view; undo starts afresh. Nothing gets past the lock screen except the password or Close board. Close board drops the draft of a saved board, whose file is on disk, and keeps unsaved changes, encrypted, for the next time Board starts. A reload while locked asks for the password as well. A board without a password gets one first. Since the lock beside the title now locks the board, the password is changed from File › Password….
+
 ## 1.10.1
 
 - The README says that the draft of a board locked with a password can miss changes made in the second before the tab closes, since encrypting it takes a moment; the browser still warns about unsaved work.

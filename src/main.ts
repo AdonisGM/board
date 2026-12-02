@@ -46,6 +46,7 @@ import { installErrorNotice } from './ui/crash'
 import { installDiskWatch } from './storage/disk-watch'
 import { installOffline } from './storage/offline'
 import { registerPasswordCommand } from './storage/lock'
+import { lockBoard } from './storage/lock-board'
 
 registerViewCommands()
 registerCommand('zoomIn', () => camera.zoomStep(1))
@@ -67,14 +68,19 @@ registerCommand('newBoard', async () => {
   openDocument(newBoardDocument(t.viewer.untitled, t.viewer.firstPage))
   runCommand('rename')
 })
-// File › Close Board: back to the start screen, asking first if there is work to save.
-registerCommand('closeBoard', async () => {
-  if (!documentStore.get().doc || !(await confirmDiscard())) return
+// Before the open board goes from the page: lets go of what refers to it.
+const letGo = () => {
   ;(document.activeElement as HTMLElement | null)?.blur?.()
   selection.clear()
   tools.set('toolSelect')
+}
+// File › Close Board: back to the start screen, asking first if there is work to save.
+registerCommand('closeBoard', async () => {
+  if (!documentStore.get().doc || !(await confirmDiscard())) return
+  letGo()
   closeDocument()
 })
+registerCommand('lockBoard', () => void lockBoard(letGo))
 for (const id of TOOL_IDS) registerCommand(id, () => tools.set(id))
 registerAbout()
 registerShortcutsHelp()

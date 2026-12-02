@@ -60,13 +60,13 @@ export async function askToUnlock(
 
 const offerSave = (message: string) => toast(message, { label: t.save.save, run: () => void save() })
 
-// Sets a password on the open board, or changes or removes the one it has.
-async function editPassword(): Promise<void> {
+// Sets a password on the open board, or changes or removes the one it has. Resolves to whether it has one now.
+export async function editPassword(): Promise<boolean> {
   const doc = documentStore.get().doc
-  if (!doc || doc.readOnly) return
+  if (!doc || doc.readOnly) return !!doc?.seal
   if (!canEncrypt()) {
     toast(t.lock.insecure)
-    return
+    return false
   }
   const had = !!doc.seal
   let seal: Seal | undefined
@@ -83,7 +83,7 @@ async function editPassword(): Promise<void> {
     },
   })
   // The board may have been closed or replaced while the dialog was open.
-  if (documentStore.get().doc !== doc) return
+  if (documentStore.get().doc !== doc) return false
   if (remove) {
     setSeal(doc, undefined)
     offerSave(t.lock.removed)
@@ -91,6 +91,7 @@ async function editPassword(): Promise<void> {
     setSeal(doc, seal)
     offerSave(had ? t.lock.changed : t.lock.setDone)
   }
+  return !!doc.seal
 }
 
 export function registerPasswordCommand(): void {

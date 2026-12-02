@@ -20,6 +20,7 @@ export const MENUS: MenuDef[] = [
       { command: 'saveAs' },
       { command: 'rename' },
       { command: 'password' },
+      { command: 'lockBoard' },
       'separator',
       { command: 'import' },
       {

@@ -34,7 +34,7 @@ function form(title: string, submitLabel: string, fields: HTMLElement[], note?: 
   submit.className = 'ui-button ui-button--primary'
   submit.textContent = submitLabel
   dialog.footer!.append(cancel, submit)
-  return { dialog, submit, error }
+  return { dialog, submit, error, cancel }
 }
 
 function input(placeholder: string, value = ''): HTMLInputElement {
@@ -270,6 +270,8 @@ export type PasswordOptions = {
   check: (password: string) => Promise<string | null>
   // Another way out, at the start of the footer.
   other?: { label: string; run: () => void }
+  // A lock screen: no cancelling, and it covers the app until the password or the other way out.
+  fixed?: boolean
 }
 
 function passwordField(label: string, autocomplete: string): HTMLInputElement {
@@ -285,12 +287,20 @@ export function askPassword(options: PasswordOptions): Promise<string | null> {
   const fresh = !!options.repeat
   const first = passwordField(fresh ? t.lock.newPassword : t.lock.password, fresh ? 'new-password' : 'current-password')
   const second = fresh ? passwordField(t.lock.repeat, 'new-password') : null
-  const { dialog, submit, error } = form(options.title, options.submit, second ? [first, second] : [first], options.note)
+  const { dialog, submit, error, cancel } = form(options.title, options.submit, second ? [first, second] : [first], options.note)
   dialog.element.classList.add('ui-form--password')
+  if (options.fixed) {
+    dialog.element.classList.add('ui-form--locked')
+    cancel.remove()
+    dialog.element.querySelector('.ui-dialog-close')?.remove()
+    dialog.element.addEventListener('cancel', (e) => e.preventDefault())
+  }
   return new Promise((resolve) => {
     let result: string | null = null
     let busy = false
     let closed = false
+    // Set before the dialog closes itself; any other closing (Escape, the backdrop) is undone on a lock screen.
+    let finished = false
     const fail = (text: string, field: HTMLInputElement) => {
       error.textContent = text
       error.hidden = false
@@ -313,6 +323,7 @@ export function askPassword(options: PasswordOptions): Promise<string | null> {
       if (closed) return
       if (problem) return fail(problem, first)
       result = password
+      finished = true
       dialog.close()
     }
     if (options.other) {
@@ -322,6 +333,7 @@ export function askPassword(options: PasswordOptions): Promise<string | null> {
       other.textContent = options.other.label
       other.addEventListener('click', () => {
         if (busy) return
+        finished = true
         dialog.close()
         options.other!.run()
       })
@@ -335,15 +347,18 @@ export function askPassword(options: PasswordOptions): Promise<string | null> {
           void done()
         }
       })
-    dialog.element.addEventListener(
-      'close',
-      () => {
-        closed = true
-        dialog.element.remove()
-        resolve(result)
-      },
-      { once: true },
-    )
+    const onClose = () => {
+      if (options.fixed && !finished) {
+        dialog.element.showModal()
+        first.focus()
+        return
+      }
+      dialog.element.removeEventListener('close', onClose)
+      closed = true
+      dialog.element.remove()
+      resolve(result)
+    }
+    dialog.element.addEventListener('close', onClose)
     dialog.open()
     first.focus()
   })
