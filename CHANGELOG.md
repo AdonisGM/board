@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.10.1
+
+- The README says that the draft of a board locked with a password can miss changes made in the second before the tab closes, since encrypting it takes a moment; the browser still warns about unsaved work.
+
 ## 1.10.0
 
 - **Passwords for boards.** File › Password… locks a board with a password. From the next save on, its file is encrypted, and opening it asks for the password. The encryption is AES-256-GCM with a key drawn from the password by PBKDF2-SHA256 (600 000 iterations), all in the browser with WebCrypto. A lock beside the title shows that a board has a password; clicking it opens the same dialog, to change the password or remove it. The password itself is never kept: the open board holds only the key, so saving again does not ask. The tab's draft of a locked board is encrypted as well, so a reload or a crash asks for the password before bringing back unsaved changes, and a draft whose password is forgotten can be discarded. A locked file saved elsewhere with the same password is read again without asking; with another password, a notice waits until you choose to reload. A board whose password is lost cannot be opened again. The encrypted form wraps the JSON or zip file unchanged (FORMAT.md §1), so the format stays at version 1. Passwords need a secure page (https or localhost). The Claude skill reports a locked board as locked instead of as broken, and asks for the password to be removed first.
